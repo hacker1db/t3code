@@ -154,6 +154,40 @@ it.effect.each([
     }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
 );
 
+it.effect("detects a worktree container through its checkout and refuses to initialize it", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const driver = yield* GitVcsDriver.makeVcsDriverShape();
+    const fixture = yield* fileSystem.realPath(
+      yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-container-detect-" }),
+    );
+    const source = path.join(fixture, "source");
+    yield* fileSystem.makeDirectory(source);
+    yield* runGit(source, ["init", "-b", "main"]);
+    yield* runGit(source, [
+      "-c",
+      "user.email=t@t",
+      "-c",
+      "user.name=t",
+      "commit",
+      "--allow-empty",
+      "-m",
+      "init",
+    ]);
+    const root = path.join(fixture, "container");
+    yield* fileSystem.makeDirectory(root);
+    yield* runGit(fixture, ["clone", "--bare", source, path.join(root, ".bare")]);
+    yield* fileSystem.writeFileString(path.join(root, ".git"), "gitdir: ./.bare\n");
+    yield* runGit(root, ["worktree", "add", "main", "main"]);
+
+    const repository = yield* driver.detectRepository(root);
+    assert.equal(repository?.rootPath, path.join(root, "main"));
+    const init = yield* driver.initRepository({ cwd: root }).pipe(Effect.flip);
+    assert.equal(init._tag, "VcsUnsupportedOperationError");
+  }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
+);
+
 const makeCheckpointFixture = Effect.fn("makeCheckpointFixture")(function* (
   driver: Effect.Success<ReturnType<typeof GitVcsDriver.makeVcsDriverShape>>,
   cwd: string,

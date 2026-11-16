@@ -37,8 +37,8 @@ import { deletedProjectOverridePatch } from "../provider/ProjectSettingsOverride
 import { makeIsManagedWorktreePath } from "../worktreesDirectory.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ProjectEnrichmentService from "./ProjectEnrichmentService.ts";
-import { makeIsWorktreeContainer } from "./worktreeContainer.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
+import { makeProcessRunnerGit, makeResolveWorktreeContainer } from "../vcs/worktreeContainer.ts";
 
 export interface ProjectCreateInput extends ProjectCreatePayload {
   readonly commandId: CommandId;
@@ -185,7 +185,8 @@ export const make = Effect.gen(function* () {
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const fileSystem = yield* FileSystem.FileSystem;
   const isManagedWorktreePath = yield* makeIsManagedWorktreePath;
-  const isWorktreeContainer = yield* makeIsWorktreeContainer.pipe(
+  const resolveWorktreeContainer = yield* makeProcessRunnerGit.pipe(
+    Effect.flatMap(makeResolveWorktreeContainer),
     Effect.provide(ProcessRunner.layer),
   );
   const projectLocks = yield* KeyedLock.make<ProjectId>();
@@ -250,14 +251,17 @@ export const make = Effect.gen(function* () {
         ),
       );
 
+  // A bare container works through its worktrees. Once core.bare is cleared, Git reads the folder
+  // as a checkout whose sibling worktrees are untracked, so that state is refused until repaired.
   const rejectWorktreeContainer = Effect.fn("ProjectService.rejectWorktreeContainer")(function* (
     projectId: ProjectId,
     workspaceRoot: string,
   ) {
-    if (!(yield* isWorktreeContainer(workspaceRoot))) return;
+    const container = yield* resolveWorktreeContainer(workspaceRoot);
+    if (container === null || container.isBare) return;
     return yield* new ProjectInvalidError({
       projectId,
-      detail: `${workspaceRoot} holds a repository's worktrees but is not a checkout itself. Add one of its worktrees as the project instead.`,
+      detail: `${workspaceRoot} holds a repository's worktrees, but its repository is no longer bare, so Git reads the worktrees as untracked files. Run \`git -C "${workspaceRoot}" config core.bare true\`, or add one of its worktrees as the project instead.`,
     });
   });
 

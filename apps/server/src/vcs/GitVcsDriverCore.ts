@@ -56,6 +56,11 @@ import { makeWorktreeCheckoutCache } from "./worktreeCheckoutCache.ts";
 import { removeLinkedWorktree } from "./worktreeRemoval.ts";
 import { resolveWorktreesDirectory } from "../worktreesDirectory.ts";
 import {
+  containerFolderName,
+  makeContainerCheckouts,
+  WORKTREE_CONTAINER_INIT_DETAIL,
+} from "./worktreeContainer.ts";
+import {
   parseRemoteNames,
   parseRemoteNamesInGitOrder,
   parseRemoteRefWithRemoteNames,
@@ -1311,6 +1316,17 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     executeGit(operation, cwd, args, { allowNonZeroExit }).pipe(
       Effect.map((result) => result.stdout),
     );
+
+  const containerCheckouts = yield* makeContainerCheckouts((cwd, args) =>
+    executeGit("GitVcsDriver.worktreeContainer", cwd, args, {
+      allowNonZeroExit: true,
+      timeoutMs: 5_000,
+    }).pipe(
+      Effect.map((result) => (result.exitCode === 0 ? result.stdout : null)),
+      Effect.orElseSucceed(() => null),
+    ),
+  );
+  const { viaCheckout, inputViaCheckout } = containerCheckouts;
 
   // Pre-2.36 Git rejects worktree list -z; normalize its line fallback to NUL records.
   const executeWorktreeList = Effect.fn("executeWorktreeList")(function* (
@@ -5011,7 +5027,22 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     // Resolve sub/.. before taking the basename.
     const repoName = path.basename(path.resolve(input.cwd));
     let worktreePath = input.path;
-    if (worktreePath == null) {
+    // Without a configured location, a container keeps new worktrees beside its others.
+    const container =
+      worktreePath == null && (options?.worktreesDirectory ?? "") === ""
+        ? yield* containerCheckouts.container(input.cwd)
+        : null;
+    if (worktreePath == null && container !== null) {
+      const basePath = path.join(container.root, containerFolderName(targetBranch));
+      worktreePath = basePath;
+      for (
+        let suffix = 2;
+        yield* fileSystem.exists(worktreePath).pipe(Effect.orElseSucceed(() => false));
+        suffix++
+      ) {
+        worktreePath = `${basePath}-${suffix}`;
+      }
+    } else if (worktreePath == null) {
       const parentDir = resolveWorktreesDirectory(
         options?.worktreesDirectory ?? "",
         worktreesDir,
@@ -5945,11 +5976,22 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     },
   );
 
-  const initRepo: GitVcsDriver.GitVcsDriver["Service"]["initRepo"] = (input) =>
-    executeGit("GitVcsDriver.initRepo", input.cwd, ["init"], {
+  const initRepo: GitVcsDriver.GitVcsDriver["Service"]["initRepo"] = Effect.fn(
+    "GitVcsDriver.initRepo",
+  )(function* (input) {
+    if ((yield* containerCheckouts.container(input.cwd)) !== null) {
+      return yield* new GitCommandError({
+        operation: "GitVcsDriver.initRepo",
+        command: "git init",
+        cwd: input.cwd,
+        detail: WORKTREE_CONTAINER_INIT_DETAIL,
+      });
+    }
+    yield* executeGit("GitVcsDriver.initRepo", input.cwd, ["init"], {
       timeoutMs: 10_000,
       fallbackErrorDetail: "git init failed",
-    }).pipe(Effect.asVoid);
+    });
+  });
 
   const listLocalBranchNames: GitVcsDriver.GitVcsDriver["Service"]["listLocalBranchNames"] = (
     cwd,
@@ -6033,7 +6075,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     );
 
   // Forwarders retain the underlying Git operation spans.
-  return GitVcsDriver.GitVcsDriver.of({
+  const service: GitVcsDriver.GitVcsDriver["Service"] = {
     execute,
     status,
     statusDetails,
@@ -6138,5 +6180,53 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     }),
     listLocalBranchNames,
     listWorktreePaths,
+  };
+  // A worktree container answers work-tree commands through its checkout. Worktree management
+  // and init keep the container's own path: Git manages worktrees from the bare repository too.
+  return GitVcsDriver.GitVcsDriver.of({
+    ...service,
+    statusDetails: viaCheckout(service.statusDetails),
+    statusDetailsLocal: viaCheckout(service.statusDetailsLocal),
+    statusDetailsRemote: viaCheckout(service.statusDetailsRemote),
+    readRefSnapshot: viaCheckout(service.readRefSnapshot),
+    prepareCommitContext: viaCheckout(service.prepareCommitContext),
+    commit: viaCheckout(service.commit),
+    resolvePushTarget: viaCheckout(service.resolvePushTarget),
+    pushCurrentBranch: viaCheckout(service.pushCurrentBranch),
+    pullCurrentBranch: viaCheckout(service.pullCurrentBranch),
+    readRangeContext: viaCheckout(service.readRangeContext),
+    readConfigValue: viaCheckout(service.readConfigValue),
+    readBranchBase: viaCheckout(service.readBranchBase),
+    resolveBranchName: viaCheckout(service.resolveBranchName),
+    resolvePrimaryRemoteName: viaCheckout(service.resolvePrimaryRemoteName),
+    resolveDefaultBranchName: viaCheckout(service.resolveDefaultBranchName),
+    invalidateRefs: viaCheckout(service.invalidateRefs),
+    listLocalBranchNames: viaCheckout(service.listLocalBranchNames),
+    execute: inputViaCheckout(service.execute),
+    status: inputViaCheckout(service.status),
+    getReviewBranchCommits: inputViaCheckout(service.getReviewBranchCommits),
+    getReviewDiffPreview: inputViaCheckout(service.getReviewDiffPreview),
+    getReviewDiffFileContents: inputViaCheckout(service.getReviewDiffFileContents),
+    listRefs: inputViaCheckout(service.listRefs),
+    fetchRefIntoBranch: inputViaCheckout(service.fetchRefIntoBranch),
+    fetchRefCommit: inputViaCheckout(service.fetchRefCommit),
+    resolveCommit: inputViaCheckout(service.resolveCommit),
+    refreshCheckedOutBranch: inputViaCheckout(service.refreshCheckedOutBranch),
+    ensureRemote: inputViaCheckout(service.ensureRemote),
+    fetchRemote: inputViaCheckout(service.fetchRemote),
+    remoteExists: inputViaCheckout(service.remoteExists),
+    remoteBranchExists: inputViaCheckout(service.remoteBranchExists),
+    resolveRemoteTrackingCommit: inputViaCheckout(service.resolveRemoteTrackingCommit),
+    resolveWorktreeBaseRemote: inputViaCheckout(service.resolveWorktreeBaseRemote),
+    fetchWorktreeBaseCommit: inputViaCheckout(service.fetchWorktreeBaseCommit),
+    fetchRemoteBranch: inputViaCheckout(service.fetchRemoteBranch),
+    fetchRemoteTrackingBranch: inputViaCheckout(service.fetchRemoteTrackingBranch),
+    setBranchUpstream: inputViaCheckout(service.setBranchUpstream),
+    createBranch: inputViaCheckout(service.createBranch),
+    writeConfigValue: inputViaCheckout(service.writeConfigValue),
+    deleteLocalBranch: inputViaCheckout(service.deleteLocalBranch),
+    renameBranch: inputViaCheckout(service.renameBranch),
+    createRef: inputViaCheckout(service.createRef),
+    switchRef: inputViaCheckout(service.switchRef),
   });
 });

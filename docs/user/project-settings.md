@@ -204,6 +204,12 @@ such as another drive, set **Settings → Worktrees → Worktree location** to a
 `D:\worktrees` or `~/worktrees`. The setting is per machine. Existing worktrees stay where they
 are, and cleanup covers both the default folder and the custom one.
 
+A project can also be a folder that holds a bare repository beside its worktrees, such as
+`repo/.bare` with `repo/main` and `repo/feature`. Its Git status and changes come from the worktree
+on the default branch, or else the folder named after that branch. Unless a worktree location is
+set, new worktrees go beside the others, named after their branch. T3 Code does not offer to
+initialize Git in such a folder.
+
 ## Fast worktree checkout on macOS
 
 Fast worktree checkout is a beta. Turn it on for each Mac in **Settings → Labs → Fast worktree

@@ -48,6 +48,7 @@ import {
 import * as CheckoutCloner from "./CheckoutCloner.ts";
 import * as VcsDriver from "./VcsDriver.ts";
 import * as VcsProcess from "./VcsProcess.ts";
+import { makeContainerCheckouts, WORKTREE_CONTAINER_INIT_DETAIL } from "./worktreeContainer.ts";
 
 export interface ExecuteGitInput {
   readonly operation: string;
@@ -615,6 +616,15 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
   const vcsProcess = yield* VcsProcess.VcsProcess;
   const random = yield* SecureRandom.SecureRandom;
   const hostPlatform = yield* HostProcess.Platform;
+  const containerCheckouts = yield* makeContainerCheckouts((cwd, args) =>
+    gitCommand(vcsProcess, "GitVcsDriver.worktreeContainer", cwd, args, {
+      allowNonZeroExit: true,
+      timeoutMs: 5_000,
+    }).pipe(
+      Effect.map((result) => (result.exitCode === 0 ? result.stdout : null)),
+      Effect.orElseSucceed(() => null),
+    ),
+  );
   // Returns stdout, or null when there is no work tree. A non-repository exits 128 like a broken
   // one, so only Git's message (pinned to the C locale) or a missing cwd tells them apart.
   const probeWorkTree = Effect.fn("GitVcsDriver.probeWorkTree")(function* (
@@ -848,11 +858,21 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     return relativePaths.filter((relativePath) => !ignoredPaths.has(relativePath));
   });
 
-  const initRepository: VcsDriver.VcsDriver["Service"]["initRepository"] = (input) =>
-    gitCommand(vcsProcess, "GitVcsDriver.initRepository", input.cwd, ["init"], {
+  const initRepository: VcsDriver.VcsDriver["Service"]["initRepository"] = Effect.fn(
+    "GitVcsDriver.initRepository",
+  )(function* (input) {
+    if ((yield* containerCheckouts.container(input.cwd)) !== null) {
+      return yield* new VcsUnsupportedOperationError({
+        operation: "GitVcsDriver.initRepository",
+        kind: "git",
+        detail: WORKTREE_CONTAINER_INIT_DETAIL,
+      });
+    }
+    yield* gitCommand(vcsProcess, "GitVcsDriver.initRepository", input.cwd, ["init"], {
       timeoutMs: 10_000,
       maxOutputBytes: 64 * 1024,
-    }).pipe(Effect.asVoid);
+    });
+  });
 
   const resolveHeadCommit = (cwd: string) =>
     execute({
@@ -2126,10 +2146,19 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     ),
   };
 
+  const { viaCheckout, inputViaCheckout } = containerCheckouts;
+  // A worktree container is detected and checkpointed through its checkout.
   return {
     execute,
-    checkpoints,
-    detectRepository,
+    checkpoints: {
+      captureCheckpoint: inputViaCheckout(checkpoints.captureCheckpoint),
+      hasCheckpointRef: inputViaCheckout(checkpoints.hasCheckpointRef),
+      restoreCheckpoint: inputViaCheckout(checkpoints.restoreCheckpoint),
+      diffCheckpoints: inputViaCheckout(checkpoints.diffCheckpoints),
+      listAuthoredPaths: inputViaCheckout(checkpoints.listAuthoredPaths),
+      deleteCheckpointRefs: inputViaCheckout(checkpoints.deleteCheckpointRefs),
+    },
+    detectRepository: viaCheckout(detectRepository),
     isInsideWorkTree,
     listWorkspaceFiles,
     listRemotes,

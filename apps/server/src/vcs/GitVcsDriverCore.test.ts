@@ -6104,6 +6104,57 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
   });
 
   describe("worktree operations", () => {
+    it.effect("answers a worktree container through its checkout and keeps its layout", () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const driver = yield* GitVcsDriver.GitVcsDriver;
+        const fixture = yield* fileSystem.realPath(yield* makeTmpDir("git-container-"));
+        const source = NodePath.join(fixture, "source");
+        const { initialBranch } = yield* initRepoWithCommit(source);
+        yield* git(source, ["branch", "feature"]);
+        const root = NodePath.join(fixture, "container");
+        yield* fileSystem.makeDirectory(root);
+        yield* git(fixture, ["clone", "--bare", source, NodePath.join(root, ".bare")]);
+        yield* fileSystem.writeFileString(NodePath.join(root, ".git"), "gitdir: ./.bare\n");
+        const checkout = NodePath.join(root, initialBranch);
+        yield* git(root, ["worktree", "add", "--", checkout, initialBranch]);
+        yield* git(root, ["worktree", "add", "--", NodePath.join(root, "feature"), "feature"]);
+        yield* writeTextFile(checkout, "edited.txt", "in the checkout\n");
+        yield* writeTextFile(NodePath.join(root, "feature"), "sibling.txt", "elsewhere\n");
+
+        const status = yield* driver.status({ cwd: root });
+        assert.isTrue(status.isRepo);
+        assert.equal(status.refName, initialBranch);
+        assert.equal(status.workingTree.rootPath, checkout);
+        assert.deepStrictEqual(
+          status.workingTree.files.map((file) => file.path),
+          ["edited.txt"],
+        );
+
+        const refs = yield* driver.listRefs({ cwd: root });
+        assert.isTrue(refs.isRepo);
+        assert.includeMembers(
+          refs.refs.map((ref) => ref.name),
+          [initialBranch, "feature"],
+        );
+
+        const created = yield* driver.createWorktree({
+          cwd: root,
+          refName: initialBranch,
+          newRefName: "feat/container",
+          path: null,
+        });
+        assert.equal(created.worktree.path, NodePath.join(root, "feat-container"));
+
+        const init = yield* driver.initRepo({ cwd: root }).pipe(Effect.flip);
+        assert.equal(init._tag, "GitCommandError");
+        assert.equal(
+          yield* git(fixture, ["--git-dir", NodePath.join(root, ".bare"), "config", "core.bare"]),
+          "true",
+        );
+      }),
+    );
+
     it.effect.each(["current", "legacy"] as const)(
       "preserves another creator's worktree on its new branch at the same path (%s)",
       (version) =>

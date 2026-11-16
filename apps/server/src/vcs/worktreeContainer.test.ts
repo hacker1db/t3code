@@ -1,12 +1,16 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { assert, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 
 import * as ProcessRunner from "../processRunner.ts";
-import { makeIsWorktreeContainer } from "./worktreeContainer.ts";
+import {
+  makeProcessRunnerGit,
+  makeResolveWorktreeContainer,
+  pickContainerCheckout,
+} from "./worktreeContainer.ts";
 
 const git = Effect.fn("worktreeContainerTest.git")(function* (
   cwd: string,
@@ -19,14 +23,62 @@ const git = Effect.fn("worktreeContainerTest.git")(function* (
   });
 });
 
+describe("pickContainerCheckout", () => {
+  const basename = (path: string) => path.split("/").at(-1) ?? path;
+  it.each([
+    {
+      name: "the worktree on the default branch",
+      worktrees: [
+        { path: "/r/feature", branch: "feature" },
+        { path: "/r/trunk", branch: "develop" },
+      ],
+      defaultBranch: "develop",
+      expected: "/r/trunk",
+    },
+    {
+      name: "the folder named after the default branch when another branch is checked out there",
+      worktrees: [
+        { path: "/r/feat-x", branch: "feat/x" },
+        { path: "/r/main", branch: "feat/personal" },
+      ],
+      defaultBranch: "main",
+      expected: "/r/main",
+    },
+    {
+      name: "a main or master folder without a known default branch",
+      worktrees: [
+        { path: "/r/feature", branch: "feature" },
+        { path: "/r/master", branch: null },
+      ],
+      defaultBranch: null,
+      expected: "/r/master",
+    },
+    {
+      name: "the first worktree otherwise",
+      worktrees: [
+        { path: "/r/b", branch: "b" },
+        { path: "/r/a", branch: "a" },
+      ],
+      defaultBranch: "trunk",
+      expected: "/r/b",
+    },
+  ])("picks $name", ({ worktrees, defaultBranch, expected }) => {
+    assert.equal(pickContainerCheckout(worktrees, defaultBranch, basename)?.path, expected);
+  });
+});
+
 it.layer(ProcessRunner.layer.pipe(Layer.provideMerge(NodeServices.layer)))(
-  "isWorktreeContainer",
+  "resolveWorktreeContainer",
   (it) => {
-    it.effect("is true only for a folder of worktrees around metadata that is no checkout", () =>
+    it.effect("resolves only a folder of worktrees around metadata that is no checkout", () =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const isWorktreeContainer = yield* makeIsWorktreeContainer;
+        const resolve = yield* makeProcessRunnerGit.pipe(
+          Effect.flatMap(makeResolveWorktreeContainer),
+        );
+        const isWorktreeContainer = (root: string) =>
+          resolve(root).pipe(Effect.map((container) => container !== null));
         const fixture = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-container-test-" });
 
         const source = path.join(fixture, "source");
@@ -35,12 +87,14 @@ it.layer(ProcessRunner.layer.pipe(Layer.provideMerge(NodeServices.layer)))(
         yield* fileSystem.writeFileString(path.join(source, "README.md"), "readme\n");
         yield* git(source, "add", "README.md");
         yield* git(source, "commit", "-m", "init");
+        yield* git(source, "branch", "feature");
 
         const makeContainer = Effect.fn(function* (name: string, coreBare: boolean) {
           const root = path.join(fixture, name);
           yield* fileSystem.makeDirectory(root);
           yield* git(fixture, "clone", "--bare", source, path.join(root, ".bare"));
           yield* fileSystem.writeFileString(path.join(root, ".git"), "gitdir: ./.bare\n");
+          yield* git(root, "worktree", "add", "feature", "feature");
           yield* git(root, "worktree", "add", "develop", "develop");
           yield* git(root, "config", "core.bare", String(coreBare));
           return root;
@@ -52,17 +106,28 @@ it.layer(ProcessRunner.layer.pipe(Layer.provideMerge(NodeServices.layer)))(
           return root;
         });
 
+        // The issue's steps leave core.bare set; Initialize Git used to clear it.
+        const bare = yield* makeContainer("bare", true);
+        const resolved = yield* resolve(bare);
+        const physicalBare = yield* fileSystem.realPath(bare);
+        assert.deepStrictEqual(resolved, {
+          root: physicalBare,
+          isBare: true,
+          defaultBranch: "develop",
+          worktrees: [
+            { path: path.join(physicalBare, "develop"), branch: "develop" },
+            { path: path.join(physicalBare, "feature"), branch: "feature" },
+          ],
+          checkout: path.join(physicalBare, "develop"),
+        });
+        assert.isFalse(yield* isWorktreeContainer(path.join(bare, "develop")), "its worktree");
+
         const container = yield* makeContainer("container", false);
-        assert.isTrue(yield* isWorktreeContainer(container), "container");
-        assert.isFalse(yield* isWorktreeContainer(path.join(container, "develop")), "its worktree");
+        assert.isFalse((yield* resolve(container))?.isBare ?? true, "core.bare cleared");
 
         const linked = path.join(fixture, "link");
         yield* fileSystem.symlink(container, linked);
         assert.isTrue(yield* isWorktreeContainer(linked), "container through a symlink");
-
-        // The issue's steps leave core.bare set; Initialize Git would clear it later.
-        const bare = yield* makeContainer("bare", true);
-        assert.isTrue(yield* isWorktreeContainer(bare), "core.bare container");
 
         // Git allows an orphan worktree before the first commit: no index, yet a valid checkout.
         const fresh = yield* makeSeparateGitDirCheckout("fresh");
@@ -86,7 +151,7 @@ it.layer(ProcessRunner.layer.pipe(Layer.provideMerge(NodeServices.layer)))(
           source,
           outside,
         );
-        yield* git(outside, "worktree", "add", "../outside-feature", "-b", "feature");
+        yield* git(outside, "worktree", "add", "../outside-feature", "-b", "other");
         assert.isFalse(yield* isWorktreeContainer(outside), "worktrees outside the folder");
       }),
     );
