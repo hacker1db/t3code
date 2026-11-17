@@ -65,6 +65,7 @@ export type T3McpToolSummaryAction =
   | "list-prs"
   | "watch-pr"
   | "unwatch-pr"
+  | "sync-pr-stack"
   | "write-pr-guides"
   | "read-pr-guide"
   | "list-issues"
@@ -140,6 +141,11 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   unwatch_pull_request: tool(
     ["Stop watching", "Unwatching", "Stopped watching", "a pull request"],
     "unwatch-pr",
+    "pull-request",
+  ),
+  sync_pull_request_stack: tool(
+    ["Sync", "Syncing", "Synced", "a pull request stack"],
+    "sync-pr-stack",
     "pull-request",
   ),
   write_pull_request_guides: tool(

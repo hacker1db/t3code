@@ -466,6 +466,9 @@ export function summarizeT3ToolCalls(
     case "read-pr-guide":
       label = phrase("Read", "read", quantity(selected.length, "review guide"));
       break;
+    case "sync-pr-stack":
+      label = phrase("Synced", "sync", quantity(selected.length, "pull request stack"));
+      break;
     case "list-issues":
       label = phrase("Listed", "list", `issues ${times}`);
       break;

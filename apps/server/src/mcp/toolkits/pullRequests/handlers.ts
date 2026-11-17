@@ -11,6 +11,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
+import * as GitManager from "../../../git/GitManager.ts";
+import { rebaseCommand } from "../../../git/pullRequestStack.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
 import * as PullRequestWatchService from "../../../pullRequest/PullRequestWatchService.ts";
@@ -38,6 +40,7 @@ import {
   PullRequestThreadRequiredError,
   PullRequestGuideFailedError,
   PullRequestProjectNotFoundError,
+  PullRequestStackFailedError,
   PullRequestsToolkit,
   type ThreadPullRequestEntry,
   CHILD_PULL_REQUEST_REPORT_NEXT,
@@ -147,6 +150,8 @@ const make = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
   const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
   const watches = yield* PullRequestWatchService.PullRequestWatchService;
+  // Optional so MCP hosts built without git (tests, narrow embeddings) still serve the rest.
+  const git = yield* Effect.serviceOption(GitManager.GitManager);
 
   const projects = yield* ProjectService.ProjectService;
   const random = yield* SecureRandom.SecureRandom;
@@ -438,6 +443,85 @@ const make = Effect.gen(function* () {
       requireThread(PullRequestListFailedError, input.threadId).pipe(
         Effect.map((thread) => listThreadPullRequests(thread, input.cursor, input.states)),
       ),
+    ),
+    sync_pull_request_stack: writesThread((input) =>
+      Effect.gen(function* () {
+        const thread = yield* requireThread(PullRequestLinkFailedError, input.threadId);
+        if (Option.isNone(git)) {
+          return yield* new PullRequestStackFailedError({
+            detail: "Pull request stacks are not available on this server.",
+          });
+        }
+        const branch = input.branch ?? thread.branch;
+        if (branch === null) {
+          return yield* new PullRequestStackFailedError({
+            detail: "Pass branch: this thread has no branch.",
+          });
+        }
+        const project = yield* projectOf(thread, PullRequestLinkFailedError);
+        const cwd = project?.workspaceRoot ?? thread.worktreePath;
+        if (cwd == null) {
+          return yield* new PullRequestStackFailedError({
+            detail: "This thread's project has no checkout to read the stack from.",
+          });
+        }
+        const result = yield* git.value.syncPullRequestStack({ cwd, branch }).pipe(
+          Effect.mapError(
+            (cause) =>
+              new PullRequestStackFailedError({
+                detail: `Could not sync the stack for ${branch}.`,
+                cause,
+              }),
+          ),
+        );
+        const links = threadPullRequestsOf(thread);
+        const linked: Array<number> = [];
+        for (const layer of result.layers) {
+          const target = yield* resolveTarget({ url: layer.url }, project).pipe(Effect.option);
+          if (Option.isNone(target)) continue;
+          // Tombstones count as present: a layer the user dismissed stays unlinked.
+          if (links.some((link) => threadPullRequestKeysEqual(link, target.value))) continue;
+          yield* engine
+            .dispatch({
+              type: "thread.pull-request.link",
+              commandId: yield* commandId("mcp-pr-stack-link", thread.id),
+              threadId: thread.id,
+              host: target.value.host,
+              repository: target.value.repository,
+              number: target.value.number,
+              url: target.value.url,
+              source: "stack",
+            })
+            .pipe(Effect.catchCause(dispatchFailure(PullRequestLinkFailedError)));
+          linked.push(layer.number);
+        }
+        const rebaseNeeded = result.rebaseNeeded.map((hint) => ({
+          number: hint.number,
+          headBranch: hint.headBranch,
+          command: rebaseCommand(hint, result.remoteName ?? "origin"),
+        }));
+        return {
+          layers: result.layers.map((layer) => ({
+            number: layer.number,
+            url: layer.url,
+            title: layer.title,
+            headBranch: layer.headRefName,
+            baseBranch: layer.baseRefName,
+            state: layer.state,
+          })),
+          linked,
+          retargeted: result.retargeted,
+          rebaseNeeded,
+          updatedDescriptions: result.updatedDescriptions,
+          ...(rebaseNeeded.length > 0
+            ? {
+                next: "A parent was squashed or rebased, so the listed layers still carry its commits. Ask the user before running each rebase command and force-pushing it with `git push --force-with-lease`.",
+              }
+            : thread.lineage.relationshipToParent === "subagent"
+              ? { next: CHILD_PULL_REQUEST_REPORT_NEXT }
+              : {}),
+        };
+      }),
     ),
     watch_pull_request: writesThread((input) => setWatching(input, true)),
     unwatch_pull_request: writesThread((input) => setWatching(input, false)),
