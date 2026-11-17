@@ -267,7 +267,12 @@ knows, so restore the backup before opening it.
   upstream's `main` has commits the fork's `main` lacks, it pushes upstream's
   `main` to `sync/upstream-main` and opens or updates a PR into `main`. Merge
   it with a merge commit or fast-forward, not a squash, so the next sync is a
-  fast-forward again.
+  fast-forward again. With `UPSTREAM_SYNC_TOKEN` set, a pushed branch would run
+  any workflow file it adds with this repository's secrets, so the job refuses
+  to push when upstream adds a workflow file; review it, sync locally, and run
+  `scripts/fork-disable-upstream-workflows.sh`. For more isolation, move the
+  signing secrets and `HOMEBREW_TAP_TOKEN` into a GitHub environment limited to
+  `v*-h1db.*` tags.
 - **Locally:** `scripts/sync-upstream.sh` fetches `upstream/main` (adding the
   `upstream` remote with pushes disabled if it is missing), fast-forwards local
   `main` (in place in its own worktree in a bare layout), and merges `main` into
