@@ -407,6 +407,15 @@ function resolveDraggedOrders(input: {
   };
 }
 
+type SidebarJumpTarget =
+  | { readonly kind: "thread"; readonly key: string; readonly thread: EnvironmentThreadShell }
+  | {
+      readonly kind: "folder";
+      readonly key: string;
+      readonly group: SidebarProjectSnapshot;
+      readonly thread: EnvironmentThreadShell | null;
+    };
+
 /** True when a click target belongs to a folder's header or one of its thread rows, or to a popup. */
 function isInsideSidebarFolder(target: Element, projectKey: string): boolean {
   const rowId = sidebarFolderRowId(projectKey);
@@ -586,6 +595,34 @@ function useSidebarThreads(input: {
     ...visibleSnoozedThreads,
     ...renderedSettledThreads,
   ];
+  // Cmd+number walks the sidebar as drawn: a closed folder is one stop that opens it at its
+  // newest thread, so jumping still reaches projects whose threads are folded away.
+  const threadJumpTarget = (thread: EnvironmentThreadShell): SidebarJumpTarget => ({
+    kind: "thread",
+    key: threadShellKey(thread),
+    thread,
+  });
+  const jumpTargets: ReadonlyArray<SidebarJumpTarget> = [
+    ...pinnedThreads.map(threadJumpTarget),
+    ...(projectFolders === null
+      ? activeThreads.map(threadJumpTarget)
+      : projectFolders.flatMap((folder) =>
+          folder.collapsed
+            ? [
+                {
+                  kind: "folder" as const,
+                  key: sidebarFolderRowId(folder.group.projectKey),
+                  group: folder.group,
+                  thread: folder.hiddenThreads[0] ?? folder.threads[0] ?? null,
+                },
+                ...folder.threads.map(threadJumpTarget),
+              ]
+            : folder.threads.map(threadJumpTarget),
+        )),
+    ...visibleWorkingThreads.map(threadJumpTarget),
+    ...visibleSnoozedThreads.map(threadJumpTarget),
+    ...renderedSettledThreads.map(threadJumpTarget),
+  ];
   const sectionByThreadKey = new Map<string, SidebarSection>();
   for (const [list, section] of [
     [pinnedThreads, "pinned"],
@@ -631,6 +668,14 @@ function useSidebarThreads(input: {
       const keys = sidebarFolderExpansionKeys(group);
       setProjectExpanded(keys, !resolveProjectExpanded(projectExpandedById, keys));
     },
+    openProjectFolder: (group: SidebarProjectSnapshot) => {
+      if (focusFolderEnabled) {
+        setFocusedFolderKey(group.projectKey);
+        return;
+      }
+      setProjectExpanded(sidebarFolderExpansionKeys(group), true);
+    },
+    jumpTargets,
     renderedSettledThreads,
     visibleSnoozedThreads,
     visibleWorkingThreads,
@@ -1355,6 +1400,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     toggleWorkingShelf,
     projectFolders,
     toggleProjectFolder,
+    openProjectFolder,
+    jumpTargets,
     renderedSettledThreads,
     visibleSnoozedThreads,
     visibleWorkingThreads,
@@ -1467,11 +1514,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
 
   const jumpLabelByKey = (() => {
     const mapping = new Map<string, string>();
-    for (const [index, threadKey] of orderedThreadKeys.entries()) {
+    for (const [index, target] of jumpTargets.entries()) {
       const jumpCommand = threadJumpCommandForIndex(index);
       if (!jumpCommand) break;
       const label = shortcutLabelForCommand(keybindings, jumpCommand);
-      if (label) mapping.set(threadKey, label);
+      if (label) mapping.set(target.key, label);
     }
     return mapping;
   })();
@@ -2950,13 +2997,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       }
       const jumpIndex = threadJumpIndexFromCommand(command ?? "");
       if (jumpIndex === null) return;
-      navigateToThreadKey(orderedThreadKeys[jumpIndex] ?? null);
+      const target = jumpTargets[jumpIndex];
+      if (target === undefined) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (target.kind === "folder") openProjectFolder(target.group);
+      if (target.thread !== null) {
+        navigateToThread(scopeThreadRef(target.thread.environmentId, target.thread.id));
+      }
     };
     window.addEventListener("keydown", onWindowKeyDown);
     return () => window.removeEventListener("keydown", onWindowKeyDown);
   }, [
     keybindings,
+    jumpTargets,
     navigateToThread,
+    openProjectFolder,
     orderedThreadKeys,
     routeRowThreadKey,
     routeThreadRef,
@@ -3536,6 +3592,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 group={folder.group}
                                 collapsed={folder.collapsed}
                                 hiddenThreads={folder.hiddenThreads}
+                                jumpLabel={
+                                  showJumpHints
+                                    ? (jumpLabelByKey.get(
+                                        sidebarFolderRowId(folder.group.projectKey),
+                                      ) ?? null)
+                                    : null
+                                }
                                 onToggle={toggleProjectFolder}
                                 onNewThread={startThreadInProjectFolder}
                                 onContextMenu={handleProjectFolderContextMenu}
