@@ -274,6 +274,9 @@ no default shortcut.
 `plans.open` opens the full-screen [Plans page](./plans.md#plans-page), with the
 search, filters, and sort you used last. It has no default shortcut.
 
+`issues.open` opens the Issues page and `projectBoards.open` opens the Project boards page
+(see [Source control](./source-control.md#project-boards)). Neither has a default shortcut.
+
 `thread.undo` (`mod+z` by default) reverses the actions shown in the notice at the
 bottom of the sidebar, such as unpin, settle, snooze, archive, or discarding a
 draft. Consecutive

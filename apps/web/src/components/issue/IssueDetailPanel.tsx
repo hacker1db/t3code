@@ -70,6 +70,7 @@ import {
   PullRequestStateGlyph,
 } from "../pullRequest/pullRequestPresentation";
 import { IssueCommentComposer } from "./IssueCommentComposer";
+import { IssueDetailActions } from "./IssueDetailActions";
 import { IssueDetailGhost } from "./IssueDetailGhost";
 import { ReactionBar } from "../pullRequest/PullRequestReactions";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
@@ -629,6 +630,11 @@ export function IssueDetailPanel({
             </InlineButton>
             <span className="flex-1" />
             {stateControl}
+            <IssueDetailActions
+              environmentId={environmentId}
+              projectId={reference.projectId}
+              issue={detail}
+            />
             {threadRef ? (
               <IssueThreadLinkButton
                 environmentId={environmentId}

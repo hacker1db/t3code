@@ -1159,6 +1159,15 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["agent opens browser device simulator pop into view hide"],
   },
   {
+    id: "project-boards",
+    title: "Project boards",
+    to: "/settings/source-control",
+    scope: "project-defaults",
+    searchTerms: [
+      "github projects project board kanban status read:project url issues table board view",
+    ],
+  },
+  {
     id: "automatic-pull",
     title: "Automatically pull",
     to: "/settings/source-control",

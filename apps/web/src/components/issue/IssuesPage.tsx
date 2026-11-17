@@ -33,6 +33,7 @@ import {
   UsersIcon,
 } from "lucide-react";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Separator } from "~/components/ui/separator";
 
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { IssueDetailPanel } from "~/components/issue/IssueDetailPanel";
@@ -51,6 +52,8 @@ import {
   type PullRequestFilterOption,
 } from "~/components/pullRequest/PullRequestListFilters";
 import { IssueFiltersMenu } from "./IssueListFilterPickers";
+import { IssueSavedViewsMenu } from "./IssueSavedViewsMenu";
+import { groupIssuesByRelation, parseIssueQuery } from "./issueQuery.logic";
 import { PullRequestCompactFilterMenu } from "../pullRequest/PullRequestCompactFilterMenu";
 import { PullRequestsUnavailableState } from "~/components/pullRequest/PullRequestsUnavailableState";
 import { RightPanelTabs } from "~/components/RightPanelTabs";
@@ -170,15 +173,22 @@ export function IssuesPage() {
   const environmentLabels = new Map(environments.map((e) => [e.environmentId, e.label] as const));
 
   const debouncedQuery = useDebouncedValue(search.q ?? "", 300);
+  // `label:bug is:closed assignee:@me` in the search box lays over the filter controls.
+  const parsedQuery = parseIssueQuery(debouncedQuery);
+  const queryText = parsedQuery.text;
+  const involvement = parsedQuery.involvement ?? search.who;
+  const labels = [...new Set([...(search.label ?? []), ...parsedQuery.labels])].slice(0, 20);
+  const assignee = parsedQuery.assignee ?? search.assignee;
+  const order = parsedQuery.sort ?? search.order ?? "updated";
   const listInput: IssueListInput = {
-    state: search.status,
-    involvement: search.who,
+    state: parsedQuery.state ?? search.status,
+    involvement,
     limit: PAGE_SIZE,
     ...(search.host ? { host: search.host } : {}),
-    ...(debouncedQuery ? { query: debouncedQuery } : {}),
-    ...(search.label?.length ? { labels: search.label } : {}),
-    ...(search.assignee ? { assignee: search.assignee } : {}),
-    ...(search.order ? { sort: search.order } : {}),
+    ...(queryText ? { query: queryText.slice(0, 200) } : {}),
+    ...(labels.length ? { labels } : {}),
+    ...(assignee ? { assignee } : {}),
+    ...(order === "created" ? { sort: order } : {}),
   };
   const targets: ReadonlyArray<IssueListTarget> = capableEnvironments.map((e) => ({
     environmentId: e.environmentId,
@@ -218,7 +228,13 @@ export function IssuesPage() {
 
   // Rows grouped per tracker account, so a tracker that cannot be read says so where its rows
   // would be, and each tracker's rows carry on from their own cursors.
-  const groups = groupIssues(held, debouncedQuery, projects, search.order ?? "updated");
+  const groups = groupIssues(held, queryText, projects, order);
+  const viewers = new Map<string, string>();
+  for (const page of held.values()) {
+    for (const [host, login] of Object.entries(page.answer.viewers)) {
+      viewers.set(host.toLowerCase(), login);
+    }
+  }
   const filterScopes = issueFilterScopes(held, projects);
 
   const hostOptions = hostOptionsFor(groups, search.host);
@@ -446,30 +462,48 @@ export function IssuesPage() {
                 {debouncedQuery ? "Nothing matches that." : "No issues under these filters."}
               </p>
             ) : null}
-            {group.rows.map((row) => {
-              const key = issueEntryKey(row);
-              const selected =
-                renderedSurface?.kind === "issue" &&
-                renderedSurface.environmentId === row.environmentId &&
-                issueEntryKey({
-                  ...renderedSurface,
-                  host: renderedSurface.host ?? "",
-                  projectId: renderedSurface.projectId as ProjectId,
-                }) === key;
-              return (
-                <IssueRow
-                  key={`${row.environmentId}:${key}`}
-                  entry={row}
-                  selected={selected}
-                  showScope={showScope}
-                  showTracker={showTracker}
-                  {...(capableEnvironments.length > 1 && environmentLabels.has(row.environmentId)
-                    ? { environmentLabel: environmentLabels.get(row.environmentId) }
-                    : {})}
-                  onSelect={selectEntry}
-                />
-              );
-            })}
+            {groupIssuesByRelation(
+              group.rows,
+              viewers.get(group.tracker.host.toLowerCase()),
+              involvement,
+            ).map((section) => (
+              <Fragment key={section.key}>
+                {section.label ? (
+                  <div className="flex items-center gap-2 px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground/70">
+                    <h3 className="shrink-0">{section.label}</h3>
+                    <span className="shrink-0 tabular-nums text-muted-foreground/50">
+                      {section.rows.length}
+                    </span>
+                    <Separator className="min-w-2 flex-1" />
+                  </div>
+                ) : null}
+                {section.rows.map((row) => {
+                  const key = issueEntryKey(row);
+                  const selected =
+                    renderedSurface?.kind === "issue" &&
+                    renderedSurface.environmentId === row.environmentId &&
+                    issueEntryKey({
+                      ...renderedSurface,
+                      host: renderedSurface.host ?? "",
+                      projectId: renderedSurface.projectId as ProjectId,
+                    }) === key;
+                  return (
+                    <IssueRow
+                      key={`${row.environmentId}:${key}`}
+                      entry={row}
+                      selected={selected}
+                      showScope={showScope}
+                      showTracker={showTracker}
+                      {...(capableEnvironments.length > 1 &&
+                      environmentLabels.has(row.environmentId)
+                        ? { environmentLabel: environmentLabels.get(row.environmentId) }
+                        : {})}
+                      onSelect={selectEntry}
+                    />
+                  );
+                })}
+              </Fragment>
+            ))}
             {group.more.map((environmentId) => {
               const moreFailure = held.get(environmentId)?.moreFailure ?? null;
               return (
@@ -545,7 +579,7 @@ export function IssuesPage() {
                   <PullRequestSearchInput
                     value={search.q ?? ""}
                     label="Search issues"
-                    placeholder="Search issues"
+                    placeholder="Search issues, or label:bug"
                     busy={
                       (search.q ?? "") !== debouncedQuery ||
                       (debouncedQuery.length > 0 && list.isPending)
@@ -554,6 +588,20 @@ export function IssuesPage() {
                     onSubmit={(q) => updateSearch({ q: q || undefined })}
                   />
                 </div>
+                <IssueSavedViewsMenu
+                  preferences={issueListPreferences(search)}
+                  onApply={(preferences) =>
+                    updateSearch({
+                      who: preferences.who,
+                      status: preferences.status,
+                      host: preferences.host,
+                      q: preferences.q,
+                      label: preferences.label,
+                      assignee: preferences.assignee,
+                      order: preferences.order,
+                    })
+                  }
+                />
                 <PullRequestCompactFilterMenu
                   label="Sort issues"
                   triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}

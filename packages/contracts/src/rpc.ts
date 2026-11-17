@@ -205,6 +205,7 @@ import {
   IssueUnavailableError,
   IssueUpdateInput,
 } from "./issue.ts";
+import { ProjectBoard, ProjectBoardError, ProjectBoardInput } from "./projectBoard.ts";
 import {
   GuestShareCreateError,
   GuestShareCreateInput,
@@ -656,6 +657,7 @@ export const WS_METHODS = {
   issueTrackersList: "issueTrackers.list",
   issueTrackersConnect: "issueTrackers.connect",
   issueTrackersBindProject: "issueTrackers.bindProject",
+  projectBoardsRead: "projectBoards.read",
 
   sourceControlLookupRepository: "sourceControl.lookupRepository",
   sourceControlCloneRepository: "sourceControl.cloneRepository",
@@ -1354,6 +1356,13 @@ const WsIssuesDetailRpc = Rpc.make(WS_METHODS.issuesDetail, {
   payload: IssueRef,
   success: IssueDetail,
   error: IssueRpcError,
+});
+
+/** A GitHub Projects board's fields, views and items under a filter. Read-only. */
+const WsProjectBoardsReadRpc = Rpc.make(WS_METHODS.projectBoardsRead, {
+  payload: ProjectBoardInput,
+  success: ProjectBoard,
+  error: Schema.Union([ProjectBoardError, EnvironmentAuthorizationError]),
 });
 
 /** Older comments, one page at a time, past the cursor the detail handed over. */
@@ -2299,6 +2308,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsIssueTrackersListRpc,
   WsIssueTrackersConnectRpc,
   WsIssueTrackersBindProjectRpc,
+  WsProjectBoardsReadRpc,
   WsGuestShareCreateRpc,
   WsServerProbeRpc,
   WsServerGetConfigRpc,
