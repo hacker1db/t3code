@@ -80,18 +80,17 @@ These are the names upstream's `release-desktop.yml` already reads, plus two
 for the fork. Add them from 1Password; for example
 `gh secret set CSC_LINK --repo hacker1db/t3code < <(op read 'op://…/cert.p12' | base64)`.
 
-| Name                         | Kind               | Value                                                                                                      |
-| ---------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `CSC_LINK`                   | secret             | base64 of the Developer ID Application `.p12`                                                              |
-| `CSC_KEY_PASSWORD`           | secret             | the `.p12` password                                                                                        |
-| `APPLE_API_KEY`              | secret             | contents of `AuthKey_<id>.p8` (the PEM text, not a path)                                                   |
-| `APPLE_API_KEY_ID`           | secret             | the API key id                                                                                             |
-| `APPLE_API_ISSUER`           | secret             | the API key issuer id                                                                                      |
-| `MACOS_PROVISIONING_PROFILE` | secret             | base64 of the Developer ID provisioning profile for `dev.hacker1db.t3code`                                 |
-| `APPLE_TEAM_ID`              | **variable**       | your 10-character Team ID (`gh variable set APPLE_TEAM_ID`)                                                |
-| `HOMEBREW_TAP_TOKEN`         | secret             | fine-grained PAT, repository `hacker1db/homebrew-tap`, **Contents: read and write**                        |
-| `UPSTREAM_SYNC_TOKEN`        | secret, optional   | fine-grained PAT, repository `hacker1db/t3code`, **Contents, Pull requests and Workflows: read and write** |
-| `CLERK_PASSKEY_RP_DOMAINS`   | variable, optional | only to override the passkey RP domain derived from the public Clerk key                                   |
+| Name                         | Kind               | Value                                                                               |
+| ---------------------------- | ------------------ | ----------------------------------------------------------------------------------- |
+| `CSC_LINK`                   | secret             | base64 of the Developer ID Application `.p12`                                       |
+| `CSC_KEY_PASSWORD`           | secret             | the `.p12` password                                                                 |
+| `APPLE_API_KEY`              | secret             | contents of `AuthKey_<id>.p8` (the PEM text, not a path)                            |
+| `APPLE_API_KEY_ID`           | secret             | the API key id                                                                      |
+| `APPLE_API_ISSUER`           | secret             | the API key issuer id                                                               |
+| `MACOS_PROVISIONING_PROFILE` | secret             | base64 of the Developer ID provisioning profile for `dev.hacker1db.t3code`          |
+| `APPLE_TEAM_ID`              | **variable**       | your 10-character Team ID (`gh variable set APPLE_TEAM_ID`)                         |
+| `HOMEBREW_TAP_TOKEN`         | secret             | fine-grained PAT, repository `hacker1db/homebrew-tap`, **Contents: read and write** |
+| `CLERK_PASSKEY_RP_DOMAINS`   | variable, optional | only to override the passkey RP domain derived from the public Clerk key            |
 
 Without the Apple secrets the macOS builds still succeed, unsigned (Gatekeeper
 then blocks them, and auto-update cannot verify them). If the five signing
