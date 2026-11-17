@@ -109,6 +109,40 @@ export function WorktreesDirectoryRow() {
   );
 }
 
+/** Lets Worktrunk (`wt switch`) create new worktrees, with its path template and hooks. */
+export function WorktreeManagerRow() {
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const mixed = useScopedSettingsMixed(["worktreeManager"]);
+  return (
+    <SettingsRow
+      {...searchableSetting("worktree-manager")}
+      description="Create worktrees with T3, or with Worktrunk (wt switch) so its path template and hooks apply. Approve project hooks first with wt config approvals add. Worktree location applies only to T3."
+      serverScoped
+      settingKeys={["worktreeManager"]}
+      mixed={mixed}
+      control={
+        <Select
+          value={mixed ? null : settings.worktreeManager}
+          onValueChange={(next) => {
+            if (next === "t3" || next === "worktrunk") updateSettings({ worktreeManager: next });
+          }}
+        >
+          <SelectTrigger size="sm" aria-label="Worktree manager">
+            <SelectValue>
+              {mixed ? "Mixed" : settings.worktreeManager === "worktrunk" ? "Worktrunk" : "T3"}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectPopup align="end" alignItemWithTrigger={false}>
+            <SelectItem value="t3">T3</SelectItem>
+            <SelectItem value="worktrunk">Worktrunk</SelectItem>
+          </SelectPopup>
+        </Select>
+      }
+    />
+  );
+}
+
 type SaveOptions = Parameters<ReturnType<typeof useUpdateScopedSettings>>[1];
 
 function RetentionControl({

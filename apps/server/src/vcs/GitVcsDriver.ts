@@ -153,6 +153,8 @@ export interface CreateWorktreeOptions {
   readonly worktreesDirectory?: string;
   /** Clone the checkout from the macOS worktree checkout cache. */
   readonly fastCheckout?: boolean;
+  /** "worktrunk" hands creation to `wt switch`, unless the caller names the path. */
+  readonly worktreeManager?: "t3" | "worktrunk";
 }
 
 export interface GitCommitProgress {

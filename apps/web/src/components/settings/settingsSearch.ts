@@ -255,6 +255,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "worktree-manager",
+    title: "Worktree manager",
+    to: "/settings/worktrees",
+    scope: "environment-defaults",
+    searchTerms: ["worktrunk wt worktree manager hooks path template create"],
+  },
+  {
     id: "storage-worktrees-location",
     title: "Worktree location",
     to: "/settings/worktrees",
@@ -467,17 +474,24 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "boring-sidebar",
-    title: "Boring sidebar (group by project)",
-    to: "/settings/labs",
+    title: "Group threads by project",
+    to: "/settings/general",
     searchTerms: ["beta folders project tree classic sidebar"],
   },
   {
     id: "boring-sidebar-multiline",
     title: "Two-line folder rows",
-    to: "/settings/labs",
+    to: "/settings/general",
     // Shown inside the boring sidebar row only while it is on, so search lands on the parent.
     targetId: "boring-sidebar",
     searchTerms: ["beta boring sidebar folder rows multiline branch pull request details"],
+  },
+  {
+    id: "boring-sidebar-focus-folder",
+    title: "Open one folder at a time",
+    to: "/settings/general",
+    targetId: "boring-sidebar",
+    searchTerms: ["beta boring sidebar folder accordion collapse click outside expand project"],
   },
   {
     id: "tool-call-visibility",

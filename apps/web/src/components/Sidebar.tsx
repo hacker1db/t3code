@@ -404,6 +404,19 @@ function resolveDraggedOrders(input: {
   };
 }
 
+/** True when a click target belongs to a folder's header or one of its thread rows, or to a popup. */
+function isInsideSidebarFolder(target: Element, projectKey: string): boolean {
+  const rowId = sidebarFolderRowId(projectKey);
+  if (target.closest(`[data-sidebar-folder="${CSS.escape(projectKey)}"]`)) return true;
+  if (target.closest(`[data-sidebar-parent="${CSS.escape(rowId)}"]`)) return true;
+  // Menus, dialogs, and tooltips opened from a folder row render in portals outside it.
+  return (
+    target.closest(
+      '[role="menu"],[role="menuitem"],[role="dialog"],[role="alertdialog"],[role="listbox"],[role="tooltip"]',
+    ) !== null
+  );
+}
+
 function routeThreadOnly(
   threads: readonly EnvironmentThreadShell[],
   routeThreadKey: string | null,
@@ -468,6 +481,21 @@ function useSidebarThreads(input: {
   // Shared with the old per-project sidebar, so folders keep their open state.
   const projectExpandedById = useUiStateStore((store) => store.projectExpandedById);
   const setProjectExpanded = useUiStateStore((store) => store.setProjectExpanded);
+  // Focus mode keeps one folder open and folds it back when a click lands outside it.
+  const focusFolderEnabled =
+    useClientSettings((s) => s.boringSidebarFocusFolder) && folderGroups !== null;
+  const [focusedFolderKey, setFocusedFolderKey] = useState<string | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a document pointerdown listener, held while a folder is open, closes it on clicks outside the folder
+  useEffect(() => {
+    if (!focusFolderEnabled || focusedFolderKey === null) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!(event.target instanceof Element)) return;
+      if (isInsideSidebarFolder(event.target, focusedFolderKey)) return;
+      setFocusedFolderKey(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [focusFolderEnabled, focusedFolderKey]);
   const [settledTail, setSettledTail] = useState({
     scopeKey: projectScopeKey,
     count: SETTLED_TAIL_INITIAL_COUNT,
@@ -528,10 +556,12 @@ function useSidebarThreads(input: {
     folderGroups === null
       ? null
       : groupSidebarThreadsByProject(folderGroups, activeThreads, keepEmpty).map((folder) => {
-          const collapsed = !resolveProjectExpanded(
-            projectExpandedById,
-            sidebarFolderExpansionKeys(folder.group),
-          );
+          const collapsed = focusFolderEnabled
+            ? folder.group.projectKey !== focusedFolderKey
+            : !resolveProjectExpanded(
+                projectExpandedById,
+                sidebarFolderExpansionKeys(folder.group),
+              );
           return {
             group: folder.group,
             collapsed,
@@ -591,6 +621,10 @@ function useSidebarThreads(input: {
     toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
     projectFolders,
     toggleProjectFolder: (group: SidebarProjectSnapshot) => {
+      if (focusFolderEnabled) {
+        setFocusedFolderKey((current) => (current === group.projectKey ? null : group.projectKey));
+        return;
+      }
       const keys = sidebarFolderExpansionKeys(group);
       setProjectExpanded(keys, !resolveProjectExpanded(projectExpandedById, keys));
     },

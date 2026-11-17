@@ -18,7 +18,6 @@ export function LabsSettingsPanel() {
   return (
     <SettingsPageContainer>
       <SettingsSection id="beta" title="Beta">
-        <BoringSidebarRow />
         {/* Clerk is only mounted when this build has T3 Connect. */}
         {hasCloudPublicConfig() ? <GuestLinksRowWithSignIn /> : <GuestLinksRow />}
         <LinkedEnvironmentsRow />
@@ -30,7 +29,8 @@ export function LabsSettingsPanel() {
   );
 }
 
-function BoringSidebarRow() {
+/** Lives in General → Sidebar; its two sub-options show only while it is on. */
+export function BoringSidebarRow() {
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   return (
@@ -41,16 +41,38 @@ function BoringSidebarRow() {
         <Switch
           checked={settings.boringSidebarEnabled}
           onCheckedChange={(checked) => updateSettings({ boringSidebarEnabled: Boolean(checked) })}
-          aria-label="Boring sidebar (group by project)"
+          aria-label="Group threads by project"
         />
       }
     >
       {settings.boringSidebarEnabled ? (
         <div className="mt-2 mb-2 border-l-2 border-border/60 ps-3">
           <BoringSidebarMultilineRow />
+          <BoringSidebarFocusFolderRow />
         </div>
       ) : null}
     </SettingsRow>
+  );
+}
+
+function BoringSidebarFocusFolderRow() {
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  return (
+    <SettingsRow
+      {...searchableSetting("boring-sidebar-focus-folder")}
+      className="px-0 py-2 sm:px-0"
+      description="Open one project folder at a time. Clicking anywhere outside it folds it back to the project row."
+      control={
+        <Switch
+          checked={settings.boringSidebarFocusFolder}
+          onCheckedChange={(checked) =>
+            updateSettings({ boringSidebarFocusFolder: Boolean(checked) })
+          }
+          aria-label="Open one folder at a time"
+        />
+      }
+    />
   );
 }
 

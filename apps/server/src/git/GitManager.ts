@@ -811,6 +811,7 @@ export const make = Effect.gen(function* () {
     Effect.map((settings) => ({
       worktreesDirectory: settings.worktreesDirectory,
       fastCheckout: settings.fastWorktreeCheckout,
+      worktreeManager: settings.worktreeManager,
     })),
     Effect.orElseSucceed(() => ({ worktreesDirectory: "" })),
   );

@@ -55,6 +55,8 @@ import {
 import { makeWorktreeCheckoutCache } from "./worktreeCheckoutCache.ts";
 import { removeLinkedWorktree } from "./worktreeRemoval.ts";
 import { resolveWorktreesDirectory } from "../worktreesDirectory.ts";
+import * as ProcessRunner from "../processRunner.ts";
+import { worktrunkSwitch } from "./worktrunk.ts";
 import {
   containerFolderName,
   makeContainerCheckouts,
@@ -5027,12 +5029,23 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     // Resolve sub/.. before taking the basename.
     const repoName = path.basename(path.resolve(input.cwd));
     let worktreePath = input.path;
+    // Worktrunk places the worktree by its own template and runs its hooks; a fixed path stays T3's.
+    const useWorktrunk = options?.worktreeManager === "worktrunk" && worktreePath == null;
     // Without a configured location, a container keeps new worktrees beside its others.
     const container =
-      worktreePath == null && (options?.worktreesDirectory ?? "") === ""
+      !useWorktrunk && worktreePath == null && (options?.worktreesDirectory ?? "") === ""
         ? yield* containerCheckouts.container(input.cwd)
         : null;
-    if (worktreePath == null && container !== null) {
+    if (useWorktrunk) {
+      worktreePath = yield* worktrunkSwitch({
+        cwd: input.cwd,
+        branch: targetBranch,
+        base: input.newRefName ? input.refName : null,
+      }).pipe(
+        Effect.provide(ProcessRunner.layer),
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, commandSpawner),
+      );
+    } else if (worktreePath == null && container !== null) {
       const basePath = path.join(container.root, containerFolderName(targetBranch));
       worktreePath = basePath;
       for (
@@ -5078,20 +5091,21 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     }
     const newRefName = input.newRefName;
     // Older Git still creates worktrees normally, but cannot prove ownership for cancellation.
-    const addHelp = newRefName
-      ? yield* executeGit(
-          "GitVcsDriver.createWorktree.capabilities",
-          input.cwd,
-          ["worktree", "add", "-h"],
-          { allowNonZeroExit: true },
-        )
-      : null;
+    const addHelp =
+      newRefName && !useWorktrunk
+        ? yield* executeGit(
+            "GitVcsDriver.createWorktree.capabilities",
+            input.cwd,
+            ["worktree", "add", "-h"],
+            { allowNonZeroExit: true },
+          )
+        : null;
     const lockReason =
       addHelp && `${addHelp.stdout}\n${addHelp.stderr}`.includes("--reason")
         ? `t3-create-${yield* random.uuidV4()}`
         : undefined;
 
-    if (newRefName) {
+    if (newRefName && !useWorktrunk) {
       // Kept apart from the checkout so the shared-config lock only covers the tracking write.
       yield* createBranchAt(
         "GitVcsDriver.createWorktree.createBranch",
@@ -5156,20 +5170,24 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     let claimed = false;
     const onWorktreeClaimed = progress?.onWorktreeClaimed;
     yield* (
-      fastCheckout
-        ? checkoutCache
-            .create({
-              cwd: input.cwd,
-              worktreePath,
-              refName: checkoutRef,
-              checkoutWorkers,
-              lockReason,
-            })
-            .pipe(Effect.flatMap((cloned) => (cloned ? Effect.void : stockCheckout)))
-        : stockCheckout
+      useWorktrunk
+        ? Effect.void
+        : fastCheckout
+          ? checkoutCache
+              .create({
+                cwd: input.cwd,
+                worktreePath,
+                refName: checkoutRef,
+                checkoutWorkers,
+                lockReason,
+              })
+              .pipe(Effect.flatMap((cloned) => (cloned ? Effect.void : stockCheckout)))
+          : stockCheckout
     ).pipe(
       Effect.andThen(
-        fastCheckout ? checkoutCache.schedule(worktreePath, cacheGeneration) : Effect.void,
+        fastCheckout && !useWorktrunk
+          ? checkoutCache.schedule(worktreePath, cacheGeneration)
+          : Effect.void,
       ),
       Effect.andThen(
         onWorktreeClaimed
@@ -5185,7 +5203,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           : Effect.void,
       ),
       Effect.onError((cause) =>
-        newRefName && !claimed
+        newRefName && !claimed && !useWorktrunk
           ? // A failed hook keeps its worktree, as Git does; only a cancel abandons it.
             (Cause.hasInterrupts(cause)
               ? lockReason
