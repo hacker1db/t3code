@@ -1,3 +1,5 @@
+import { resolveCommandPath } from "@t3tools/shared/shell";
+import * as ProcessRunner from "../processRunner.ts";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -197,6 +199,9 @@ function selectRemoteUrl(
 
 /** @public */
 export const make = Effect.gen(function* () {
+  const processRunner = yield* ProcessRunner.ProcessRunner.pipe(
+    Effect.provide(ProcessRunner.layer),
+  );
   const config = yield* ServerConfig.ServerConfig;
   const fileSystem = yield* FileSystem.FileSystem;
   const git = yield* GitVcsDriver.GitVcsDriver;
@@ -334,6 +339,68 @@ export const make = Effect.gen(function* () {
     cloneUrl: string,
     options?: SourceControlCloneOptions,
   ) {
+    if ((yield* HostProcess.Environment).T3CODE_PERSONAL_REPO_TOOLS === "1") {
+      const name = cloneUrl
+        .replace(/\/$/, "")
+        .split("/")
+        .at(-1)!
+        .replace(/\.git$/, "");
+      const fail = (detail: string, cause?: unknown) =>
+        new SourceControlRepositoryError({
+          operation: "cloneRepository",
+          provider: input.provider ?? SourceControlProviderKind.make("unknown"),
+          detail,
+          cause,
+        });
+      if (name !== path.basename(destinationPath))
+        return yield* fail(
+          `git-bare-clone creates a folder named ${name}; choose that destination folder.`,
+        );
+      if (
+        yield* fileSystem
+          .exists(destinationPath)
+          .pipe(Effect.mapError((cause) => fail("Cannot inspect clone destination.", cause)))
+      )
+        return yield* fail(
+          "git-bare-clone requires a destination that does not exist. Choose a new folder.",
+        );
+      const toolEnv: Record<string, string | undefined> = {
+        ...(yield* HostProcess.Environment),
+        ...CLONE_ENV,
+      };
+      const configuredCommand = toolEnv.T3CODE_GIT_BARE_CLONE ?? "git-bare-clone";
+      const onPath = yield* resolveCommandPath(configuredCommand, { env: toolEnv }).pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+      );
+      const dotfilesCommand = path.join(
+        yield* HostProcess.HomeDirectory,
+        "Developer/dotfiles/main/bin/git-bare-clone",
+      );
+      const command =
+        onPath ??
+        ((yield* fileSystem.exists(dotfilesCommand).pipe(Effect.orElseSucceed(() => false)))
+          ? dotfilesCommand
+          : configuredCommand);
+      const result = yield* processRunner
+        .run({
+          command,
+          args: [cloneUrl],
+          cwd: path.dirname(destinationPath),
+          timeout: Duration.millis(options?.timeoutMs ?? CLONE_TIMEOUT_MS),
+          maxOutputBytes: 256 * 1024,
+          outputMode: "truncate",
+          env: { ...(yield* HostProcess.Environment), ...CLONE_ENV },
+        })
+        .pipe(
+          Effect.mapError((cause) =>
+            fail("Could not run git-bare-clone. Install it on this environment's PATH.", cause),
+          ),
+        );
+      if (result.code !== 0)
+        return yield* fail(redactUrlCredentials(result.stderr || result.stdout));
+      return;
+    }
     const onProgress = options?.onProgress;
     // Git mixes progress and diagnostics on stderr; retain non-progress tail lines for failure details.
     const stderrTail: Array<string> = [];
@@ -432,7 +499,17 @@ export const make = Effect.gen(function* () {
     // A ref list read while the clone ran saw an unborn HEAD and no refs.
     yield* git.invalidateRefs(prepared.destinationPath);
     return {
-      cwd: prepared.destinationPath,
+      cwd:
+        (yield* HostProcess.Environment).T3CODE_PERSONAL_REPO_TOOLS !== "1"
+          ? prepared.destinationPath
+          : path.join(
+              prepared.destinationPath,
+              (yield* git.execute({
+                operation: "SourceControlRepositoryService.defaultWorktree",
+                cwd: prepared.destinationPath,
+                args: ["symbolic-ref", "--short", "HEAD"],
+              })).stdout.trim(),
+            ),
       remoteUrl,
       repository: prepared.repository,
     };

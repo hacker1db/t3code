@@ -1,3 +1,4 @@
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { SourceControlProviderKind } from "@t3tools/contracts";
 import * as NodePath from "@effect/platform-node/NodePath";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -102,6 +103,7 @@ function layer(input: {
     ? layerService.pipe(
         Layer.provide(Layer.succeed(FileSystem.FileSystem, input.fileSystem)),
         Layer.provideMerge(NodePath.layer),
+        Layer.provideMerge(NodeServices.layer),
       )
     : layerService.pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 }
@@ -909,3 +911,53 @@ it.effect("publish succeeds with status remote_added when the local repo has no 
     ),
   );
 });
+
+it.effect("clones a personal fork through git-bare-clone and returns the actual checkout", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const git = yield* GitVcsDriver.GitVcsDriver;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-personal-clone-" });
+    const source = path.join(root, "source");
+    const destination = path.join(root, "clones/source");
+    yield* fs.makeDirectory(source);
+    const run = (args: string[]) => git.execute({ operation: "test", cwd: source, args });
+    yield* run(["init", "-b", "main"]);
+    yield* fs.writeFileString(path.join(source, "README.md"), "fixture");
+    yield* run(["add", "."]);
+    yield* run([
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.com",
+      "commit",
+      "-m",
+      "fixture",
+    ]);
+    yield* Effect.gen(function* () {
+      const service = yield* SourceControlRepositoryService.SourceControlRepositoryService;
+      const result = yield* service.cloneRepository({
+        remoteUrl: source,
+        destinationPath: destination,
+      });
+      assert.equal(result.cwd, path.join(destination, "main"));
+      assert.isTrue(yield* fs.exists(path.join(destination, ".bare")));
+      assert.isTrue((yield* git.statusDetails(result.cwd)).isRepo);
+    }).pipe(
+      Effect.provide(layer({ git })),
+      Effect.provideService(HostProcess.Environment, {
+        ...process.env,
+        T3CODE_PERSONAL_REPO_TOOLS: "1",
+      }),
+    );
+  }).pipe(
+    Effect.provide(
+      GitVcsDriver.layer.pipe(
+        Layer.provide(
+          ServerConfig.layerTest(process.cwd(), { prefix: "t3-personal-clone-config-" }),
+        ),
+        Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      ),
+    ),
+  ),
+);
