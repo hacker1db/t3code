@@ -45,6 +45,12 @@ const THREAD_KEYBINDING_COMMANDS = [
   "thread.pin",
   "thread.regenerateTitle",
   "thread.undo",
+  "thread.scrollUp",
+  "thread.scrollDown",
+  "thread.scrollHalfPageUp",
+  "thread.scrollHalfPageDown",
+  "thread.openSubagent",
+  "thread.openParent",
   ...THREAD_JUMP_KEYBINDING_COMMANDS,
 ] as const;
 

@@ -203,6 +203,10 @@ import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
 import { isEditableFocused } from "../lib/editableFocus";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { shortcutLabelForCommand } from "../keybindings";
+import {
+  composerKeepsEditingKey,
+  threadNavigationShortcuts,
+} from "./chat/threadNavigationShortcuts";
 import { cn } from "~/lib/utils";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { toastManager } from "./ui/toast";
@@ -2140,6 +2144,7 @@ export default function ChatView(props: ChatViewProps) {
     onComposerPageScrollKeyDownStable,
     onComposerPageScrollKeyUpStable,
     onComposerPageScrollReleaseStable,
+    scrollTimelineByKeyboard,
     scrollToEnd,
     onTimelineAnchorReadyStable,
     onTimelineAnchorSizeChangedStable,
@@ -2733,6 +2738,13 @@ export default function ChatView(props: ChatViewProps) {
     isDesktop: isElectron,
   });
   const getShortcutContextStable = useStableCallback(getShortcutContext);
+  const composerKeepsEditingKeyStable = useStableCallback((event: KeyboardEvent) =>
+    composerKeepsEditingKey(event, composerRef),
+  );
+  const readTimelineScrollNode = useStableCallback(() => {
+    const node = legendListRef.current?.getScrollableNode();
+    return node instanceof HTMLElement ? node : null;
+  });
   const timelineSkills = activeProviderStatus
     ? resolveProviderSkillsForCwd(activeProviderStatus, gitCwd)
     : EMPTY_PROVIDER_SKILLS;
@@ -2762,6 +2774,18 @@ export default function ChatView(props: ChatViewProps) {
       ...terminalShortcuts,
       ...rightPanelShortcuts,
       ...threadLifecycleShortcuts,
+      ...threadNavigationShortcuts({
+        keepsEditingKey: composerKeepsEditingKeyStable,
+        getScrollNode: readTimelineScrollNode,
+        obstructedBottomPx: composerTimelineInset,
+        scroll: scrollTimelineByKeyboard,
+        latestSubagentThreadId:
+          serverThreadProjection?.projection.subagents.findLast(
+            (subagent) => subagent.childThreadId !== null,
+          )?.childThreadId ?? null,
+        openThread: (threadId) => void onOpenRelatedThreadStable(threadId),
+        openParent: parentThreadLink?.open ?? null,
+      }),
       "thread.copyReference": ({ event }) => {
         if (!event.repeat) copyActiveThreadReference();
       },

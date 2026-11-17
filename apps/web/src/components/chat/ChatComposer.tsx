@@ -319,6 +319,8 @@ export interface ChatComposerHandle {
   openControl: (command: KeybindingCommand) => void;
   isModelPickerOpen: () => boolean;
   isCaretAtStart: () => boolean;
+  /** True when the caret is collapsed after the last character, including an empty prompt. */
+  isCaretAtEnd: () => boolean;
   compactContext: () => void;
   readSnapshot: () => {
     value: string;
@@ -3184,6 +3186,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       isCaretAtStart: () => {
         const range = composerEditorRef.current?.readSelectionRange();
         return range !== undefined && range.start === 0 && range.end === 0;
+      },
+      isCaretAtEnd: () => {
+        const range = composerEditorRef.current?.readSelectionRange();
+        if (range === undefined || range.start !== range.end) return false;
+        const value = readComposerSnapshotStable().value;
+        return (
+          range.end >= collapseExpandedComposerCursor(value, value.length, isLiteralPendingAnswer)
+        );
       },
       readSnapshot: () => {
         return readComposerSnapshotStable();

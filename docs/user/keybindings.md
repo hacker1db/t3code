@@ -54,6 +54,42 @@ on macOS and Ctrl on Windows and Linux, including GNOME, KDE Plasma, Niri, and
 Hyprland. If a custom desktop shortcut takes the same keys, choose another binding
 in Settings.
 
+## Move through a thread
+
+On macOS, vim-style Ctrl chords move through the open thread:
+
+| Shortcut | Command                     | Action                                       |
+| -------- | --------------------------- | -------------------------------------------- |
+| `ctrl+k` | `thread.scrollUp`           | Scroll back to the previous message or block |
+| `ctrl+j` | `thread.scrollDown`         | Scroll forward to the next message or block  |
+| `ctrl+u` | `thread.scrollHalfPageUp`   | Scroll back half a screen                    |
+| `ctrl+d` | `thread.scrollHalfPageDown` | Scroll forward half a screen                 |
+| `ctrl+l` | `thread.openSubagent`       | Open a subagent's thread                     |
+| `ctrl+h` | `thread.openParent`         | Return to the thread that started this one   |
+
+On Windows and Linux, Ctrl is `mod`, so the defaults use `alt+k`, `alt+j`, `alt+l`,
+and `alt+h`. The half-screen commands have no default there.
+
+A scroll press moves to the start of the nearest message or tool block, between a
+quarter and most of the visible screen. Hold the key to keep scrolling. Scrolling back
+stops following new output; scroll to the end to follow it again.
+
+`thread.openSubagent` opens the subagent card that has keyboard focus. Otherwise it
+opens the lowest card on screen, which is usually the latest one. With no card on
+screen, it opens the latest subagent in the thread. To open a different card, scroll
+until it is the lowest one on screen, or Tab to it and press the shortcut.
+
+`thread.openParent` returns from a subagent, side chat, or delegated thread to its
+parent. In a top-level thread it does nothing, so `ctrl+h` keeps its usual meaning.
+
+These shortcuts work while the composer has focus. They do not run in a terminal,
+a browser preview, or another text field. In macOS text fields, `ctrl+h` deletes
+backward, `ctrl+k` deletes to the end of the line, and `ctrl+d` deletes forward. In
+the composer, those keys keep their editing meaning unless the edit would do nothing:
+`ctrl+h` navigates when the caret is at the very start, and `ctrl+k` and `ctrl+d`
+navigate when the caret is at the very end. An empty composer counts as both.
+`ctrl+j`, `ctrl+u`, and `ctrl+l` always navigate.
+
 ## Copy pull request references
 
 With a PR open in the right panel or on the Pull requests page, use `mod+shift+c`
@@ -128,12 +164,12 @@ Join modifiers and a key with `+`, such as `mod+shift+d` or `ctrl+l`.
 
 Available context keys are `terminalFocus`, `terminalOpen`, `previewFocus`,
 `previewOpen`, `rightPanelOpen`, `modelPickerOpen`, `usagePageOpen`, `composerFocus`,
-`draftThreadRoute`, `turnRunning`, `editableFocus`, `isWeb`, and `isDesktop`.
+`draftThreadRoute`, `turnRunning`, `editableFocus`, `isWeb`, `isDesktop`, and `isMac`.
 In a thread, `rightPanelOpen` is true while its right panel is open; the default
 `mod+t` uses it to open the panel's new-tab menu.
 `draftThreadRoute` is true on a draft thread, including a restored draft, until it is first sent.
 `editableFocus` is true while a text field, the composer, or another editor has
-the keyboard. `isWeb` is true in a browser tab. `isDesktop` is true in the
+the keyboard. `isMac` is true on macOS and iPadOS. `isWeb` is true in a browser tab. `isDesktop` is true in the
 desktop app. Unknown keys evaluate to `false`.
 
 `mod+1` through `mod+9` jump to the first nine threads, and to models while the
