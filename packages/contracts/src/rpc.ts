@@ -108,7 +108,10 @@ import {
   PlansListResult,
   PlansServeInput,
   PlansServeResult,
+  PlansRevisionConflictError,
   PlansShowInput,
+  PlansUpdateLifecycleInput,
+  PlanSummary,
 } from "./plans.ts";
 import {
   AssetAccessError,
@@ -469,6 +472,7 @@ export const WS_METHODS = {
   plansList: "plans.list",
   plansShow: "plans.show",
   plansServe: "plans.serve",
+  plansUpdateLifecycle: "plans.updateLifecycle",
   assetsCreateUrl: "assets.createUrl",
   assetsPersistChatAttachments: "assets.persistChatAttachments",
   attachmentsCreateUploadUrl: "attachments.createUploadUrl",
@@ -1629,6 +1633,12 @@ const WsPlansServeRpc = Rpc.make(WS_METHODS.plansServe, {
   error: Schema.Union([PlansError, EnvironmentAuthorizationError]),
 });
 
+const WsPlansUpdateLifecycleRpc = Rpc.make(WS_METHODS.plansUpdateLifecycle, {
+  payload: PlansUpdateLifecycleInput,
+  success: PlanSummary,
+  error: Schema.Union([PlansError, PlansRevisionConflictError, EnvironmentAuthorizationError]),
+});
+
 const WsAgentSessionsImportRpc = Rpc.make(WS_METHODS.agentSessionsImport, {
   payload: AgentSessionImportInput,
   success: AgentSessionImportResult,
@@ -2324,6 +2334,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPlansListRpc,
   WsPlansShowRpc,
   WsPlansServeRpc,
+  WsPlansUpdateLifecycleRpc,
   WsServerUpdateServerWithProgressRpc,
   WsServerCommitDesktopUpdateRpc,
   WsServerUpsertKeybindingRpc,

@@ -3061,6 +3061,7 @@ export const layerWsRpc = (
         [WS_METHODS.plansList]: () => planLibrary.list,
         [WS_METHODS.plansShow]: (input) => planLibrary.show(input),
         [WS_METHODS.plansServe]: () => planLibrary.serve,
+        [WS_METHODS.plansUpdateLifecycle]: (input) => planLibrary.updateLifecycle(input),
         [WS_METHODS.agentSessionsImport]: (input) =>
           agentSessionImporter.importRecentAgentThreads(input),
         [WS_METHODS.assetsCreateUrl]:

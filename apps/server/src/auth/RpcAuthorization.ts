@@ -175,6 +175,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.plansList]: AuthFilesystemReadScope,
   [WS_METHODS.plansShow]: AuthFilesystemReadScope,
   [WS_METHODS.plansServe]: AuthTerminalOperateScope,
+  // Rewrites (and, to archive, moves) a plan file through the `plan` CLI.
+  [WS_METHODS.plansUpdateLifecycle]: AuthFilesystemWriteScope,
   [WS_METHODS.assetsCreateUrl]: AuthOrchestrationReadScope,
   [WS_METHODS.assetsPersistChatAttachments]: AuthOrchestrationOperateScope,
   [WS_METHODS.attachmentsCreateUploadUrl]: AuthOrchestrationOperateScope,

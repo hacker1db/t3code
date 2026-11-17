@@ -188,6 +188,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.plansList]: "workspace",
   [WS_METHODS.plansShow]: "workspace",
   [WS_METHODS.plansServe]: "workspace",
+  [WS_METHODS.plansUpdateLifecycle]: "workspace",
   [WS_METHODS.assetsCreateUrl]: "workspace",
   [WS_METHODS.assetsPersistChatAttachments]: "orchestration",
   [WS_METHODS.attachmentsCreateUploadUrl]: "workspace",
