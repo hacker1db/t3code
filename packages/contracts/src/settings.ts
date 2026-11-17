@@ -1207,8 +1207,19 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "responseStreamingMode",
   "speechProjectCustomWords",
   "obsidianVault",
+  "projectBoards",
 ] as const;
 export type ProjectScopedServerSettingKey = (typeof PROJECT_SCOPED_SERVER_SETTING_KEYS)[number];
+
+/**
+ * GitHub Projects boards the Project boards page lists, by URL
+ * (`https://github.com/users/<owner>/projects/<n>`). Set on the environment, or per project to
+ * replace the environment's list for that project.
+ */
+export const ProjectBoardUrls = Schema.Array(
+  TrimmedNonEmptyString.check(Schema.isMaxLength(500)),
+).check(Schema.isMaxLength(20));
+export type ProjectBoardUrls = typeof ProjectBoardUrls.Type;
 
 export const ProjectProviderInstanceOverride = Schema.Struct({
   enabled: Schema.optionalKey(Schema.Boolean),
@@ -1246,6 +1257,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
   responseStreamingMode: Schema.optionalKey(ResponseStreamingMode),
   speechProjectCustomWords: Schema.optionalKey(SpeechCustomWords),
   obsidianVault: ForwardCompatibleOptional(ObsidianVaultMode),
+  projectBoards: Schema.optionalKey(ProjectBoardUrls),
   providerInstances: Schema.optionalKey(
     Schema.Record(ProviderInstanceId, ProjectProviderInstanceOverride),
   ),
@@ -1546,6 +1558,7 @@ export const ServerSettings = Schema.Struct({
   addProjectBaseDirectory: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   /** Clones default to `<addProjectBaseDirectory>/<host>/<owner>/<repo>`, like ghq. */
   ghqCloneLayout: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  projectBoards: ProjectBoardUrls.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   textGenerationModelSelection: ModelSelection.pipe(
     Schema.withDecodingDefault(
       Effect.succeed({
@@ -1958,6 +1971,7 @@ export const ServerSettingsPatch = Schema.Struct({
   worktreeSubmodules: Schema.optionalKey(Schema.NullOr(WorktreeSubmodules)),
   addProjectBaseDirectory: Schema.optionalKey(TrimmedString),
   ghqCloneLayout: Schema.optionalKey(Schema.Boolean),
+  projectBoards: Schema.optionalKey(ProjectBoardUrls),
   textGenerationModelSelection: Schema.optionalKey(ModelSelectionPatch),
   threadTitleInstructions: Schema.optionalKey(TrimmedString),
   branchNamingMode: Schema.optionalKey(BranchNamingMode),

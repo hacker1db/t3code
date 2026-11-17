@@ -154,6 +154,17 @@ export class IssueService extends Context.Service<
     readonly projectScope: (
       projectId: ProjectId,
     ) => Effect.Effect<IssueScopeRef & { readonly host: string }, IssueError>;
+    /**
+     * Every project whose tracker is `tracker` on `host`, with the scope it owns: the lenders a
+     * reference on that host can be read through.
+     */
+    readonly projectsOnHost: (
+      tracker: IssueTrackerKind,
+      host: string,
+    ) => Effect.Effect<
+      ReadonlyArray<{ readonly projectId: ProjectId; readonly scope: string }>,
+      IssueError
+    >;
     readonly resolveUrl: (
       url: string,
       preferredProjectId?: ProjectId,
@@ -658,8 +669,18 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const projectsOnHost: IssueService["Service"]["projectsOnHost"] = (tracker, host) =>
+    listProjects({ host }).pipe(
+      Effect.map(({ supported }) =>
+        supported
+          .filter((project) => project.tracker === tracker)
+          .map((project) => ({ projectId: project.project.id, scope: project.scope })),
+      ),
+    );
+
   return IssueService.of({
     list,
+    projectsOnHost,
     detail: traced("detail", detail),
     comments: traced("comments", comments),
     templates: traced("templates", templates),
