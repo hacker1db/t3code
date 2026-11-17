@@ -33,7 +33,7 @@ export const VIM_LEADER_ENTRIES: ReadonlyArray<VimLeaderEntry> = [
   { key: "r", label: "Toggle right panel", command: "rightPanel.toggle" },
   { key: "t", label: "Toggle terminal", command: "terminal.toggle" },
   { key: "b", label: "Toggle browser preview", command: "preview.toggle" },
-  { key: "p", label: "Command palette", command: "commandPalette.toggle" },
+  { key: "p", label: "Toggle Plans view", command: "plans.toggle" },
   { key: "o", label: "Open file", command: "filePicker.toggle" },
   { key: "g", label: "Search project files", command: "projectSearch.toggle" },
   { key: "f", label: "Find in thread", command: "chat.find" },

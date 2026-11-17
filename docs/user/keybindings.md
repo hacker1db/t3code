@@ -121,7 +121,7 @@ or on `Esc`.
 | `;r` | Toggle the right panel       | `;c` | Copy thread reference |
 | `;t` | Toggle the terminal          | `;u` | Usage                 |
 | `;b` | Toggle the browser preview   | `;,` | Settings              |
-| `;p` | Command palette              | `;?` | Show every vim key    |
+| `;p` | Toggle Plans view            | `;?` | Show every vim key    |
 
 Each leader key runs the same command as its normal shortcut.
 
