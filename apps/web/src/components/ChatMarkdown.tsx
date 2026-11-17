@@ -17,6 +17,7 @@ import {
   SOURCE_CONTROL_MEDIA_ASSET,
 } from "@t3tools/contracts";
 import {
+  CHAT_MARKDOWN_OBSIDIAN_REHYPE_PLUGINS,
   CHAT_MARKDOWN_REMARK_PLUGINS,
   CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS,
   CHAT_MARKDOWN_REHYPE_PLUGINS,
@@ -231,6 +232,14 @@ import {
   nodeToPlainText,
 } from "./chat/MarkdownCodeBlock.logic";
 import { reportMarkdownActionFailure } from "./chat/markdownActionFailure";
+import { maskObsidianComments } from "@t3tools/shared/obsidianMarkdown";
+import { useObsidianVault } from "../obsidianVault";
+import {
+  ObsidianCallout,
+  ObsidianNoteEmbed,
+  ObsidianTag,
+  ObsidianWikilink,
+} from "./chat/ObsidianMarkdown";
 
 const isAssetNotFoundError = Schema.is(AssetWorkspaceAssetNotFoundError);
 
@@ -265,6 +274,8 @@ interface ChatMarkdownProps {
   /** The change request's repository, when it can differ from the checkout at `cwd`. */
   sourceControlMediaRepository?: string | undefined;
   headingLevelOffset?: number | undefined;
+  /** Workspace-relative path of the note `text` came from, for relative Obsidian links. */
+  obsidianSourcePath?: string | undefined;
 }
 
 export interface ChatMarkdownContextReference {
@@ -409,6 +420,13 @@ function normalizeMarkdownLinkHrefKey(href: string): string {
 // Heading ids are added after sanitizing, which would prefix them a second time.
 const CHAT_MARKDOWN_RENDER_REHYPE_PLUGINS = [
   ...CHAT_MARKDOWN_REHYPE_PLUGINS,
+  rehypeHeadingIds,
+  rehypeTextDirection,
+  rehypeChipPunctuation,
+] satisfies NonNullable<ReactMarkdownOptions["rehypePlugins"]>;
+
+const CHAT_MARKDOWN_OBSIDIAN_RENDER_REHYPE_PLUGINS = [
+  ...CHAT_MARKDOWN_OBSIDIAN_REHYPE_PLUGINS,
   rehypeHeadingIds,
   rehypeTextDirection,
   rehypeChipPunctuation,
@@ -1053,6 +1071,36 @@ function markdownHeadingRenderer(level: 1 | 2 | 3 | 4 | 5 | 6) {
   };
 }
 
+function MarkdownObsidianEmbed({
+  properties,
+  block,
+}: {
+  properties: Readonly<Record<string, unknown>>;
+  block: boolean;
+}) {
+  const { cwd, environmentId, threadRef } = use(ChatMarkdownRendererContext);
+  return (
+    <ObsidianNoteEmbed
+      path={String(properties.dataObsidianEmbed ?? "")}
+      target={String(properties.dataObsidianEmbedTarget ?? "")}
+      subpath={String(properties.dataObsidianEmbedSubpath ?? "")}
+      environmentId={environmentId}
+      cwd={cwd}
+      threadRef={threadRef}
+      block={block}
+      renderNote={(note, sourcePath) => (
+        <ChatMarkdown
+          text={note}
+          cwd={cwd}
+          threadRef={threadRef}
+          environmentId={environmentId ?? undefined}
+          obsidianSourcePath={sourcePath}
+        />
+      )}
+    />
+  );
+}
+
 const CHAT_MARKDOWN_COMPONENTS = {
   h1: markdownHeadingRenderer(1),
   h2: markdownHeadingRenderer(2),
@@ -1068,7 +1116,19 @@ const CHAT_MARKDOWN_COMPONENTS = {
         <CodexArtifactTemplateCard template={artifactTemplate} onUse={onUseArtifactTemplate} />
       );
     }
+    if (node?.properties?.dataObsidianEmbed !== undefined) {
+      return <MarkdownObsidianEmbed properties={node.properties} block />;
+    }
     return <div {...props}>{children}</div>;
+  },
+  span: function MarkdownSpan({ node, children, ...props }) {
+    if (node?.properties?.dataObsidianTag !== undefined) {
+      return <ObsidianTag>{children}</ObsidianTag>;
+    }
+    if (node?.properties?.dataObsidianEmbed !== undefined) {
+      return <MarkdownObsidianEmbed properties={node.properties} block={false} />;
+    }
+    return <span {...props}>{children}</span>;
   },
   p: function MarkdownParagraph({ node: _node, children, ...props }) {
     const { skills, threadRef, environmentId } = use(ChatMarkdownRendererContext);
@@ -1078,7 +1138,19 @@ const CHAT_MARKDOWN_COMPONENTS = {
       </p>
     );
   },
-  blockquote: function MarkdownBlockquote({ node: _node, children, ...props }) {
+  blockquote: function MarkdownBlockquote({ node, children, ...props }) {
+    const calloutType = node?.properties?.dataCallout;
+    if (typeof calloutType === "string") {
+      return (
+        <ObsidianCallout
+          type={calloutType}
+          fold={String(node?.properties?.dataCalloutFold ?? "")}
+          dir={props.dir}
+        >
+          {children}
+        </ObsidianCallout>
+      );
+    }
     const alertKind = String((props as Record<string, unknown>)["data-alert"] ?? "");
     const alert = GITHUB_ALERT_PRESENTATIONS[alertKind];
     if (!alert) {
@@ -1178,6 +1250,18 @@ const CHAT_MARKDOWN_COMPONENTS = {
       renderContextReference,
     } = use(ChatMarkdownRendererContext);
     const text = use(ChatMarkdownTextContext);
+    const wikilinkPath = node?.properties?.dataWikilink;
+    if (typeof wikilinkPath === "string") {
+      return (
+        <ObsidianWikilink
+          path={wikilinkPath}
+          target={String(node?.properties?.dataWikilinkTarget ?? "")}
+          threadRef={threadRef}
+        >
+          {children}
+        </ObsidianWikilink>
+      );
+    }
     const citation = href ? parseAssistantCitationHref(href) : null;
     const before = node?.position?.start.offset;
     const after = node?.position?.end.offset;
@@ -1854,15 +1938,26 @@ const MarkdownSource = memo(function MarkdownSource({
 });
 
 function ChatMarkdown({
-  text,
+  text: sourceText,
   className,
   inline = false,
   lineBreaks = false,
   parseRawHtml = true,
   extraRemarkPlugins = EMPTY_REMARK_PLUGINS,
   renderInsights = false,
+  obsidianSourcePath,
   ...props
 }: ChatMarkdownProps) {
+  const obsidianEnvironmentId = props.threadRef?.environmentId ?? props.environmentId ?? null;
+  const obsidianProjects = useProjects();
+  const obsidianProjectId = props.threadRef
+    ? (readThreadShell(props.threadRef)?.projectId ?? null)
+    : (obsidianProjects.find(
+        (project) =>
+          project.environmentId === obsidianEnvironmentId && project.workspaceRoot === props.cwd,
+      )?.id ?? null);
+  const vault = useObsidianVault(obsidianEnvironmentId, obsidianProjectId, props.cwd);
+  const text = vault ? maskObsidianComments(sourceText) : sourceText;
   const { componentState, handleCopy, markdownRef, localMediaPreview, closeLocalMediaPreview } =
     useChatMarkdownState({ text, inline, ...props });
   const hasInsights = renderInsights && text.includes("★ Insight");
@@ -1894,14 +1989,20 @@ function ChatMarkdown({
           ? "breaks"
           : "plain"
     ];
+  const obsidianSourceDirectory = obsidianSourcePath?.includes("/")
+    ? obsidianSourcePath.slice(0, obsidianSourcePath.lastIndexOf("/"))
+    : "";
+  const baseRemarkPlugins = vault
+    ? withExtraPlugins(sharedRemarkPlugins, vault.remarkPlugins(obsidianSourceDirectory))
+    : sharedRemarkPlugins;
   // The incremental parser keeps per-instance state, so its output is not shared.
   const uncachedPlugins = incrementalParsing;
   const remarkPlugins = incrementalParsing
-    ? [...sharedRemarkPlugins, ...extraRemarkPlugins, createIncrementalMarkdownPlugin()]
+    ? [...baseRemarkPlugins, ...extraRemarkPlugins, createIncrementalMarkdownPlugin()]
     : withExtraPlugins(
         hasInsights
-          ? withExtraPlugins(INSIGHT_REMARK_PLUGINS, sharedRemarkPlugins)
-          : sharedRemarkPlugins,
+          ? withExtraPlugins(INSIGHT_REMARK_PLUGINS, baseRemarkPlugins)
+          : baseRemarkPlugins,
         extraRemarkPlugins,
       );
   const blocks = streamingBlocks ?? [text];
@@ -1926,9 +2027,11 @@ function ChatMarkdown({
             text={source}
             remarkPlugins={remarkPlugins}
             rehypePlugins={
-              parseRawHtml
-                ? CHAT_MARKDOWN_RENDER_REHYPE_PLUGINS
-                : CHAT_MARKDOWN_LITERAL_HTML_REHYPE_PLUGINS
+              !parseRawHtml
+                ? CHAT_MARKDOWN_LITERAL_HTML_REHYPE_PLUGINS
+                : vault
+                  ? CHAT_MARKDOWN_OBSIDIAN_RENDER_REHYPE_PLUGINS
+                  : CHAT_MARKDOWN_RENDER_REHYPE_PLUGINS
             }
             shared={!uncachedPlugins}
             // Every block before the last is finished, so its parse can be reused.

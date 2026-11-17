@@ -315,6 +315,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "obsidian-vault",
+    title: "Obsidian vault",
+    to: "/settings/threads",
+    scope: "project-defaults",
+    searchTerms: ["obsidian vault notes wikilinks callouts embeds markdown .obsidian project"],
+  },
+  {
     id: "color-scheme",
     title: "Color scheme",
     to: "/settings/appearance",

@@ -32,6 +32,7 @@ import {
 } from "./markdownLinks.ts";
 import { isWindowsAbsolutePath } from "./path.ts";
 import { THREAD_LINK_PROTOCOL } from "./threadLinks.ts";
+import { OBSIDIAN_SANITIZE_ATTRIBUTES, OBSIDIAN_SANITIZE_TAG_NAMES } from "./obsidianMarkdown.ts";
 
 export { remarkEnableOrderedListNumbers } from "./markdownOrderedListNumbers.ts";
 
@@ -357,6 +358,33 @@ export const CHAT_MARKDOWN_REHYPE_PLUGINS: PluggableList = [
   rehypePreserveImageSourceMeta,
   rehypeNormalizeLocalEditorLinks,
   [rehypeSanitize, CHAT_MARKDOWN_SANITIZE_SCHEMA],
+];
+
+const sanitizeAttributes: Record<
+  string,
+  ReadonlyArray<unknown>
+> = CHAT_MARKDOWN_SANITIZE_SCHEMA.attributes;
+const CHAT_MARKDOWN_OBSIDIAN_SANITIZE_SCHEMA = {
+  ...CHAT_MARKDOWN_SANITIZE_SCHEMA,
+  tagNames: [...(CHAT_MARKDOWN_SANITIZE_SCHEMA.tagNames ?? []), ...OBSIDIAN_SANITIZE_TAG_NAMES],
+  attributes: {
+    ...CHAT_MARKDOWN_SANITIZE_SCHEMA.attributes,
+    ...Object.fromEntries(
+      Object.entries(OBSIDIAN_SANITIZE_ATTRIBUTES).map(([tag, names]) => [
+        tag,
+        [...(sanitizeAttributes[tag] ?? []), ...names],
+      ]),
+    ),
+  },
+} as Parameters<typeof rehypeSanitize>[0];
+
+/** The chat rehype list for Obsidian vaults: the same steps, with Obsidian's elements kept. */
+export const CHAT_MARKDOWN_OBSIDIAN_REHYPE_PLUGINS: PluggableList = [
+  rehypePreserveBareAnchorPlaceholders,
+  rehypeRawWhenPresent,
+  rehypePreserveImageSourceMeta,
+  rehypeNormalizeLocalEditorLinks,
+  [rehypeSanitize, CHAT_MARKDOWN_OBSIDIAN_SANITIZE_SCHEMA],
 ];
 
 const isImageNode = (node: PhrasingContent | undefined): boolean =>
