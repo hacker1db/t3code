@@ -19,6 +19,14 @@ import { fromYaml } from "@t3tools/shared/schemaYaml";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { clerkFrontendApiHostnameFromPublishableKey } from "@t3tools/shared/relayAuth";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
+import {
+  DEFAULT_DESKTOP_FORK_CHANNEL,
+  DESKTOP_FORK_CHANNEL_ENV,
+  DESKTOP_FORK_CHANNEL_PACKAGE_FIELD,
+  desktopForkIdentity,
+  parseDesktopForkChannel,
+  type DesktopForkChannel,
+} from "@t3tools/shared/forkIdentity";
 import rootPackageJson from "../package.json" with { type: "json" };
 import desktopPackageJson from "../apps/desktop/package.json" with { type: "json" };
 import gnomeCaptureBundle from "../apps/desktop/gnome-extension/bundle.json" with { type: "json" };
@@ -63,7 +71,16 @@ import { Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 const LINUX_ICON_SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512] as const;
-const DESKTOP_APP_ID = "dev.hacker1db.t3code.nightly";
+/**
+ * Which fork identity to build: `T3CODE_FORK_CHANNEL=stable` builds the app that takes over
+ * `~/.t3` and updates from hacker1db/t3code releases; anything else builds the separate nightly.
+ */
+const DesktopForkChannelConfig = Config.String(DESKTOP_FORK_CHANNEL_ENV).pipe(
+  Config.withDefault(DEFAULT_DESKTOP_FORK_CHANNEL),
+  Config.map(parseDesktopForkChannel),
+);
+/** The only repository a fork build's updater follows; upstream feeds carry other versions. */
+const FORK_UPDATE_REPOSITORY = "hacker1db/t3code";
 const APPLE_TEAM_ID_PATTERN = /^[A-Z0-9]{10}$/u;
 
 const BuildPlatform = Schema.Literals(["mac", "linux", "win"]);
@@ -967,6 +984,7 @@ interface StagePackageJson {
   readonly version: string;
   readonly buildVersion: string;
   readonly t3codeCommitHash: string;
+  readonly [DESKTOP_FORK_CHANNEL_PACKAGE_FIELD]: DesktopForkChannel;
   readonly t3codeWebAuthn?: MacWebAuthnEntitlements;
   readonly private: true;
   readonly packageManager: string;
@@ -1291,7 +1309,8 @@ export function resolveMacPasskeySigningConfiguration(
   }
 
   return {
-    appId: DESKTOP_APP_ID,
+    // The provisioning profile and keychain group must name the bundle this build signs.
+    appId: desktopForkIdentity(parseDesktopForkChannel(env[DESKTOP_FORK_CHANNEL_ENV])).appId,
     teamId,
     rpDomains: uniqueRpDomains,
     provisioningProfilePath,
@@ -2701,14 +2720,14 @@ export const resolveGitHubPublishConfig = Effect.fn("resolveGitHubPublishConfig"
 ) {
   const env = yield* Config.all({
     updateRepository: Config.String("T3CODE_DESKTOP_UPDATE_REPOSITORY").pipe(Config.option),
-    githubRepository: Config.String("GITHUB_REPOSITORY").pipe(Config.option),
   });
-  const rawRepo = (
-    Option.getOrUndefined(env.updateRepository)?.trim() ||
-    Option.getOrUndefined(env.githubRepository)?.trim() ||
-    ""
-  ).trim();
-  if (!rawRepo) return undefined;
+  // Fork builds follow the fork's releases. T3CODE_DESKTOP_UPDATE_REPOSITORY can point a test
+  // build at a sandbox repository, but never at upstream, whose versions are not the fork's.
+  const configuredRepo = Option.getOrUndefined(env.updateRepository)?.trim() ?? "";
+  const rawRepo =
+    configuredRepo && !configuredRepo.toLowerCase().startsWith("pingdotgg/")
+      ? configuredRepo
+      : FORK_UPDATE_REPOSITORY;
 
   const [owner, repo, ...rest] = rawRepo.split("/");
   if (!owner || !repo || rest.length > 0) return undefined;
@@ -2765,10 +2784,12 @@ export function resolvePackageManagerUserAgent(packageManager: string): string {
   return `${trimmed.slice(0, versionSeparator)}/${trimmed.slice(versionSeparator + 1)}`;
 }
 
-export function resolveDesktopProductName(version: string): string {
-  return resolveDesktopUpdateChannel(version) === "nightly"
-    ? "T3 Code (Hacker1db Nightly)"
-    : (desktopPackageJson.productName ?? "T3 Code");
+export function resolveDesktopProductName(
+  _version: string,
+  forkChannel: DesktopForkChannel = DEFAULT_DESKTOP_FORK_CHANNEL,
+): string {
+  // Each channel has its own bundle name, so neither replaces public T3 Code's "T3 Code (Beta).app".
+  return desktopForkIdentity(forkChannel).productName;
 }
 
 export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
@@ -2787,11 +2808,13 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   wslRuntimeBundled = false,
   arch?: typeof BuildArch.Type,
 ) {
+  const forkChannel = yield* DesktopForkChannelConfig;
+  const forkIdentity = desktopForkIdentity(forkChannel);
   const buildConfig: Record<string, unknown> = {
     afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/prepare-server-compile-cache.cjs"),
-    appId: DESKTOP_APP_ID,
-    productName: resolveDesktopProductName(version),
-    artifactName: "T3-Code-${version}-${arch}.${ext}",
+    appId: forkIdentity.appId,
+    productName: resolveDesktopProductName(version, forkChannel),
+    artifactName: `${forkIdentity.artifactNamePrefix}-\${version}-\${arch}.\${ext}`,
     electronLanguages: [...DESKTOP_ELECTRON_LANGUAGES],
     files: [
       ...DESKTOP_FILE_EXCLUSIONS,
@@ -2819,8 +2842,10 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   const updateChannel = resolveDesktopUpdateChannel(version);
   // Missing publish config infers a GitHub feed from tokens; staging has no repository, so manifest generation would crash.
   buildConfig.publish = null;
+  // Only the stable fork channel has a release feed; the nightly is built and installed by hand.
   if (!isDesktopPreviewVersion(version)) {
-    const publishConfig = yield* resolveGitHubPublishConfig(updateChannel);
+    const publishConfig =
+      forkChannel === "stable" ? yield* resolveGitHubPublishConfig(updateChannel) : undefined;
     if (publishConfig) {
       buildConfig.publish = [publishConfig];
     } else if (mockUpdates) {
@@ -2892,7 +2917,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   if (platform === "mac" && target === "dmg") {
     buildConfig.dmg = {
       // Finder caches DMG backgrounds by volume name; give each installer its own.
-      title: `${resolveDesktopProductName(version)} ${version} Installer`,
+      title: `${resolveDesktopProductName(version, forkChannel)} ${version} Installer`,
       background: `dmg/dmg-background-${updateChannel}.png`,
       window: {
         width: 640,
@@ -2937,8 +2962,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     // electron-updater replaces an installed AppImage in place only when its name has no x.y.z version.
     if (buildConfig.publish) {
       buildConfig.appImage = {
-        artifactName:
-          updateChannel === "nightly" ? "T3-Code-Nightly-${arch}.${ext}" : "T3-Code-${arch}.${ext}",
+        artifactName: `${forkIdentity.artifactNamePrefix}-\${arch}.\${ext}`,
       };
     }
     buildConfig.deb = {
@@ -3913,11 +3937,17 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     options.platform === "win"
       ? path.join(stageAppDir, WINDOWS_SERVER_RESOURCE_SOURCE_DIR, WINDOWS_SERVER_ASAR_RESOURCE)
       : undefined;
+  const forkChannel = yield* DesktopForkChannelConfig;
+  yield* Effect.logInfo(
+    `Building the ${forkChannel} fork channel (${desktopForkIdentity(forkChannel).productName}).`,
+  );
   const stagePackageJson: StagePackageJson = {
     name: "t3code",
     version: appVersion,
     buildVersion: appVersion,
     t3codeCommitHash: commitHash,
+    // Read back by apps/desktop/src/app/DesktopForkChannel.ts to pick the T3 home and userData.
+    [DESKTOP_FORK_CHANNEL_PACKAGE_FIELD]: forkChannel,
     // Read by apps/desktop/src/preview/Passkeys.ts; must match the signed entitlements.
     ...(macWebAuthn ? { t3codeWebAuthn: macWebAuthn } : {}),
     private: true,
@@ -4104,7 +4134,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   if (options.platform === "win") {
     yield* validateWindowsPackagedPayload({
       stageDistDir,
-      appExecutableName: `${resolveDesktopProductName(appVersion)}.exe`,
+      appExecutableName: `${resolveDesktopProductName(appVersion, yield* DesktopForkChannelConfig)}.exe`,
       targetArch: options.arch,
       appVersion,
       expectWslRuntime: bundlesWslRuntime({

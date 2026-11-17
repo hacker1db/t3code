@@ -1,0 +1,104 @@
+name: Sync upstream
+
+# Opens (or refreshes) a pull request that brings pingdotgg/t3code's main into
+# this fork's main. The PR branch is upstream's main itself, so merging it is a
+# fast-forward whenever the fork's main has no commits of its own. Conflicts,
+# if any, are resolved in the PR. scripts/sync-upstream.sh does the same locally.
+
+on:
+  schedule:
+    # Daily, off the top of the hour.
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: fork-sync-upstream
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    name: Sync pingdotgg/t3code main
+    if: github.repository == 'hacker1db/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SYNC_BRANCH: sync/upstream-main
+      # GITHUB_TOKEN cannot push commits that change .github/workflows, and PRs it
+      # opens do not start CI. UPSTREAM_SYNC_TOKEN (contents, pull requests and
+      # workflows: write on this repository) avoids both; see docs/fork-release.md.
+      PUSH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ env.PUSH_TOKEN }}
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - id: compare
+        name: Compare with upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          git remote add upstream https://github.com/pingdotgg/t3code.git
+          git fetch --no-tags upstream +refs/heads/main:refs/remotes/upstream/main
+          upstream_sha="$(git rev-parse refs/remotes/upstream/main)"
+          echo "upstream_sha=$upstream_sha" >> "$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor "$upstream_sha" HEAD; then
+            echo "main already contains upstream ($upstream_sha)."
+            echo "behind=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "behind=true" >> "$GITHUB_OUTPUT"
+            echo "main is $(git rev-list --count "HEAD..$upstream_sha") commits behind upstream."
+          fi
+
+      - name: Push sync branch
+        if: steps.compare.outputs.behind == 'true'
+        shell: bash
+        env:
+          UPSTREAM_SHA: ${{ steps.compare.outputs.upstream_sha }}
+          HAS_SYNC_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+          if [[ "$HAS_SYNC_TOKEN" != "true" ]]; then
+            echo "::warning::UPSTREAM_SYNC_TOKEN is not set. The push fails if upstream changed .github/workflows, and the PR starts no CI."
+          else
+            # A pushed branch runs any workflow file it adds, with this repository's secrets
+            # (signing keys, tap token). Existing upstream workflows are disabled in the fork
+            # (scripts/fork-disable-upstream-workflows.sh), but a new file starts enabled, so
+            # new upstream workflows are reviewed and synced by hand.
+            added="$(git diff --name-only --diff-filter=A HEAD "$UPSTREAM_SHA" -- .github/workflows)"
+            if [[ -n "$added" ]]; then
+              echo "::error::Upstream adds workflow files, which would run with this repository's secrets once pushed: $(echo "$added" | tr '\n' ' '). Review them, then sync locally with scripts/sync-upstream.sh and disable them with scripts/fork-disable-upstream-workflows.sh."
+              exit 1
+            fi
+          fi
+          git push --force origin "$UPSTREAM_SHA:refs/heads/$SYNC_BRANCH"
+
+      - name: Open or update the pull request
+        if: steps.compare.outputs.behind == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ env.PUSH_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          UPSTREAM_SHA: ${{ steps.compare.outputs.upstream_sha }}
+        run: |
+          set -euo pipefail
+          existing="$(gh pr list --head "$SYNC_BRANCH" --base main --state open --json number --jq '.[0].number // empty')"
+          body="$(printf 'Brings [pingdotgg/t3code@%s](https://github.com/pingdotgg/t3code/commit/%s) into main.\n\nMerge with a merge commit or fast-forward (not squash), so later syncs stay fast-forwards. Then merge main into the fork integration branch with `scripts/sync-upstream.sh`.' "${UPSTREAM_SHA:0:12}" "$UPSTREAM_SHA")"
+          if [[ -n "$existing" ]]; then
+            gh pr edit "$existing" --body "$body"
+            echo "Updated #$existing."
+          else
+            gh pr create --head "$SYNC_BRANCH" --base main \
+              --title "chore: sync upstream pingdotgg/t3code main" \
+              --body "$body"
+          fi

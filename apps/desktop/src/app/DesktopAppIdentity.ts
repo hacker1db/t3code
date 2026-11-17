@@ -92,8 +92,11 @@ export const make = Effect.gen(function* () {
   const configure = Effect.gen(function* () {
     const commitHash = yield* resolveAboutCommitHash;
     // Electron strips spaces but keeps parentheses in its User-Agent token, breaking Turnstile in preview sessions.
+    // The stable fork build keeps public T3 Code's name: Chromium names the macOS Keychain item
+    // behind safeStorage after it, and both apps read the secrets saved in the shared T3 home.
     yield* electronApp.setName(
-      `${environment.branding.baseName} ${environment.branding.stageLabel}`,
+      (environment.isDevelopment ? undefined : environment.forkIdentity.electronAppName) ??
+        `${environment.branding.baseName} ${environment.branding.stageLabel}`,
     );
     yield* electronApp.setAboutPanelOptions({
       applicationName: environment.displayName,

@@ -133,7 +133,8 @@ const withIdentity = <A, E, R>(
               input.legacyPathProbeError
                 ? Effect.fail(input.legacyPathProbeError)
                 : Effect.succeed(
-                    input.legacyPathExists === true && /T3 Code \((Alpha|Dev)\)/.test(path),
+                    input.legacyPathExists === true &&
+                      /T3 Code \((Alpha|Hacker1db Dev)\)/.test(path),
                   ),
             readFileString: () =>
               Effect.succeed(input.packageJson ?? '{"t3codeCommitHash":"abcdef1234567890"}'),
@@ -154,9 +155,10 @@ describe("DesktopAppIdentity", () => {
         const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
         const userDataPath = yield* identity.resolveUserDataPath;
 
-        assert.equal(userDataPath, "/Users/alice/Library/Application Support/t3code-v2");
+        // The stable fork build has its own profile beside public T3 Code's t3code-v2.
+        assert.equal(userDataPath, "/Users/alice/Library/Application Support/t3code-hacker1db");
       }),
-      { legacyPathExists: true },
+      { legacyPathExists: true, environment: { forkChannel: "stable" } },
     ),
   );
 
@@ -166,7 +168,7 @@ describe("DesktopAppIdentity", () => {
         const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
         assert.equal(
           yield* identity.resolveUserDataPath,
-          "/Users/alice/Library/Application Support/T3 Code (Dev)",
+          "/Users/alice/Library/Application Support/T3 Code (Hacker1db Dev)",
         );
       }),
       {

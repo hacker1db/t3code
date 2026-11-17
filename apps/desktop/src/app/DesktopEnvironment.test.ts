@@ -63,13 +63,17 @@ describe("DesktopEnvironment", () => {
   it.effect("keeps implicit development state separate from production state", () =>
     Effect.gen(function* () {
       const development = yield* makeEnvironment(
-        {},
+        { forkChannel: "stable" },
         { VITE_DEV_SERVER_URL: "http://localhost:5173" },
       );
-      const production = yield* makeEnvironment();
+      const production = yield* makeEnvironment({ forkChannel: "stable" });
+      const nightly = yield* makeEnvironment({ forkChannel: "nightly" });
 
       assert.equal(development.stateDir, "/Users/alice/.t3/dev");
+      // The stable fork build opens public T3 Code's home in place; the nightly keeps its own.
       assert.equal(production.stateDir, "/Users/alice/.t3/userdata");
+      assert.equal(production.forkIdentity.appId, "dev.hacker1db.t3code");
+      assert.equal(nightly.stateDir, "/Users/alice/.t3-hacker1db-nightly/userdata");
     }),
   );
 });

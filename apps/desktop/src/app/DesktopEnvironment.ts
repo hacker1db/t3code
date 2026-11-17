@@ -17,6 +17,12 @@ import { resolveLinuxDesktopEntryName } from "./DesktopEarlyElectronStartup.ts";
 import { resolveDesktopBaseDir, resolveDesktopStateDir } from "./DesktopStatePaths.ts";
 import { isNightlyDesktopVersion } from "../updates/updateChannels.ts";
 import type { OtlpProtocol } from "@t3tools/shared/observability";
+import {
+  DEFAULT_DESKTOP_FORK_CHANNEL,
+  desktopForkIdentity,
+  type DesktopForkChannel,
+  type DesktopForkIdentity,
+} from "@t3tools/shared/forkIdentity";
 
 export interface MakeDesktopEnvironmentInput {
   readonly dirname: string;
@@ -28,6 +34,8 @@ export interface MakeDesktopEnvironmentInput {
   readonly isPackaged: boolean;
   readonly resourcesPath: string;
   readonly runningUnderArm64Translation: boolean;
+  /** Read from the packaged app's package.json; see DesktopForkChannel.ts. */
+  readonly forkChannel?: DesktopForkChannel | undefined;
 }
 
 export class DesktopEnvironment extends Context.Service<
@@ -42,6 +50,8 @@ export class DesktopEnvironment extends Context.Service<
     readonly appVersion: string;
     readonly appPath: string;
     readonly resourcesPath: string;
+    /** Which fork build this is: the stable takeover of `~/.t3`, or the separate nightly. */
+    readonly forkIdentity: DesktopForkIdentity;
     readonly homeDirectory: string;
     readonly appDataDirectory: string;
     readonly baseDir: string;
@@ -101,12 +111,18 @@ function resolveDesktopAppStageLabel(input: {
 export function resolveDesktopAppBranding(input: {
   readonly isDevelopment: boolean;
   readonly appVersion: string;
+  readonly forkChannel?: DesktopForkChannel | undefined;
 }): DesktopAppBranding {
   const stageLabel = resolveDesktopAppStageLabel(input);
+  // The stable fork build is named after the fork, not a stage; Dev keeps its own label.
+  const displayName =
+    !input.isDevelopment && input.forkChannel === "stable"
+      ? desktopForkIdentity("stable").productName
+      : `${APP_BASE_NAME} (${stageLabel})`;
   return {
     baseName: APP_BASE_NAME,
     stageLabel,
-    displayName: `${APP_BASE_NAME} (${stageLabel})`,
+    displayName,
   };
 }
 
@@ -156,10 +172,13 @@ const make = Effect.fn("desktop.environment.make")(function* (
       : input.platform === "darwin"
         ? path.join(homeDirectory, "Library", "Application Support")
         : Option.getOrElse(config.xdgConfigHome, () => path.join(homeDirectory, ".config"));
+  const forkChannel = input.forkChannel ?? DEFAULT_DESKTOP_FORK_CHANNEL;
+  const forkIdentity = desktopForkIdentity(forkChannel);
   const baseDir = resolveDesktopBaseDir({
     homeDirectory,
     joinPath: path.join,
     t3Home: config.t3Home,
+    forkChannel,
   });
   const rootDir = path.resolve(input.dirname, "../../..");
   const appRoot = input.isPackaged ? input.appPath : rootDir;
@@ -170,6 +189,7 @@ const make = Effect.fn("desktop.environment.make")(function* (
   const branding = resolveDesktopAppBranding({
     isDevelopment,
     appVersion: input.appVersion,
+    forkChannel,
   });
   const displayName = branding.displayName;
   const stateDir = resolveDesktopStateDir({
@@ -194,6 +214,7 @@ const make = Effect.fn("desktop.environment.make")(function* (
     appVersion: input.appVersion,
     appPath: input.appPath,
     resourcesPath,
+    forkIdentity,
     homeDirectory,
     appDataDirectory,
     baseDir,
@@ -228,7 +249,7 @@ const make = Effect.fn("desktop.environment.make")(function* (
     branding,
     displayName,
     appUserModelId: Option.getOrElse(config.appUserModelIdOverride, () =>
-      isDevelopment ? "dev.hacker1db.t3code.dev" : "dev.hacker1db.t3code.nightly",
+      isDevelopment ? "dev.hacker1db.t3code.dev" : forkIdentity.appId,
     ),
     linuxDesktopEntryName: resolveLinuxDesktopEntryName(isDevelopment),
     linuxApplicationsDir,

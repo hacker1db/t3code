@@ -10,6 +10,7 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 
 import { hasPendingMigrations, runMigrations } from "./Migrations.ts";
 import { initializeV2Database } from "./initializeV2Database.ts";
+import { backupBeforeMigration } from "./preMigrationBackup.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerOwnership from "../serverOwnership.ts";
 
@@ -144,8 +145,18 @@ const makeLayerConfig = <E, R>(
 ) =>
   Layer.unwrap(
     Effect.gen(function* () {
-      const { dbPath } = yield* ServerConfig.ServerConfig;
+      const config = yield* ServerConfig.ServerConfig;
+      const { dbPath } = config;
       yield* initializeV2Database(dbPath);
+      // A newer build's migrations cannot be undone by going back to the build that wrote the
+      // database (for the fork, public T3 Code on the same ~/.t3), so keep a copy first.
+      yield* backupBeforeMigration({
+        baseDir: config.baseDir,
+        stateDir: config.stateDir,
+        dbPath,
+        settingsPath: config.settingsPath,
+        keybindingsConfigPath: config.keybindingsConfigPath,
+      });
       return fromPath(dbPath);
     }),
   );
