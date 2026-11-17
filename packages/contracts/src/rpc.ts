@@ -102,6 +102,15 @@ import {
   AgentSessionScanError,
 } from "./agentSessions.ts";
 import {
+  PlanDetail,
+  PlansError,
+  PlansListInput,
+  PlansListResult,
+  PlansServeInput,
+  PlansServeResult,
+  PlansShowInput,
+} from "./plans.ts";
+import {
   AssetAccessError,
   AssetCreateUrlInput,
   AssetCreateUrlResult,
@@ -456,6 +465,9 @@ export const WS_METHODS = {
   filesystemGetMetadata: "filesystem.getMetadata",
   agentSessionsScan: "agentSessions.scan",
   agentSessionsImport: "agentSessions.import",
+  plansList: "plans.list",
+  plansShow: "plans.show",
+  plansServe: "plans.serve",
   assetsCreateUrl: "assets.createUrl",
   assetsPersistChatAttachments: "assets.persistChatAttachments",
   attachmentsCreateUploadUrl: "attachments.createUploadUrl",
@@ -1590,6 +1602,24 @@ const WsAgentSessionsScanRpc = Rpc.make(WS_METHODS.agentSessionsScan, {
   error: Schema.Union([AgentSessionScanError, EnvironmentAuthorizationError]),
 });
 
+const WsPlansListRpc = Rpc.make(WS_METHODS.plansList, {
+  payload: PlansListInput,
+  success: PlansListResult,
+  error: Schema.Union([PlansError, EnvironmentAuthorizationError]),
+});
+
+const WsPlansShowRpc = Rpc.make(WS_METHODS.plansShow, {
+  payload: PlansShowInput,
+  success: PlanDetail,
+  error: Schema.Union([PlansError, EnvironmentAuthorizationError]),
+});
+
+const WsPlansServeRpc = Rpc.make(WS_METHODS.plansServe, {
+  payload: PlansServeInput,
+  success: PlansServeResult,
+  error: Schema.Union([PlansError, EnvironmentAuthorizationError]),
+});
+
 const WsAgentSessionsImportRpc = Rpc.make(WS_METHODS.agentSessionsImport, {
   payload: AgentSessionImportInput,
   success: AgentSessionImportResult,
@@ -2281,6 +2311,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsProviderInstallRemoveRpc,
   WsServerUpdateServerRpc,
   WsServerGetNpmReleaseRpc,
+  WsPlansListRpc,
+  WsPlansShowRpc,
+  WsPlansServeRpc,
   WsServerUpdateServerWithProgressRpc,
   WsServerCommitDesktopUpdateRpc,
   WsServerUpsertKeybindingRpc,

@@ -69,6 +69,7 @@ import {
   FolderPlusIcon,
   MessageSquareDashedIcon,
   LinkIcon,
+  ListChecks,
   MessageSquareIcon,
   PaletteIcon,
   RotateCcwIcon,
@@ -1534,6 +1535,21 @@ function OpenCommandPaletteDialog(props: {
           },
         });
         if (refreshed._tag === "Failure") throw squashAtomCommandFailure(refreshed);
+      },
+    });
+  }
+
+  if (previewPanelThreadRef !== null) {
+    const plansThreadRef = previewPanelThreadRef;
+    actionItems.push({
+      kind: "action",
+      value: "action:toggle-plans",
+      searchTerms: ["plans", "plan manager", "plan library", "roadmap"],
+      title: "Toggle Plans view",
+      icon: <ListChecks className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "plans.toggle",
+      run: async () => {
+        useRightPanelStore.getState().toggle(plansThreadRef, "plans");
       },
     });
   }

@@ -35,6 +35,9 @@ const DevicePanel = lazy(() =>
   import("../device/DevicePanel").then((module) => ({ default: module.DevicePanel })),
 );
 const FilePreviewPanel = lazy(() => import("../files/FilePreviewPanel"));
+const PlansPanel = lazy(() =>
+  import("../plans/PlansPanel").then((module) => ({ default: module.PlansPanel })),
+);
 
 type RightPanelTerminalProps = Omit<
   PersistentThreadTerminalPanelProps,
@@ -210,6 +213,16 @@ export function RightPanelSurfaceContent(props: {
       );
     case "pull-requests":
       return <ThreadPullRequestsPanel threadRef={threadRef} />;
+    case "plans":
+      return (
+        <Suspense fallback={null}>
+          <PlansPanel
+            threadRef={threadRef}
+            planId={surface.planId}
+            workspaceRoot={props.files.workspaceRoot}
+          />
+        </Suspense>
+      );
     case "side-chat":
       // Not lazy: revealing a suspended tiptap editor tears down its view and crashes the composer.
       return (
