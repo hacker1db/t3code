@@ -7,9 +7,16 @@ import {
   type ProjectMutation,
   type ProjectSnapshot,
   ProjectId,
+  ProviderInstanceId,
+  isUnconfiguredDefaultInstanceEnabled,
+  resolveProjectProviderInstanceEnabled,
+  resolveProviderInstanceEnabled,
+  type ProjectProviderInstanceOverride,
+  type ServerSettings as ServerSettingsData,
 } from "@t3tools/contracts";
 import * as Console from "effect/Console";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import { ChildProcessSpawner } from "effect/process";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -399,9 +406,20 @@ const runProjectMutation = Effect.fn("runProjectMutation")(function* (
       command: ProjectCliDispatchCommand,
     ) => Effect.Effect<void, Error, FileSystem.FileSystem | HttpClient.HttpClient | Path.Path>;
     readonly mode: ProjectCommandExecutionMode;
+    readonly withSettings: <A>(
+      use: (settings: ServerSettings.ServerSettingsService["Service"]) => Effect.Effect<A, Error>,
+    ) => Effect.Effect<
+      A,
+      Error,
+      | FileSystem.FileSystem
+      | Path.Path
+      | SecureRandom.SecureRandom
+      | ChildProcessSpawner.ChildProcessSpawner
+    >;
   }) => Effect.Effect<
     string,
     Error,
+    | ChildProcessSpawner.ChildProcessSpawner
     | SecureRandom.SecureRandom
     | FileSystem.FileSystem
     | HttpClient.HttpClient
@@ -426,6 +444,24 @@ const runProjectMutation = Effect.fn("runProjectMutation")(function* (
             dispatch: (command) =>
               dispatchLiveOrchestrationCommand(liveMode.value.origin, token, command),
             mode: "live",
+            // The running server watches settings.json, so a write here reaches it.
+            withSettings: (use) =>
+              ServerSettings.ServerSettingsService.pipe(
+                Effect.flatMap(use),
+                Effect.provide(
+                  ServerSettings.layer.pipe(
+                    Layer.provide(
+                      Layer.mergeAll(
+                        ServerSecretStore.layer,
+                        SqlitePersistence.layerCliConfig,
+                        ManagedPolicy.layer,
+                      ),
+                    ),
+                    Layer.provide(ServerConfig.layer(config)),
+                    Layer.provide(Layer.succeed(References.MinimumLogLevel, minimumLogLevel)),
+                  ),
+                ),
+              ),
           });
           yield* Console.log(output);
         }),
@@ -449,10 +485,12 @@ const runProjectMutation = Effect.fn("runProjectMutation")(function* (
     return yield* Effect.gen(function* () {
       const snapshot = yield* getOfflineSnapshot();
       const projects = yield* ProjectService.ProjectService;
+      const settingsService = yield* ServerSettings.ServerSettingsService;
       const output = yield* run({
         snapshot,
         dispatch: (command) => projectMutationOperation(projects, command).pipe(Effect.asVoid),
         mode: "offline",
+        withSettings: (use) => use(settingsService),
       });
       yield* Console.log(output);
     }).pipe(Effect.provide(layerOfflineRuntime));
@@ -683,6 +721,149 @@ const projectShowCommand = Command.make("show", {
   ),
 );
 
+class ProjectProvidersUsageError extends Schema.TaggedError<ProjectProvidersUsageError>()(
+  "ProjectProvidersUsageError",
+  { detail: Schema.String },
+) {
+  override get message() {
+    return this.detail;
+  }
+}
+
+interface ProjectProviderRow {
+  readonly id: string;
+  readonly driver: string | null;
+  readonly name: string | null;
+  readonly globallyEnabled: boolean;
+  readonly projectOverride: "allow" | "deny" | null;
+  readonly allowed: boolean;
+}
+
+/** Configured instances plus the built-in defaults and any id an override already names. */
+const projectProviderRows = (
+  settings: ServerSettingsData,
+  projectId: ProjectId,
+): ReadonlyArray<ProjectProviderRow> => {
+  const overrides = settings.projectSettingsOverrides[projectId]?.providerInstances ?? {};
+  const ids = new Set<string>([
+    ...Object.keys(settings.providerInstances),
+    ...["codex", "claudeAgent"].filter((id) =>
+      isUnconfiguredDefaultInstanceEnabled(ProviderInstanceId.make(id)),
+    ),
+    ...Object.keys(overrides),
+  ]);
+  return [...ids].sort().map((id) => {
+    const instanceId = ProviderInstanceId.make(id);
+    const config = Object.hasOwn(settings.providerInstances, id)
+      ? settings.providerInstances[instanceId]
+      : undefined;
+    const override = Object.hasOwn(overrides, id) ? overrides[instanceId]?.enabled : undefined;
+    return {
+      id,
+      driver: config?.driver ?? null,
+      name: config?.displayName ?? null,
+      globallyEnabled:
+        config === undefined
+          ? isUnconfiguredDefaultInstanceEnabled(instanceId)
+          : resolveProviderInstanceEnabled(config),
+      projectOverride: override === undefined ? null : override ? "allow" : "deny",
+      allowed: resolveProjectProviderInstanceEnabled(settings, projectId, instanceId),
+    };
+  });
+};
+
+const formatProviderRows = (rows: ReadonlyArray<ProjectProviderRow>): string => {
+  if (rows.length === 0) return "No provider instances.";
+  const table = rows.map((row) => [
+    row.id,
+    row.allowed ? "allowed" : "blocked",
+    row.projectOverride === null ? "inherits" : `project ${row.projectOverride}`,
+    row.name ?? row.driver ?? "",
+  ]);
+  const header = ["INSTANCE", "STATUS", "SOURCE", "NAME"];
+  const widths = header.map((label, column) =>
+    Math.max(label.length, ...table.map((row) => row[column]!.length)),
+  );
+  return [header, ...table]
+    .map((row) =>
+      row
+        .map((cell, column) => cell.padEnd(widths[column]!))
+        .join("  ")
+        .trimEnd(),
+    )
+    .join("\n");
+};
+
+const encodeProviderRowsJson = (rows: ReadonlyArray<ProjectProviderRow>) => JSON.stringify(rows);
+
+const providerIdsFlag = (name: string, description: string) =>
+  Flag.String(name).pipe(Flag.withDescription(description), Flag.atLeast(0));
+
+const projectProvidersCommand = Command.make("providers", {
+  ...projectLocationFlags,
+  project: Argument.String("project").pipe(
+    Argument.withDescription("Project id or workspace root, such as ."),
+  ),
+  only: providerIdsFlag(
+    "only",
+    "Allow only these provider instances in the project and block the rest. Repeat for more.",
+  ),
+  allow: providerIdsFlag("allow", "Allow this provider instance in the project. Repeat for more."),
+  deny: providerIdsFlag("deny", "Block this provider instance in the project. Repeat for more."),
+  inherit: providerIdsFlag(
+    "inherit",
+    "Drop the project's rule for this instance so it follows the global setting. Repeat for more.",
+  ),
+  json: projectJsonFlag,
+}).pipe(
+  Command.withDescription(
+    "Show or set which provider instances (profiles) a project may run. T3 refuses to start a turn on a blocked instance, from any client.",
+  ),
+  Command.withHandler((flags) =>
+    runProjectMutation(
+      flags,
+      Effect.fn("projectProviders")(function* ({ snapshot, withSettings }) {
+        const target = yield* findActiveProjectTarget({ snapshot, identifier: flags.project });
+        const projectId = ProjectId.make(target.id);
+        const changing =
+          flags.only.length + flags.allow.length + flags.deny.length + flags.inherit.length > 0;
+        return yield* withSettings((service) =>
+          Effect.gen(function* () {
+            let settings = yield* service.getSettings;
+            if (changing) {
+              const known = new Set(projectProviderRows(settings, projectId).map((row) => row.id));
+              const named = [...flags.only, ...flags.allow, ...flags.deny, ...flags.inherit];
+              const unknown = named.filter((id) => !known.has(id));
+              if (unknown.length > 0) {
+                return yield* new ProjectProvidersUsageError({
+                  detail: `Unknown provider instance: ${unknown.join(", ")}. Known: ${[...known].join(", ")}.`,
+                });
+              }
+              const current = settings.projectSettingsOverrides[projectId];
+              const next: Record<string, ProjectProviderInstanceOverride> = {
+                ...current?.providerInstances,
+              };
+              if (flags.only.length > 0) {
+                for (const id of known) next[id] = { enabled: flags.only.includes(id) };
+              }
+              for (const id of flags.allow) next[id] = { enabled: true };
+              for (const id of flags.deny) next[id] = { enabled: false };
+              for (const id of flags.inherit) delete next[id];
+              settings = yield* service.updateSettings({
+                projectSettingsOverrides: {
+                  [projectId]: { ...current, providerInstances: next },
+                },
+              });
+            }
+            const rows = projectProviderRows(settings, projectId);
+            return flags.json ? encodeProviderRowsJson(rows) : formatProviderRows(rows);
+          }),
+        );
+      }),
+    ),
+  ),
+);
+
 export const projectCommand = Command.make("project").pipe(
   Command.withAlias("projects"),
   Command.withDescription("Manage projects."),
@@ -692,5 +873,6 @@ export const projectCommand = Command.make("project").pipe(
     projectAddCommand,
     projectRemoveCommand,
     projectRenameCommand,
+    projectProvidersCommand,
   ]),
 );

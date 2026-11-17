@@ -1,5 +1,6 @@
 import {
   OrchestratorMcpFailure,
+  OrchestratorMcpThreadInterruptResult,
   OrchestratorMcpThreadListResult,
   OrchestratorMcpThreadReadResult,
   OrchestratorMcpThreadSendResult,
@@ -891,7 +892,69 @@ const threadStartCommand = Command.make("start", {
   ),
 );
 
+type SendMode = "queue" | "steer" | "auto" | "restart";
+
+const SEND_DELIVERY_LABEL = {
+  started: "Sent.",
+  queued: "Queued.",
+  steered: "Steered.",
+  restarted: "Restarted.",
+} as const;
+
+/** Sends through the orchestrator's t3_thread_send, so the CLI steers the way the app does. */
+const sendToThread = Effect.fn("cli.thread.sendToThread")(function* (flags: {
+  readonly thread: string;
+  readonly message: string;
+  readonly wait: boolean;
+  readonly json: boolean;
+  readonly mode: SendMode;
+  readonly baseDir: Option.Option<string>;
+}) {
+  const threadId = yield* decodeThreadId(flags.thread);
+  const message = yield* readMessageArgument(flags.message);
+  yield* withThreadTools(
+    flags,
+    Effect.fn("cli.thread.send")(function* (tools) {
+      // Work already running when this is sent is not this message's to wait for.
+      const followWakes = flags.wait ? yield* threadIsIdle(tools, threadId) : false;
+      const sent = yield* tools.call(
+        "t3_thread_send",
+        { threadId, message, mode: flags.mode },
+        OrchestratorMcpThreadSendResult,
+      );
+      if (flags.wait) {
+        return yield* finishRun(tools, {
+          threadId,
+          runId: sent.runId,
+          json: flags.json,
+          followWakes,
+        });
+      }
+      yield* flags.json ? printJson(sent) : Console.log(SEND_DELIVERY_LABEL[sent.delivery]);
+    }),
+  );
+}, reportThreadErrors);
+
 const threadSendCommand = Command.make("send", {
+  ...projectLocationFlags,
+  thread: threadArgument,
+  message: messageArgument,
+  mode: Flag.Literals("mode", ["queue", "steer", "auto", "restart"]).pipe(
+    Flag.withDescription(
+      "queue: run after the current turn. steer: add it to the running turn. restart: interrupt and start over with it. auto: steer when the provider can, else queue.",
+    ),
+    Flag.withDefault("queue" as const),
+  ),
+  wait: waitFlag,
+  json: jsonFlag,
+}).pipe(
+  Command.withDescription(
+    "Send a message to a thread. By default a busy thread gets it as its next turn; nothing is interrupted.",
+  ),
+  Command.withHandler((flags) => sendToThread(flags)),
+);
+
+const threadSteerCommand = Command.make("steer", {
   ...projectLocationFlags,
   thread: threadArgument,
   message: messageArgument,
@@ -899,33 +962,33 @@ const threadSendCommand = Command.make("send", {
   json: jsonFlag,
 }).pipe(
   Command.withDescription(
-    "Send a message to a thread. A busy thread gets it as its next turn; nothing is interrupted.",
+    "Steer a thread's running turn with a message, like typing while it works. Same as send --mode steer.",
+  ),
+  Command.withHandler((flags) => sendToThread({ ...flags, mode: "steer" })),
+);
+
+const threadStopCommand = Command.make("stop", {
+  ...projectLocationFlags,
+  thread: threadArgument,
+  json: jsonFlag,
+}).pipe(
+  Command.withDescription(
+    "Stop a thread like its Stop button: interrupt the running turn, hold queued messages, and stop delegated tasks.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const threadId = yield* decodeThreadId(flags.thread);
-      const message = yield* readMessageArgument(flags.message);
       yield* withThreadTools(
         flags,
-        Effect.fn("cli.thread.send")(function* (tools) {
-          // Work already running when this is sent is not this message's to wait for.
-          const followWakes = flags.wait ? yield* threadIsIdle(tools, threadId) : false;
-          const sent = yield* tools.call(
-            "t3_thread_send",
-            { threadId, message, mode: "queue" },
-            OrchestratorMcpThreadSendResult,
+        Effect.fn("cli.thread.stop")(function* (tools) {
+          const stopped = yield* tools.call(
+            "t3_thread_interrupt",
+            { threadId, stop: true },
+            OrchestratorMcpThreadInterruptResult,
           );
-          if (flags.wait) {
-            return yield* finishRun(tools, {
-              threadId,
-              runId: sent.runId,
-              json: flags.json,
-              followWakes,
-            });
-          }
           yield* flags.json
-            ? printJson(sent)
-            : Console.log(sent.delivery === "queued" ? "Queued." : "Sent.");
+            ? printJson(stopped)
+            : Console.log(stopped.status === "no_active_run" ? "Nothing was running." : "Stopped.");
         }),
       );
     }).pipe(reportThreadErrors),
@@ -992,6 +1055,8 @@ export const threadCommand = Command.make("thread").pipe(
     threadListCommand,
     threadStartCommand,
     threadSendCommand,
+    threadSteerCommand,
+    threadStopCommand,
     threadShowCommand,
   ]),
 );
