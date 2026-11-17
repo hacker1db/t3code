@@ -81,6 +81,7 @@ import {
   SquarePenIcon,
   TextSearchIcon,
   UserPlusIcon,
+  KanbanSquareIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
@@ -1686,6 +1687,28 @@ function OpenCommandPaletteDialog(props: {
       icon: <IssueGlyph.issue className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({ to: "/issues", search: readIssueListPreferences() });
+      },
+    });
+  }
+
+  if (
+    environments.some(
+      (environment) => (environment.serverConfig?.settings.projectBoards.length ?? 0) > 0,
+    ) ||
+    environments.some((environment) =>
+      Object.values(environment.serverConfig?.settings.projectSettingsOverrides ?? {}).some(
+        (overrides) => (overrides?.projectBoards?.length ?? 0) > 0,
+      ),
+    )
+  ) {
+    actionItems.push({
+      kind: "action",
+      value: "action:project-boards",
+      searchTerms: ["project boards", "projects", "board", "kanban", "github projects", "status"],
+      title: "Open project boards",
+      icon: <KanbanSquareIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/project-boards", search: {} });
       },
     });
   }

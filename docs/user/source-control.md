@@ -371,6 +371,14 @@ DevOps or Forgejo, grouped per tracker account. Open it from the sidebar's utili
 (assigned, opened by you, mentioning you), and by tracker; the search box asks the tracker
 itself where it can search. Press **Load more** at the end of a group to read further back.
 
+The search box also takes GitHub-style qualifiers, which override the filter menus:
+`label:bug` (repeat or comma-separate for more), `is:open`, `is:closed`, `state:all`,
+`assignee:<login>`, `assignee:@me`, `author:@me`, `mentions:@me` and `sort:created`. Anything else
+is searched as text. Within each tracker, rows are split into **Assigned**, **Created** and
+**Others** sections for the signed-in account (one **Mentioned** section when you filter to
+mentions). **Views** saves the current search, filters and sort under a name on this device, as on
+the Pull requests page.
+
 To list a Linear team's issues beside a project's, connect Linear with an API key under
 Settings → Source control & issues, then choose the team for that project there.
 
@@ -380,12 +388,49 @@ comment, edit the title and description, change labels and assignees, react, and
 reopen (with a close reason where the tracker records one) when the tracker and your account
 allow it. An issue read through a project that does not own its repository is shown read-only.
 
+From an open issue, **Start a thread** (the speech-bubble button in its header) opens a new
+draft thread in the issue's project with the issue's reference, link, labels and description in the
+composer; read it over, then send. **Copy** copies the reference (`owner/repo#12` on a git host,
+`ENG-123` on Linear).
+
 An issue can be kept with a thread the way a pull request can: open it beside the thread (issue
 links in the conversation open there) and use **Link to this thread** in its header; **Unlink**
 undoes it. Linked issues are listed in the thread's details beside its pull requests. Agents link the
 issues they work on with the `link_issue` tool.
 
 Writing to a tracker over a remote connection requires the `source-control:write` scope.
+
+## Project boards
+
+The Project boards page shows a GitHub Projects board's items in T3 Code, grouped by its Status
+field (or any other single-select field) like the board on GitHub. Open it with **Open project
+boards** in the command palette; the action appears once a board is configured.
+
+Add boards under **Settings → Source control & issues → Project boards** by URL:
+`https://github.com/users/<owner>/projects/<number>` or
+`https://github.com/orgs/<owner>/projects/<number>` (GitHub Enterprise hosts work the same). A URL
+with `/views/<n>` opens that view first. The list belongs to the environment; choose a project in
+Settings to give it its own list instead. Each environment reads its boards with its own GitHub
+credentials.
+
+On the page:
+
+- **Board** switches between configured boards, **View** applies one of the board's saved views
+  (its filter and grouping), and **Group by** picks the field to group by, or none.
+- The filter box takes GitHub's own project filter syntax (`status:Todo label:bug assignee:@me`),
+  combined with the chosen view's filter.
+- The layout button switches between a grouped list and columns; a board-layout view opens as
+  columns.
+- Select an issue or pull request to read it beside the board, with the same panel the Issues and
+  Pull requests pages use, including **Start a thread**. It opens through a T3 project on the same
+  GitHub host; with none, or for items you cannot see, the item opens on GitHub instead. Draft
+  items have no detail.
+
+Boards are read-only for now: moving items, changing fields, and editing drafts happen on GitHub.
+
+GitHub Projects need the `read:project` scope, which a default `gh auth login` does not grant. If
+the page says so, run `gh auth refresh -s read:project` on the machine running the environment
+(or give the T3 Code GitHub App access to Projects), then refresh.
 
 ## GitHub stacks
 
