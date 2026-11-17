@@ -65,6 +65,14 @@ const THREAD_NAVIGATION_KEYBINDINGS = [
   ["h", "thread.openParent"],
 ] as const satisfies ReadonlyArray<readonly [string, KeybindingRule["command"]]>;
 
+const PROJECT_NAVIGATION_WHEN = "!terminalFocus && !previewFocus";
+const PROJECT_NAVIGATION_KEYBINDINGS = [
+  ["j", "thread.nextInProject"],
+  ["k", "thread.previousInProject"],
+  ["l", "project.next"],
+  ["h", "project.previous"],
+] as const satisfies ReadonlyArray<readonly [string, KeybindingRule["command"]]>;
+
 export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+b", command: "sidebar.toggle" },
   { key: "f6", command: "workspace.focusNext" },
@@ -155,6 +163,11 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   // Vim-style transcript navigation. Ctrl on macOS, where it is free of Command chords.
   // Elsewhere Ctrl is `mod`, so these use Alt. The handlers pass a key back to the composer
   // when the chord would edit its text (see ChatView's thread navigation commands).
+  // Vim-style: shift+j/k walk threads inside the current project, shift+l/h walk projects.
+  ...PROJECT_NAVIGATION_KEYBINDINGS.flatMap(([letter, command]) => [
+    { key: `ctrl+shift+${letter}`, command, when: `isMac && ${PROJECT_NAVIGATION_WHEN}` },
+    { key: `alt+shift+${letter}`, command, when: `!isMac && ${PROJECT_NAVIGATION_WHEN}` },
+  ]),
   ...THREAD_NAVIGATION_KEYBINDINGS.flatMap(([letter, command]) => [
     { key: `ctrl+${letter}`, command, when: `isMac && ${THREAD_NAVIGATION_WHEN}` },
     ...(command === "thread.scrollHalfPageUp" || command === "thread.scrollHalfPageDown"

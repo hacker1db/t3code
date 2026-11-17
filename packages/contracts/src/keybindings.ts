@@ -51,6 +51,10 @@ const THREAD_KEYBINDING_COMMANDS = [
   "thread.scrollHalfPageDown",
   "thread.openSubagent",
   "thread.openParent",
+  "thread.nextInProject",
+  "thread.previousInProject",
+  "project.next",
+  "project.previous",
   ...THREAD_JUMP_KEYBINDING_COMMANDS,
 ] as const;
 

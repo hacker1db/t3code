@@ -54,6 +54,21 @@ on macOS and Ctrl on Windows and Linux, including GNOME, KDE Plasma, Niri, and
 Hyprland. If a custom desktop shortcut takes the same keys, choose another binding
 in Settings.
 
+## Move between projects and their threads
+
+With project folders on, Shift joins the vim-style chords to move across the sidebar:
+
+| Shortcut       | Command                    | Action                                             |
+| -------------- | -------------------------- | -------------------------------------------------- |
+| `ctrl+shift+j` | `thread.nextInProject`     | Open the next thread in this project, wrapping     |
+| `ctrl+shift+k` | `thread.previousInProject` | Open the previous thread in this project, wrapping |
+| `ctrl+shift+l` | `project.next`             | Open the next project at its newest thread         |
+| `ctrl+shift+h` | `project.previous`         | Open the previous project at its newest thread     |
+
+On Windows and Linux the defaults use `alt+shift` instead. They work everywhere except a
+terminal or browser preview. `mod+shift+]` and `mod+shift+[` still walk every thread in the
+sidebar, and `mod+1` through `mod+9` count a closed project folder as one stop that opens it.
+
 ## Move through a thread
 
 On macOS, vim-style Ctrl chords move through the open thread:

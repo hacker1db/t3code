@@ -577,6 +577,7 @@ function useSidebarThreads(input: {
           return {
             group: folder.group,
             collapsed,
+            allThreads: folder.threads,
             // A closed folder still shows the open thread, and hints at the rest.
             threads: collapsed
               ? routeThreadOnly(folder.threads, routeRowThreadKey)
@@ -2995,6 +2996,39 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         );
         return;
       }
+      if (projectFolders !== null && projectFolders.length > 0) {
+        const currentFolderIndex = projectFolders.findIndex((folder) =>
+          folder.allThreads.some((thread) => threadShellKey(thread) === routeRowThreadKey),
+        );
+        if (command === "thread.nextInProject" || command === "thread.previousInProject") {
+          const folder = projectFolders[currentFolderIndex];
+          if (folder === undefined || folder.allThreads.length === 0) return;
+          const keys = folder.allThreads.map(threadShellKey);
+          const step = command === "thread.nextInProject" ? 1 : -1;
+          const next =
+            folder.allThreads[
+              (keys.indexOf(routeRowThreadKey ?? "") + step + keys.length) % keys.length
+            ]!;
+          event.preventDefault();
+          event.stopPropagation();
+          if (folder.collapsed) openProjectFolder(folder.group);
+          navigateToThread(scopeThreadRef(next.environmentId, next.id));
+          return;
+        }
+        if (command === "project.next" || command === "project.previous") {
+          const step = command === "project.next" ? 1 : -1;
+          const from = currentFolderIndex < 0 ? (step === 1 ? -1 : 0) : currentFolderIndex;
+          const folder =
+            projectFolders[(from + step + projectFolders.length) % projectFolders.length]!;
+          event.preventDefault();
+          event.stopPropagation();
+          openProjectFolder(folder.group);
+          const newest = folder.allThreads[0];
+          if (newest !== undefined)
+            navigateToThread(scopeThreadRef(newest.environmentId, newest.id));
+          return;
+        }
+      }
       const jumpIndex = threadJumpIndexFromCommand(command ?? "");
       if (jumpIndex === null) return;
       const target = jumpTargets[jumpIndex];
@@ -3014,6 +3048,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     navigateToThread,
     openProjectFolder,
     orderedThreadKeys,
+    projectFolders,
     routeRowThreadKey,
     routeThreadRef,
     threadByKey,
