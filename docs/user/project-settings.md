@@ -300,3 +300,25 @@ On mobile, use **Settings → Source control & issues** to change selected envir
 T3 Code only pulls when it can fast-forward and the checkout has no changed files, untracked files,
 or local commits. It skips checkouts on another branch or without an upstream. If a checkout has
 local work, resolve it yourself before automatic pulls can resume.
+
+## Obsidian vaults
+
+T3 Code can render a project's notes the way Obsidian does. Projects whose root has a `.obsidian`
+folder are detected automatically. To force it on or off, select the project and change
+**Obsidian vault** under New threads. Choose an environment instead to set the default for every
+project.
+
+In a vault, Markdown files in the file viewer and agent replies in that project's threads show:
+
+- `[[Note]]`, `[[Note|alias]]`, and `[[Note#Heading]]` as links that open the note in the file
+  viewer. Links resolve by note name across the vault, like Obsidian's shortest-path links. Links
+  to notes that do not exist appear dashed.
+- `![[image.png]]` and other attachments inline, and `![[Note]]` or `![[Note#Heading]]` as an
+  embedded copy of the note, up to two notes deep.
+- Callouts such as `> [!warning]- Title`, with `+` or `-` making them foldable.
+- Front matter as a properties list above the note, `#tags`, `==highlights==`, task lists, and
+  footnotes. `%%comments%%` are hidden.
+
+T3 Code reads `.obsidian/app.json` for the attachment folder and whether properties are shown, and
+never writes to the vault's `.obsidian` folder. Math and Mermaid follow the same Chat settings as
+everywhere else. Mobile shows vault notes as plain Markdown.

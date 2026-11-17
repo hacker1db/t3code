@@ -503,6 +503,14 @@
       "types": "./src/markdownFrontmatter.ts",
       "import": "./src/markdownFrontmatter.ts"
     },
+    "./obsidianFrontmatter": {
+      "types": "./src/obsidianFrontmatter.ts",
+      "import": "./src/obsidianFrontmatter.ts"
+    },
+    "./obsidianMarkdown": {
+      "types": "./src/obsidianMarkdown.ts",
+      "import": "./src/obsidianMarkdown.ts"
+    },
     "./markdownTaskList": {
       "types": "./src/markdownTaskList.ts",
       "import": "./src/markdownTaskList.ts"
