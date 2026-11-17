@@ -80,6 +80,14 @@ const VIM_NORMAL_KEYBINDINGS = [
   ["enter", "composer.focus"],
 ] as const satisfies ReadonlyArray<readonly [string, KeybindingRule["command"]]>;
 
+/** Vim mode's pane moves; see `vim/vimPanes.ts` in the web client. */
+const PANE_FOCUS_KEYBINDINGS = [
+  ["h", "pane.focusLeft"],
+  ["j", "pane.focusDown"],
+  ["k", "pane.focusUp"],
+  ["l", "pane.focusRight"],
+] as const satisfies ReadonlyArray<readonly [string, KeybindingRule["command"]]>;
+
 export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+b", command: "sidebar.toggle" },
   { key: "f6", command: "workspace.focusNext" },
@@ -180,6 +188,11 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
     command,
     when: VIM_NORMAL_WHEN,
   })),
+  // Pane moves, like tmux or vim windows: Ctrl on macOS, Alt elsewhere, where Ctrl is `mod`.
+  ...PANE_FOCUS_KEYBINDINGS.flatMap(([letter, command]) => [
+    { key: `ctrl+${letter}`, command, when: `isMac && ${VIM_NORMAL_WHEN}` },
+    { key: `alt+${letter}`, command, when: `!isMac && ${VIM_NORMAL_WHEN}` },
+  ]),
   { key: "c", command: "usage.cost", when: "usagePageOpen" },
   { key: "t", command: "usage.tokens", when: "usagePageOpen" },
   { key: "l", command: "usage.limits", when: "usagePageOpen" },

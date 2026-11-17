@@ -51,6 +51,56 @@ function NormalKeys() {
   );
 }
 
+/** Keys a pane reads itself while it has focus; documented in docs/user/keybindings.md. */
+const PANE_KEYS: ReadonlyArray<{
+  readonly pane: string;
+  readonly rows: ReadonlyArray<[string, string]>;
+}> = [
+  {
+    pane: "Sidebar",
+    rows: [
+      ["j / k", "Next or previous row"],
+      ["gg / G", "First or last row"],
+      ["l / Enter", "Open thread or folder"],
+      ["h", "Close folder or go to parent"],
+      ["o", "Open or close folder"],
+      ["/", "Search threads"],
+    ],
+  },
+  {
+    pane: "Diff",
+    rows: [
+      ["j / k", "Next or previous line"],
+      ["]c / [c", "Next or previous hunk"],
+      ["]f / [f", "Next or previous file"],
+      ["zo / zc / za", "Open, close, toggle file"],
+      ["l / h", "Open or close file"],
+      ["Enter / o", "Open file at line"],
+      ["v / V", "Select lines"],
+      ["c", "Comment on lines"],
+      ["Esc", "Clear selection"],
+      ["/", "Find in diff"],
+    ],
+  },
+];
+
+function PaneKeys() {
+  return (
+    <>
+      {PANE_KEYS.map(({ pane, rows }) => (
+        <div key={pane}>
+          <p className="mt-3 mb-2 font-medium text-foreground">In the {pane.toLowerCase()}</p>
+          <ul className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+            {rows.map(([keyLabel, label]) => (
+              <KeyRow key={keyLabel} keyLabel={keyLabel} label={label} />
+            ))}
+          </ul>
+        </div>
+      ))}
+    </>
+  );
+}
+
 function LeaderKeys() {
   return (
     <ul className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
@@ -80,6 +130,7 @@ export function VimModeOverlay() {
           <>
             <p className="mb-2 font-medium text-foreground">Vim mode: NORMAL keys</p>
             <NormalKeys />
+            <PaneKeys />
             <p className="mt-3 mb-2 font-medium text-foreground">Leader ; then</p>
             <LeaderKeys />
             <p className="mt-3 text-muted-foreground">Press any key to close.</p>
@@ -95,16 +146,25 @@ export function VimModeOverlay() {
   );
 }
 
-/** A small NORMAL/INSERT badge for the composer, shown only with vim mode on. */
+const PANE_LABELS = {
+  sidebar: "Sidebar",
+  thread: "Thread",
+  panel: "Panel",
+  terminal: "Terminal",
+} as const;
+
+/** A small NORMAL/INSERT badge for the composer, naming the active pane; vim mode only. */
 export function VimModeIndicator() {
   const mode = useVimModeStore((state) => (state.enabled ? state.mode : null));
+  const pane = useVimModeStore((state) => state.pane);
   if (mode === null) return null;
   return (
     <span
       aria-hidden
+      data-vim-mode-indicator
       className="pointer-events-none absolute right-3 bottom-full mb-1 select-none rounded px-1 font-mono text-3xs text-muted-foreground/70 uppercase tracking-wide"
     >
-      {mode === "normal" ? "Normal" : "Insert"}
+      {mode === "normal" ? "Normal" : "Insert"} · {PANE_LABELS[pane]}
     </span>
   );
 }
