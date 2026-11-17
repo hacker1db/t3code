@@ -116,6 +116,18 @@ on:
       relay_url:
         required: true
         type: string
+      # hacker1db fork: which desktop identity to package (scripts/build-desktop-artifact.ts reads
+      # T3CODE_FORK_CHANNEL). Empty keeps the build script's default.
+      fork_channel:
+        required: false
+        default: ""
+        type: string
+      # hacker1db fork: GitHub-hosted runners are slower than upstream's, so the fork's release
+      # workflow raises the build budget. 0 keeps upstream's limits.
+      timeout_minutes:
+        required: false
+        default: 0
+        type: number
 
 # electron-builder leaves the default arch (x64) out of the unpacked app's
 # directory name.
@@ -133,8 +145,9 @@ jobs:
     runs-on: ${{ inputs.runner }}
     # Windows waits for the Linux CLI archive inside its own budget (see
     # "Wait for Linux CLI archive"), so it gets that wait on top of the usual 30.
-    timeout-minutes: ${{ inputs.platform == 'win' && 70 || 30 }}
+    timeout-minutes: ${{ inputs.timeout_minutes != 0 && inputs.timeout_minutes || (inputs.platform == 'win' && 70 || 30) }}
     env:
+      T3CODE_FORK_CHANNEL: ${{ inputs.fork_channel }}
       T3CODE_CLERK_PUBLISHABLE_KEY: ${{ inputs.clerk_publishable_key }}
       T3CODE_CLERK_JWT_TEMPLATE: ${{ inputs.clerk_jwt_template }}
       T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: ${{ inputs.clerk_cli_oauth_client_id }}
