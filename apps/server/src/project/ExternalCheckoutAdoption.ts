@@ -176,6 +176,8 @@ const make = Effect.gen(function* () {
   ) {
     const shell = yield* threads.getThreadShell(threadId);
     if (shell === null || shell.archivedAt !== null || shell.lineage.sideChat === true) return;
+    // Below full access the workspace bounds which edits run unasked, so moving it would widen that.
+    if (shell.runtimeMode !== "full-access") return;
     const cwd =
       shell.worktreePath ??
       Option.getOrUndefined(yield* projects.getById(shell.projectId))?.workspaceRoot;
