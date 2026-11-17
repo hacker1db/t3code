@@ -27,6 +27,7 @@ import * as Stream from "effect/Stream";
 import { Command } from "effect/cli";
 import { FetchHttpClient } from "effect/http";
 import * as TestClock from "effect/testing/TestClock";
+import * as TestConsole from "effect/testing/TestConsole";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { cli } from "../binCli.ts";
@@ -52,6 +53,14 @@ import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 const layerCliRuntime = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer);
 const runCli = (args: ReadonlyArray<string>) =>
   Command.runWith(cli, { version: "0.0.0" })(args).pipe(Effect.provide(layerCliRuntime));
+
+const runCliOutput = (args: ReadonlyArray<string>) =>
+  runCli(args).pipe(
+    Effect.andThen(TestConsole.logLines),
+    // Logs share the console; the command's output is its last line.
+    Effect.map((lines) => String(lines.at(-1) ?? "")),
+    Effect.provide(Layer.fresh(TestConsole.layer)),
+  );
 
 const makeConfig = (baseDir: string) =>
   Effect.gen(function* () {
@@ -114,24 +123,60 @@ const readProjects = (baseDir: string) =>
     );
   });
 
-it.effect("adds, renames, and removes projects through the V2 project CLI domain", () =>
-  Effect.gen(function* () {
-    const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-v2-project-cli-"));
-    const workspaceRoot = NodeFS.mkdtempSync(
-      NodePath.join(NodeOS.tmpdir(), "t3-v2-project-workspace-"),
-    );
+it.effect(
+  "lists, shows, adds, renames, and removes projects through the V2 project CLI domain",
+  () =>
+    Effect.gen(function* () {
+      const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-v2-project-cli-"));
+      const workspaceRoot = NodeFS.mkdtempSync(
+        NodePath.join(NodeOS.tmpdir(), "t3-v2-project-workspace-"),
+      );
 
-    yield* runCli(["project", "add", workspaceRoot, "--title", "Alpha", "--base-dir", baseDir]);
-    const added = (yield* readProjects(baseDir)).projects[0];
-    assert.equal(added?.title, "Alpha");
-    assert.equal(added?.workspaceRoot, workspaceRoot);
+      assert.equal(yield* runCliOutput(["project", "list", "--base-dir", baseDir]), "No projects.");
 
-    yield* runCli(["project", "rename", workspaceRoot, "Beta", "--base-dir", baseDir]);
-    assert.equal((yield* readProjects(baseDir)).projects[0]?.title, "Beta");
+      yield* runCli(["project", "add", workspaceRoot, "--title", "Alpha", "--base-dir", baseDir]);
+      const added = (yield* readProjects(baseDir)).projects[0];
+      assert.equal(added?.title, "Alpha");
+      assert.equal(added?.workspaceRoot, workspaceRoot);
 
-    yield* runCli(["project", "remove", added?.id ?? "", "--base-dir", baseDir]);
-    assert.deepEqual((yield* readProjects(baseDir)).projects, []);
-  }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+      const listed = yield* runCliOutput(["project", "list", "--json", "--base-dir", baseDir]);
+      assert.deepEqual(
+        (
+          JSON.parse(listed) as ReadonlyArray<{ id: string; title: string; workspaceRoot: string }>
+        ).map(({ id, title, workspaceRoot }) => ({ id, title, workspaceRoot })),
+        [{ id: added?.id ?? "", title: "Alpha", workspaceRoot }],
+      );
+      const table = (yield* runCliOutput(["project", "list", "--base-dir", baseDir])).split("\n");
+      assert.match(table[0] ?? "", /^ID\s+TITLE\s+PATH$/);
+      assert.match(table[1] ?? "", new RegExp(`^${added?.id}\\s+Alpha\\s+`));
+      assert.isTrue(table[1]?.endsWith(workspaceRoot));
+
+      const shown = yield* runCliOutput(["project", "show", workspaceRoot, "--base-dir", baseDir]);
+      assert.include(shown, `ID:         ${added?.id}`);
+      assert.include(shown, "Title:      Alpha");
+      const shownJson = yield* runCliOutput([
+        "project",
+        "show",
+        added?.id ?? "",
+        "--json",
+        "--base-dir",
+        baseDir,
+      ]);
+      assert.equal(
+        (JSON.parse(shownJson) as { workspaceRoot: string }).workspaceRoot,
+        workspaceRoot,
+      );
+
+      yield* runCli(["project", "rename", workspaceRoot, "Beta", "--base-dir", baseDir]);
+      assert.equal((yield* readProjects(baseDir)).projects[0]?.title, "Beta");
+
+      yield* runCli(["project", "remove", added?.id ?? "", "--base-dir", baseDir]);
+      assert.deepEqual((yield* readProjects(baseDir)).projects, []);
+      const missing = yield* runCli(["project", "show", workspaceRoot, "--base-dir", baseDir]).pipe(
+        Effect.flip,
+      );
+      assert.include(missing.message, "No active project found");
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
 it.effect.each(["snapshot", "mutation"] as const)(

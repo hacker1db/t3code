@@ -3,6 +3,7 @@ import {
   CommandId,
   EnvironmentHttpApi,
   EnvironmentHttpCommonError,
+  Project,
   type ProjectMutation,
   type ProjectSnapshot,
   ProjectId,
@@ -594,7 +595,88 @@ const projectRenameCommand = Command.make("rename", {
   ),
 );
 
+const encodeProjectsJson = Schema.encodeSync(Schema.fromJsonString(Schema.Array(Project)));
+const encodeProjectJson = Schema.encodeSync(Schema.fromJsonString(Project));
+
+const projectJsonFlag = Flag.Boolean("json").pipe(
+  Flag.withDescription("Print JSON instead of text."),
+  Flag.withDefault(false),
+);
+
+const formatProjectTable = (projects: ReadonlyArray<Project>): string => {
+  if (projects.length === 0) return "No projects.";
+  const rows = projects.map((project) => [
+    project.id,
+    project.archivedAt ? `${project.title} (archived)` : project.title,
+    project.workspaceRoot,
+  ]);
+  const header = ["ID", "TITLE", "PATH"];
+  const widths = header.map((label, column) =>
+    Math.max(label.length, ...rows.map((row) => row[column]!.length)),
+  );
+  return [header, ...rows]
+    .map((row) =>
+      row
+        .map((cell, column) => (column === row.length - 1 ? cell : cell.padEnd(widths[column]!)))
+        .join("  "),
+    )
+    .join("\n");
+};
+
+const projectListCommand = Command.make("list", {
+  ...projectLocationFlags,
+  json: projectJsonFlag,
+}).pipe(
+  Command.withDescription("List projects."),
+  Command.withHandler((flags) =>
+    runProjectMutation(flags, ({ snapshot }) =>
+      Effect.sync(() => {
+        const projects = snapshot.projects.filter((project) => project.deletedAt === null);
+        return flags.json ? encodeProjectsJson(projects) : formatProjectTable(projects);
+      }),
+    ),
+  ),
+);
+
+const projectShowCommand = Command.make("show", {
+  ...projectLocationFlags,
+  project: Argument.String("project").pipe(
+    Argument.withDescription("Project id or workspace root to show."),
+  ),
+  json: projectJsonFlag,
+}).pipe(
+  Command.withDescription("Show a project's details."),
+  Command.withHandler((flags) =>
+    runProjectMutation(
+      flags,
+      Effect.fn("projectShow")(function* ({ snapshot }: { readonly snapshot: ProjectSnapshot }) {
+        const target = yield* findActiveProjectTarget({ snapshot, identifier: flags.project });
+        const project = snapshot.projects.find((entry) => entry.id === target.id)!;
+        if (flags.json) return encodeProjectJson(project);
+        return [
+          `ID:         ${project.id}`,
+          `Title:      ${project.title}`,
+          `Path:       ${project.workspaceRoot}`,
+          `Repository: ${project.repositoryIdentity?.webUrl ?? project.repositoryIdentity?.canonicalKey ?? "none"}`,
+          `Scripts:    ${project.scripts.length}`,
+          `Created:    ${project.createdAt}`,
+          `Updated:    ${project.updatedAt}`,
+          ...(project.pinnedAt ? [`Pinned:     ${project.pinnedAt}`] : []),
+          ...(project.archivedAt ? [`Archived:   ${project.archivedAt}`] : []),
+        ].join("\n");
+      }),
+    ),
+  ),
+);
+
 export const projectCommand = Command.make("project").pipe(
+  Command.withAlias("projects"),
   Command.withDescription("Manage projects."),
-  Command.withSubcommands([projectAddCommand, projectRemoveCommand, projectRenameCommand]),
+  Command.withSubcommands([
+    projectListCommand,
+    projectShowCommand,
+    projectAddCommand,
+    projectRemoveCommand,
+    projectRenameCommand,
+  ]),
 );
