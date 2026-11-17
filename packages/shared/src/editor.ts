@@ -64,8 +64,28 @@ export const resolveEditorCommand = Effect.fn("editor.resolveEditorCommand")(fun
   env: NodeJS.ProcessEnv,
 ) {
   if (editor.commands === null) return Option.none();
-  const baseArgs = "baseArgs" in editor ? editor.baseArgs : [];
+  const baseArgs: ReadonlyArray<string> = "baseArgs" in editor ? editor.baseArgs : [];
   const platform = yield* HostProcess.Platform;
+  if (editor.id === "nvimtmux") {
+    if (platform !== "darwin") return Option.none();
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const roots = [...(env.HOME ? [path.join(env.HOME, "Applications")] : []), "/Applications"];
+    for (const root of roots) {
+      const bundle = path.join(root, "NvimTmux.app");
+      if (
+        yield* fs
+          .exists(path.join(bundle, "Contents/MacOS/nvim-tmux"))
+          .pipe(Effect.orElseSucceed(() => false))
+      ) {
+        return Option.some({
+          command: "/usr/bin/open",
+          baseArgs: ["-a", bundle] as ReadonlyArray<string>,
+        });
+      }
+    }
+    return Option.none();
+  }
   // Prefer Zed's macOS bundle because OpenZFS also installs a zed executable.
   const preferBundle = platform === "darwin" && editor.id === "zed";
   const preferZeditor = platform === "linux" && editor.id === "zed";

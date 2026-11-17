@@ -145,6 +145,10 @@ function resolveCommandEditorArgs(
 ): ReadonlyArray<string> {
   const parsedTarget = parseTargetPathAndPosition(target);
 
+  if (editor.id === "nvimtmux") {
+    return [Option.isSome(parsedTarget) ? parsedTarget.value.path : target];
+  }
+
   switch (editor.launchStyle) {
     case "direct-path":
       return [target];
