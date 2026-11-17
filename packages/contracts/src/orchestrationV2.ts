@@ -3632,12 +3632,22 @@ const OrchestrationV2InternalCommand = Schema.Union([
     text: Schema.String,
     attachments: Schema.optional(Schema.Array(ChatAttachment)),
   }),
-  /** Moves a thread to a project rooted at the folder it already works in, so its cwd never changes. */
+  /**
+   * Moves a thread to a project rooted at the folder it already works in, so its cwd never changes.
+   * With `checkout`, the thread instead moves onto that checkout of the project, where its agent
+   * already edited files.
+   */
   Schema.Struct({
     type: Schema.Literal("thread.project.adopt-folder"),
     commandId: CommandId,
     threadId: ThreadId,
     projectId: ProjectId,
+    checkout: Schema.optional(
+      Schema.Struct({
+        worktreePath: TrimmedNonEmptyString,
+        branch: Schema.NullOr(TrimmedNonEmptyString),
+      }),
+    ),
   }),
   /**
    * After a push, the thread's watches forget whether their checks were running, since the push
