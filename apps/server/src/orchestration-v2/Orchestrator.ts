@@ -5584,10 +5584,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (Option.isNone(target) || target.value.deletedAt !== null) {
       return yield* reject(`cannot move to missing project ${command.projectId}.`);
     }
-    // The thread always lands in the project root, so the move must not change its cwd.
-    const cwd = thread.worktreePath ?? Option.getOrUndefined(current)?.workspaceRoot;
-    if (cwd !== target.value.workspaceRoot) {
-      return yield* reject(`does not work in ${target.value.workspaceRoot}.`);
+    const { checkout } = command;
+    const worktreePath =
+      checkout === undefined || checkout.worktreePath === target.value.workspaceRoot
+        ? null
+        : checkout.worktreePath;
+    if (checkout === undefined) {
+      // The thread always lands in the project root, so the move must not change its cwd.
+      const cwd = thread.worktreePath ?? Option.getOrUndefined(current)?.workspaceRoot;
+      if (cwd !== target.value.workspaceRoot) {
+        return yield* reject(`does not work in ${target.value.workspaceRoot}.`);
+      }
+    } else if (
+      thread.projectId === command.projectId &&
+      thread.worktreePath === worktreePath &&
+      thread.branch === checkout.branch
+    ) {
+      return;
     }
     const now = yield* DateTime.now;
     yield* emit(
@@ -5598,7 +5611,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       threadId: command.threadId,
       providerInstanceId: thread.providerInstanceId,
       occurredAt: now,
-      payload: { ...thread, projectId: command.projectId, worktreePath: null, updatedAt: now },
+      payload: {
+        ...thread,
+        projectId: command.projectId,
+        worktreePath,
+        ...(checkout === undefined ? {} : { branch: checkout.branch }),
+        updatedAt: now,
+      },
     });
   });
 

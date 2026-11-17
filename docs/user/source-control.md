@@ -14,6 +14,13 @@ On web and desktop, open the Diff pane source picker and choose **Commits** to r
 commit at a time. The list shows the newest 100 commits in the branch comparison. A merge commit
 shows its changes against its first parent.
 
+When a thread's agent edits files only in another Git repository, such as a delegated task that
+changes your dotfiles, T3 Code moves the thread onto that checkout once the turn ends. The thread
+then appears under that repository's project, which T3 Code adds if you don't have one, and its
+branch and uncommitted changes show in the Diff pane. Turn diffs from before the move don't include
+those edits. A thread that also edited its own project stays where it is, and a delegating
+thread keeps its project.
+
 A commit link from a supported code host opens in the Diff pane when the thread's repository has
 that commit locally, on any branch. Otherwise a pull request commit link opens the pull request. Other
 commit links follow your **Open links in** setting; on web, when that opens a new tab, T3 Code first
