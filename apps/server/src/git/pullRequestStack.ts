@@ -70,7 +70,17 @@ export function hasStackSection(body: string | null): boolean {
   return body?.includes(STACK_SECTION_START) === true;
 }
 
+// Git allows `;`, `$(` and backticks in branch names, and an agent runs this in a shell.
+const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
+
 export function rebaseCommand(hint: PullRequestStackRebaseHint, remoteName: string): string {
-  const upstream = hint.parentHeadSha ?? `<${hint.headBranch}'s old base commit>`;
-  return `git rebase --onto ${remoteName}/${hint.newBaseBranch} ${upstream} ${hint.headBranch}`;
+  const upstream = hint.parentHeadSha ?? "<merged parent's last commit>";
+  return [
+    "git",
+    "rebase",
+    "--onto",
+    shellQuote(`${remoteName}/${hint.newBaseBranch}`),
+    shellQuote(upstream),
+    shellQuote(hint.headBranch),
+  ].join(" ");
 }
