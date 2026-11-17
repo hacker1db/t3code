@@ -22,8 +22,13 @@ function issueReferenceText(issue: Pick<IssueDetail, "scope" | "displayKey">): s
 function issueThreadPrompt(
   issue: Pick<IssueDetail, "scope" | "displayKey" | "title" | "url" | "body" | "labels">,
 ): string {
-  // The body is someone else's text: keep it from closing the block it is quoted in.
-  const body = issue.body.trim().replace(/<\/?issue-description\b[^>]*>/giu, "");
+  // The body is someone else's text: keep it from closing the block it is quoted in. Repeat
+  // until nothing changes, so a tag nested in another cannot be rebuilt by one removal.
+  let body = issue.body.trim();
+  for (let previous = ""; previous !== body;) {
+    previous = body;
+    body = body.replace(/<\/?issue-description\b[^>]*>/giu, "");
+  }
   const clipped =
     body.length > BODY_LIMIT ? `${body.slice(0, BODY_LIMIT)}\n\n…(truncated; see the issue)` : body;
   const labels = issue.labels.map((label) => label.name).join(", ");
