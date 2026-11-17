@@ -25,6 +25,7 @@ import * as DesktopHomeOwner from "../backend/DesktopHomeOwner.ts";
 import * as DesktopLocalEnvironmentAuth from "../backend/DesktopLocalEnvironmentAuth.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopLegacyLocalStorage from "./DesktopLegacyLocalStorage.ts";
+import * as DesktopWebLinks from "./DesktopWebLinks.ts";
 import * as DesktopLifecycle from "./DesktopLifecycle.ts";
 import * as DesktopLinuxUrlHandler from "./DesktopLinuxUrlHandler.ts";
 import * as DesktopObservability from "./DesktopObservability.ts";
@@ -169,6 +170,54 @@ const stopAllPoolInstances = Effect.fn("desktop.app.stopAllPoolInstances")(
   },
 );
 
+/**
+ * Offers to drive the server that already owns this T3 home, such as the background service,
+ * instead of quitting. Accepting turns off this app's Local environment and pairs with that server.
+ */
+const attachToHomeOwner = Effect.fn("desktop.app.attachToHomeOwner")(function* (
+  owner: DesktopHomeOwner.HomeOwner,
+) {
+  const kind = owner.serviceManaged ? "The T3 Code background service" : "Another T3 Code server";
+  const response = yield* (yield* ElectronDialog.ElectronDialog)
+    .showMessageBox({
+      type: "question",
+      title: "T3 Code is already running",
+      message: `${kind} is using this T3 home (PID ${owner.pid}, port ${owner.port}).`,
+      detail:
+        "Connect this app to it? The app turns off its Local environment and adds that server as a backend. Turn Local environment back on in Settings > Environments after you stop that server.",
+      buttons: ["Connect", "Quit"],
+      defaultId: 0,
+      cancelId: 1,
+    })
+    .pipe(
+      Effect.map((result) => result.response),
+      Effect.orElseSucceed(() => 1),
+    );
+  if (response !== 0) return false;
+  const appLink = yield* DesktopHomeOwner.mintHomeOwnerPairingLink();
+  if (Option.isNone(appLink)) {
+    yield* logBootstrapWarning("bootstrap could not pair with the server owning the T3 home");
+    return false;
+  }
+  // Startup continues in remote-only mode only once the setting reads back as off.
+  const disabled = yield* (yield* DesktopAppSettings.DesktopAppSettings)
+    .setLocalEnvironmentEnabled(false)
+    .pipe(
+      Effect.as(true),
+      Effect.catch((error) =>
+        logBootstrapWarning("bootstrap could not turn off the Local environment", {
+          error: error.message,
+        }).pipe(Effect.as(false)),
+      ),
+    );
+  if (!disabled) return false;
+  yield* (yield* DesktopWebLinks.DesktopWebLinks).receive(appLink.value);
+  yield* logBootstrapInfo("bootstrap connecting to the server owning the T3 home", {
+    port: owner.port,
+  });
+  return true;
+});
+
 // Spawns the local backend as soon as the protocol, IPC, and legacy storage that every window needs exist.
 const startLocalBackend = Effect.gen(function* () {
   const state = yield* DesktopState.DesktopState;
@@ -214,6 +263,9 @@ const startLocalBackend = Effect.gen(function* () {
     yield* logBootstrapWarning("bootstrap found another server owning the T3 home", {
       owner: Option.getOrNull(owner),
     });
+    if (Option.isSome(owner) && (yield* attachToHomeOwner(owner.value))) {
+      return false;
+    }
     yield* (yield* ElectronDialog.ElectronDialog).showErrorBox(
       "This T3 home is unavailable",
       DesktopHomeOwner.homeOwnedMessage(owner),

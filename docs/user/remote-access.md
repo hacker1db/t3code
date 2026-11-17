@@ -119,7 +119,7 @@ such as `127.0.0.1` reaches only the device opening the link.
 
 On a computer with the desktop app, you can open the printed `t3code://pair`
 app link instead. The desktop app asks you to confirm the server address, then
-adds it.
+adds it. Scripts can read the same details from `t3 pair --json`.
 
 If your HTTPS endpoint uses a certificate from your own certificate authority,
 install that CA on Android as a **CA certificate** in its security settings; the
@@ -497,3 +497,9 @@ whichever connection you reach it through.
 
 Switch **Local environment** back on in the same place to restart with your previous local
 settings.
+
+To use the desktop app and the [background service](./background-service.md) together on one
+computer, start the service first. When the desktop app opens a T3 home the service already uses,
+it offers to connect to the service instead of quitting. Choose **Connect**: the app turns off its
+Local environment and adds the service as a backend once you confirm its address. When you stop
+running the service, switch **Local environment** back on.

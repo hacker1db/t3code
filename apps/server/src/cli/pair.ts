@@ -503,6 +503,25 @@ const tailscaleFlag = Flag.Boolean("tailscale").pipe(
   Flag.withDefault(false),
 );
 
+const pairJsonFlag = Flag.Boolean("json").pipe(
+  Flag.withDescription("Print the pairing details as JSON, without the QR code."),
+  Flag.withDefault(false),
+);
+
+const encodePairJson = Schema.encodeSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      serverLabel: Schema.String,
+      origin: Schema.String,
+      pairingUrl: Schema.String,
+      appLink: Schema.String,
+      token: Schema.String,
+      expiresAt: Schema.String,
+      notes: Schema.Array(Schema.String),
+    }),
+  ),
+);
+
 const tailscaleServePortFlag = Flag.Int("tailscale-serve-port").pipe(
   Flag.withSchema(PortSchema),
   Flag.withDescription("HTTPS port for Tailscale Serve when --tailscale is enabled."),
@@ -516,6 +535,7 @@ export const pairCommand = Command.make("pair", {
   label: labelFlag,
   tailscale: tailscaleFlag,
   tailscaleServePort: tailscaleServePortFlag,
+  json: pairJsonFlag,
 }).pipe(
   Command.withDescription(
     "Mint a pairing token for a running T3 Code server and print it as a QR code.",
@@ -587,6 +607,20 @@ export const pairCommand = Command.make("pair", {
         label: flags.label,
       });
       const pairingUrl = buildPairingUrl(pairingBaseUrl, issued.credential);
+
+      if (flags.json) {
+        return yield* Console.log(
+          encodePairJson({
+            serverLabel: target.descriptor.label,
+            origin: target.state.origin,
+            pairingUrl,
+            appLink: buildPairingAppLink(pairingUrl),
+            token: issued.credential,
+            expiresAt: DateTime.formatIso(issued.expiresAt),
+            notes,
+          }),
+        );
+      }
 
       yield* Console.log(
         formatPairOutput({

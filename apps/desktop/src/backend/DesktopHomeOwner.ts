@@ -1,12 +1,15 @@
 // @effect-diagnostics nodeBuiltinImport:off - Probes the server's native SQLite ownership lock.
 import * as NodeSqlite from "node:sqlite";
 
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import { BACKEND_QUIT_STOP_TIMEOUT } from "./DesktopBackendManager.ts";
@@ -104,3 +107,57 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
       return `${kind} is using this T3 home (PID ${owner.pid}, port ${owner.port}${version}). ${stop}, and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server.`;
     },
   });
+
+const decodePairOutput = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ appLink: Schema.String })),
+);
+
+/** The app link from `t3 pair --json`; it prints one JSON line last. */
+export const parsePairAppLink = (stdout: string): Option.Option<string> =>
+  Option.fromUndefinedOr(stdout.trim().split("\n").at(-1)).pipe(
+    Option.flatMap(decodePairOutput),
+    Option.map((output) => output.appLink),
+  );
+
+const HOME_OWNER_PAIRING_TIMEOUT = Duration.seconds(30);
+
+/** Mints a one-time pairing link for the live server that owns this T3 home, through the bundled CLI. */
+export const mintHomeOwnerPairingLink = Effect.fn("DesktopHomeOwner.mintHomeOwnerPairingLink")(
+  function* () {
+    const environment = yield* DesktopEnvironment.DesktopEnvironment;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const handle = yield* spawner.spawn(
+      ChildProcess.make(
+        yield* HostProcess.ExecutablePath,
+        [
+          ...(environment.isPackaged ? ["--require", environment.compileCachePath] : []),
+          environment.backendEntryPath,
+          "pair",
+          "--json",
+          "--label",
+          "T3 Code Desktop",
+          "--base-dir",
+          environment.baseDir,
+        ],
+        {
+          cwd: environment.backendCwd,
+          env: { ELECTRON_RUN_AS_NODE: "1" },
+          extendEnv: true,
+          stdin: "ignore",
+          stderr: "ignore",
+        },
+      ),
+    );
+    const [stdout, exitCode] = yield* Effect.all(
+      [handle.stdout.pipe(Stream.decodeText(), Stream.mkString), handle.exitCode],
+      { concurrency: "unbounded" },
+    );
+    return exitCode === 0 ? parsePairAppLink(stdout) : Option.none<string>();
+  },
+  Effect.scoped,
+  Effect.timeoutOrElse({
+    duration: HOME_OWNER_PAIRING_TIMEOUT,
+    orElse: () => Effect.succeed(Option.none<string>()),
+  }),
+  Effect.orElseSucceed(() => Option.none<string>()),
+);

@@ -305,6 +305,12 @@ describe("t3 pair", () => {
         assert.isString(token);
         assert.include(output, `App link: ${buildPairingAppLink(`${origin}/pair#token=${token}`)}`);
 
+        const json = JSON.parse(
+          yield* captureStdout(runCli(["pair", "--base-dir", baseDir, "--json"])),
+        ) as { readonly pairingUrl: string; readonly appLink: string; readonly token: string };
+        assert.equal(json.pairingUrl, `${origin}/pair#token=${json.token}`);
+        assert.equal(json.appLink, buildPairingAppLink(json.pairingUrl));
+
         const listed = yield* captureStdout(
           runCli(["auth", "pairing", "list", "--base-dir", baseDir, "--json"]),
         );
@@ -312,7 +318,7 @@ describe("t3 pair", () => {
           readonly label?: string;
           readonly scopes: ReadonlyArray<string>;
         }>;
-        assert.equal(credentials.length, 1);
+        assert.equal(credentials.length, 2);
         assert.equal(credentials[0]?.label, "t3 pair");
         assert.deepEqual(credentials[0]?.scopes, AuthStandardClientScopes);
       }),
