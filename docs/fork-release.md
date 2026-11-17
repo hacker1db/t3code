@@ -97,9 +97,7 @@ Without the Apple secrets the macOS builds still succeed, unsigned (Gatekeeper
 then blocks them, and auto-update cannot verify them). If the five signing
 secrets are set, `APPLE_TEAM_ID` and `MACOS_PROVISIONING_PROFILE` are required
 too, or the build fails. Without `HOMEBREW_TAP_TOKEN` the release still
-publishes and the tap job only warns. Without `UPSTREAM_SYNC_TOKEN` the sync
-workflow falls back to `GITHUB_TOKEN`, which cannot push upstream commits that
-touch `.github/workflows` and opens PRs that start no CI.
+publishes and the tap job only warns.
 
 ### 3. Turn off upstream's workflows in the fork
 
@@ -267,12 +265,13 @@ knows, so restore the backup before opening it.
   upstream's `main` has commits the fork's `main` lacks, it pushes upstream's
   `main` to `sync/upstream-main` and opens or updates a PR into `main`. Merge
   it with a merge commit or fast-forward, not a squash, so the next sync is a
-  fast-forward again. With `UPSTREAM_SYNC_TOKEN` set, a pushed branch would run
-  any workflow file it adds with this repository's secrets, so the job refuses
-  to push when upstream adds a workflow file; review it, sync locally, and run
-  `scripts/fork-disable-upstream-workflows.sh`. For more isolation, move the
-  signing secrets and `HOMEBREW_TAP_TOKEN` into a GitHub environment limited to
-  `v*-h1db.*` tags.
+  fast-forward again. The job pushes only with `GITHUB_TOKEN`, whose pushes start
+  no workflows, so upstream code never runs here with the fork's secrets. When
+  upstream changes anything under `.github`, the job stops instead; review the
+  change, sync locally with `scripts/sync-upstream.sh`, and run
+  `scripts/fork-disable-upstream-workflows.sh` for new workflows. For more
+  isolation, move the signing secrets and `HOMEBREW_TAP_TOKEN` into a GitHub
+  environment limited to `v*-h1db.*` tags.
 - **Locally:** `scripts/sync-upstream.sh` fetches `upstream/main` (adding the
   `upstream` remote with pushes disabled if it is missing), fast-forwards local
   `main` (in place in its own worktree in a bare layout), and merges `main` into
