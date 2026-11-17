@@ -18,6 +18,16 @@ import {
 } from "./vimModeState";
 import { isPreviewFocused } from "../lib/previewFocus";
 import { isTerminalFocused } from "../lib/terminalFocus";
+import {
+  activeVimPane,
+  activeVimPaneController,
+  activeVimPaneKeys,
+  moveVimPaneFocus,
+  PANE_DIRECTION_BY_COMMAND,
+  runVimPaneMotion,
+  syncVimPaneIndicator,
+  type VimPane,
+} from "./vimPanes";
 
 /** A key pressed after the leader. Runs a keybinding command, or one of vim mode's own actions. */
 type VimLeaderEntry =
@@ -67,12 +77,15 @@ interface VimModeState {
   readonly enabled: boolean;
   /** NORMAL unless a text field or editor has the keyboard. */
   readonly mode: "normal" | "insert";
+  /** The pane with focus, which NORMAL-mode motions act on. */
+  readonly pane: VimPane;
   readonly pending: VimPending | null;
 }
 
 export const useVimModeStore = create<VimModeState>(() => ({
   enabled: false,
   mode: "normal",
+  pane: "thread",
   pending: null,
 }));
 
@@ -125,9 +138,18 @@ function handlePendingKey(event: KeyboardEvent, pending: VimPending): boolean {
   }
   if (pending.kind === "sequence") {
     const typed = pending.typed + event.key;
+    const paneKeys = activeVimPaneKeys();
+    const paneDone = plain ? paneKeys.find((key) => key.keys === typed) : undefined;
     const done = plain ? VIM_SEQUENCES.find((sequence) => sequence.keys === typed) : undefined;
-    const prefix = plain && VIM_SEQUENCES.some((sequence) => sequence.keys.startsWith(typed));
-    if (done) {
+    const prefix =
+      plain &&
+      [...VIM_SEQUENCES, ...paneKeys].some(
+        (sequence) => sequence.keys.length > typed.length && sequence.keys.startsWith(typed),
+      );
+    if (paneDone) {
+      setPending(null);
+      paneDone.run();
+    } else if (done) {
       setPending(null);
       dispatchVirtualCommand(done.command);
     } else if (prefix) {
@@ -142,24 +164,75 @@ function handlePendingKey(event: KeyboardEvent, pending: VimPending): boolean {
   return true;
 }
 
+/** Pane moves, and motions the focused pane owns. True when the command ran here. */
+function runPaneCommand(command: KeybindingCommand | null, event: KeyboardEvent): boolean {
+  if (command === null) return false;
+  const direction = PANE_DIRECTION_BY_COMMAND[command];
+  if (direction !== undefined) {
+    if (!event.repeat) moveVimPaneFocus(direction);
+    return true;
+  }
+  return runVimPaneMotion(command, event);
+}
+
 function handleKeyDownCapture(event: KeyboardEvent): void {
-  if (virtualCommandForEvent(event) !== undefined || !isVimModeEnabled()) return;
+  if (!isVimModeEnabled()) return;
+  const virtualCommand = virtualCommandForEvent(event);
+  if (virtualCommand !== undefined) {
+    // The leader and `gg` reach panes as virtual keydowns too.
+    if (runPaneCommand(virtualCommand, event)) consume(event);
+    return;
+  }
   const { pending } = useVimModeStore.getState();
   if (pending !== null && handlePendingKey(event, pending)) return;
-  if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
   if (!isVimNormalEvent(event)) return;
+  if (event.key === "Escape") {
+    if (activeVimPaneController()?.escape?.() === true) consume(event);
+    return;
+  }
+  const plain = !event.metaKey && !event.ctrlKey && !event.altKey;
+  const paneKeys = plain ? activeVimPaneKeys() : [];
+  const paneKey = event.repeat ? undefined : paneKeys.find((key) => key.keys === event.key);
+  if (paneKey !== undefined && paneKey.run()) {
+    consume(event);
+    return;
+  }
   const keybindings = appAtomRegistry.get(primaryServerKeybindingsAtom);
-  if (resolveShortcutCommand(event, keybindings) === "vim.leader") {
+  const command = resolveShortcutCommand(event, keybindings);
+  if (command === "vim.leader" && plain && !event.repeat) {
     consume(event);
     setPending({ kind: "leader" }, LEADER_TIMEOUT_MS);
     return;
   }
+  if (runPaneCommand(command, event)) {
+    consume(event);
+    return;
+  }
+  if (!plain || event.repeat) return;
   if (
-    VIM_SEQUENCES.some((sequence) => sequence.keys.length > 1 && sequence.keys[0] === event.key)
+    [...VIM_SEQUENCES, ...paneKeys].some(
+      (sequence) => sequence.keys.length > 1 && sequence.keys[0] === event.key,
+    )
   ) {
     consume(event);
     setPending({ kind: "sequence", typed: event.key }, SEQUENCE_TIMEOUT_MS);
   }
+}
+
+/**
+ * In the thread, `h` and `l` open the parent thread or a subagent. With neither to open,
+ * they move to the pane on that side instead, so h/l always go somewhere. Runs after every
+ * other handler, so it sees only keys nobody used.
+ */
+function handleUnusedThreadKey(event: KeyboardEvent): void {
+  if (!isVimModeEnabled() || event.defaultPrevented || event.repeat) return;
+  if (virtualCommandForEvent(event) !== undefined || activeVimPane() !== "thread") return;
+  if (event.metaKey || event.ctrlKey || event.altKey || !isVimNormalEvent(event)) return;
+  const command = resolveShortcutCommand(event, appAtomRegistry.get(primaryServerKeybindingsAtom));
+  const direction =
+    command === "thread.openParent" ? "left" : command === "thread.openSubagent" ? "right" : null;
+  if (direction === null) return;
+  if (moveVimPaneFocus(direction) !== null) event.preventDefault();
 }
 
 const COMPOSER_EDITOR_SELECTOR = '[data-testid="composer-editor"]';
@@ -192,7 +265,9 @@ function handleEscapeCapture(event: KeyboardEvent): void {
 
 function syncMode(): void {
   const mode = isEditableFocused(document.activeElement) ? "insert" : "normal";
-  if (useVimModeStore.getState().mode !== mode) useVimModeStore.setState({ mode });
+  const pane = syncVimPaneIndicator(isVimModeEnabled()) ?? "thread";
+  const state = useVimModeStore.getState();
+  if (state.mode !== mode || state.pane !== pane) useVimModeStore.setState({ mode, pane });
 }
 
 function syncEnabled(): void {
@@ -202,6 +277,7 @@ function syncEnabled(): void {
     useVimModeStore.setState({ enabled });
     if (!enabled) setPending(null);
   }
+  syncVimPaneIndicator(enabled);
 }
 
 /**
@@ -217,12 +293,14 @@ export function startVimMode(): () => void {
   const onFocusChange = () => setTimeout(syncMode, 0);
   window.addEventListener("keydown", handleKeyDownCapture, true);
   window.addEventListener("keydown", handleEscapeCapture, true);
+  window.addEventListener("keydown", handleUnusedThreadKey);
   document.addEventListener("focusin", onFocusChange);
   document.addEventListener("focusout", onFocusChange);
   return () => {
     unsubscribe();
     window.removeEventListener("keydown", handleKeyDownCapture, true);
     window.removeEventListener("keydown", handleEscapeCapture, true);
+    window.removeEventListener("keydown", handleUnusedThreadKey);
     document.removeEventListener("focusin", onFocusChange);
     document.removeEventListener("focusout", onFocusChange);
   };

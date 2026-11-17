@@ -67,11 +67,13 @@ Vim mode is on by default. Turn it off, or back on, with **Settings → Keybindi
 It has two modes:
 
 - **NORMAL** whenever the keyboard is not in a text field: no composer, input, terminal,
-  browser preview, or code editor has focus, and no dialog, menu, or popover is open.
-  Plain keys run commands instead of typing.
+  browser page, or code editor has focus, and no dialog, menu, or popover is open.
+  Plain keys run commands instead of typing. The rest of the right panel, such as the diff,
+  is NORMAL too.
 - **INSERT** while you type in any of those. Every key types as usual.
 
-A small **Normal** or **Insert** label sits above the composer while vim mode is on.
+A small label above the composer shows the mode and the active pane, such as **Normal ·
+Sidebar**, while vim mode is on. A ring marks the active pane.
 
 Press `Esc` in the composer to enter NORMAL mode; it leaves the composer. `Esc` keeps its
 other meanings first: it closes the mention or slash menu, dismisses a prompt suggestion,
@@ -113,6 +115,65 @@ in the thread. `h` returns from a subagent, side chat, or delegated thread to it
 folder as one stop that opens it. `mod+1`–`mod+9` and `mod+shift+]` / `mod+shift+[` still work.
 When a question card in the composer offers numbered options, `1`–`9` answer it instead.
 
+### Panes
+
+Like vim windows or tmux panes, the window has panes: the **sidebar**, the **thread** (its
+composer is where INSERT types), the **right panel** (diff, plans, files, and other tabs) when
+it is open, and the **terminal** under the thread when it is open. NORMAL-mode keys act on the
+pane that has focus. Clicking into a pane makes it the active pane.
+
+| Key                 | Command           | Action                                     |
+| ------------------- | ----------------- | ------------------------------------------ |
+| `ctrl+h` / `ctrl+l` | `pane.focusLeft`… | Move to the pane on the left or right      |
+| `ctrl+j` / `ctrl+k` | `pane.focusDown`… | Move from the thread to its terminal, back |
+
+On Windows and Linux these are `alt+h`, `alt+j`, `alt+k`, and `alt+l`, since Ctrl is the
+main modifier there. Left and right walk sidebar, thread, right panel, and skip a closed pane.
+The terminal keeps every key, including `ctrl+k`, so leave it with `mod+j` or a click.
+
+These are ordinary NORMAL-mode keybindings. If your system takes one of these chords for a
+global shortcut, rebind the `pane.focus…` commands in **Settings → Keybindings**. In the
+thread, `h` and `l` also move to the sidebar or right panel when there is no parent thread or
+subagent to open.
+
+**In the sidebar**, a cursor walks the visible rows: project folders, threads, and the pinned,
+working, snoozed, and settled shelves.
+
+| Key          | Action                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------ |
+| `j` / `k`    | Next or previous row                                                                             |
+| `d` / `u`    | Half a screen of rows down or up                                                                 |
+| `gg` / `G`   | First or last row                                                                                |
+| `l`, `Enter` | Open the thread (focus moves to the thread) or open the folder; on an open folder, `l` enters it |
+| `h`          | Close the folder, or move to the row's folder                                                    |
+| `o`, `Space` | Open or close the folder                                                                         |
+| `/`          | Search threads                                                                                   |
+
+**In the right panel**, `j`/`k`, `d`/`u`, and `gg`/`G` scroll its content.
+
+**In the diff**, a line cursor works as if vim ran inside it. The cursor shows as the selected
+line; on a closed file it rests on the file's header.
+
+| Key                            | Action                                                            |
+| ------------------------------ | ----------------------------------------------------------------- |
+| `j` / `k`                      | Next or previous line                                             |
+| `d` / `u`, `ctrl+d` / `ctrl+u` | Half a screen down or up                                          |
+| `gg` / `G`                     | First or last line                                                |
+| `]c` / `[c`                    | Next or previous hunk (a closed file counts as one)               |
+| `]f` / `[f`                    | Next or previous file                                             |
+| `zo` / `zc` / `za`             | Open, close, or toggle the file under the cursor                  |
+| `l` / `h`                      | Open or close the file under the cursor                           |
+| `Enter`, `o`                   | Open the file at the cursor's line; on a header, open or close it |
+| `v`, `V`                       | Start or end a line selection                                     |
+| `c`                            | Comment on the selected lines, or the cursor's line               |
+| `Esc`                          | Clear the selection                                               |
+| `/`                            | Find in the diff                                                  |
+
+The cursor walks the lines a diff shows; unchanged lines folded between hunks are skipped.
+A deleted line opens the new file where that line used to be. A selection stays in one file,
+as a review comment does. `h` and `l` fold files instead of moving within a line, since the
+diff selects whole lines.
+
 ### Leader key
 
 Press `;`, then one key. A panel lists the keys while it waits; it closes after a few seconds
@@ -143,7 +204,9 @@ The single NORMAL-mode keys are ordinary keybindings with the `vimNormal` condit
 
 `vimNormal` is true only with vim mode on and the keyboard in NORMAL mode, so such bindings
 never fire while you type. Customizing a command replaces all of its default shortcuts,
-including its vim key. The `gg` sequence and the keys after the leader are fixed in this version.
+including its vim key. The `gg` sequence, the keys after the leader, and each pane's own keys
+(`o`, `]c`, `zo`, `v`, and the rest above) are fixed in this version. The pane motions reuse the
+thread's commands, so rebinding `thread.scrollDown` also changes `j` in the sidebar and diff.
 
 ## Copy pull request references
 

@@ -2,7 +2,6 @@ import type { KeybindingCommand } from "@t3tools/contracts";
 
 import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "../components/chat/composerFocusRedirect";
 import { isEditableFocused } from "../lib/editableFocus";
-import { isPreviewFocused } from "../lib/previewFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
 
 // Leaf module: `keybindings.ts` reads it on every key, so it holds no React or store imports.
@@ -17,10 +16,17 @@ export function isVimModeEnabled(): boolean {
   return enabled;
 }
 
-/** Focus targets that keep every key: text, terminals, previews, and the shortcut recorder. */
+/**
+ * Focus targets that keep every key: terminals, browser pages, and the shortcut recorder.
+ * Only the browser page itself counts: the right panel's whole shell carries
+ * `data-preview-panel-mode`, and matching that kept the diff and every other panel in INSERT.
+ */
 const KEEPS_KEYS_SELECTOR = [
   "[data-terminal-owner]",
-  "[data-preview-panel-mode]",
+  "[data-preview-viewport]",
+  "[data-browser-surface-slot]",
+  "webview",
+  "iframe",
   "[data-keybinding-capture]",
   '[role="menu"]',
   '[role="listbox"]',
@@ -35,7 +41,7 @@ const KEEPS_KEYS_SELECTOR = [
 function isVimNormalContext(target: EventTarget | null = document.activeElement): boolean {
   if (!enabled || typeof document === "undefined") return false;
   if (isEditableFocused(target) || isEditableFocused(document.activeElement)) return false;
-  if (isPreviewFocused() || isModelPickerOpen()) return false;
+  if (isModelPickerOpen()) return false;
   const focused = document.activeElement;
   if (focused instanceof Element && focused.closest(KEEPS_KEYS_SELECTOR) !== null) return false;
   if (target instanceof Element && target.closest(KEEPS_KEYS_SELECTOR) !== null) return false;
