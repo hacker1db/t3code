@@ -19,6 +19,11 @@ import {
 } from "./timelineScrollAnchoring";
 import { createPageScrollController, type PageScrollKey } from "./pageScrollController";
 import {
+  createTranscriptKeyboardScroller,
+  type TranscriptScrollDirection,
+  type TranscriptScrollUnit,
+} from "./threadKeyboardNavigation";
+import {
   FOLLOWING,
   initialTimelineFollow,
   navigationReleasesFollow,
@@ -302,6 +307,24 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     pageScrollControllerRef.current?.releaseActiveKey();
   };
   const onComposerPageScrollReleaseStable = useStableCallback(onComposerPageScrollRelease);
+  // Scrolling back releases follow like PageUp, so the live end does not pull the list back.
+  const handleKeyboardScrollStart = useStableCallback((direction: TranscriptScrollDirection) => {
+    handlePageScrollStart(direction === -1 ? "PageUp" : "PageDown");
+  });
+  const readKeyboardScrollNode = useStableCallback(() => viewportRef.current?.scrollNode ?? null);
+  const [keyboardScroller] = useState(() =>
+    createTranscriptKeyboardScroller({
+      getScrollNode: readKeyboardScrollNode,
+      getObstructedBottomPx: () => followStore.readComposerOverlayHeight(),
+      onScrollStart: handleKeyboardScrollStart,
+    }),
+  );
+  /** Scrolls the transcript for the thread scroll commands; false when there is no transcript. */
+  const scrollTimelineByKeyboard = (
+    direction: TranscriptScrollDirection,
+    unit: TranscriptScrollUnit,
+    repeat: boolean,
+  ) => keyboardScroller(direction, unit, repeat);
   const scrollToEnd = (animated: boolean = false) => {
     // Stops a running position restore; follow itself is re-armed below.
     viewportRef.current?.navigate({ releasesFollow: false });
@@ -536,6 +559,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     onComposerPageScrollKeyDownStable,
     onComposerPageScrollKeyUpStable,
     onComposerPageScrollReleaseStable,
+    scrollTimelineByKeyboard,
     scrollToEnd,
     onTimelineAnchorReadyStable,
     onTimelineAnchorSizeChangedStable,

@@ -54,6 +54,17 @@ type WhenToken =
   | { type: "lparen" }
   | { type: "rparen" };
 
+const THREAD_NAVIGATION_WHEN =
+  "!terminalFocus && !previewFocus && (!editableFocus || composerFocus)";
+const THREAD_NAVIGATION_KEYBINDINGS = [
+  ["k", "thread.scrollUp"],
+  ["j", "thread.scrollDown"],
+  ["u", "thread.scrollHalfPageUp"],
+  ["d", "thread.scrollHalfPageDown"],
+  ["l", "thread.openSubagent"],
+  ["h", "thread.openParent"],
+] as const satisfies ReadonlyArray<readonly [string, KeybindingRule["command"]]>;
+
 export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+b", command: "sidebar.toggle" },
   { key: "f6", command: "workspace.focusNext" },
@@ -141,6 +152,15 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
     command,
     when: "modelPickerOpen && isDesktop",
   })),
+  // Vim-style transcript navigation. Ctrl on macOS, where it is free of Command chords.
+  // Elsewhere Ctrl is `mod`, so these use Alt. The handlers pass a key back to the composer
+  // when the chord would edit its text (see ChatView's thread navigation commands).
+  ...THREAD_NAVIGATION_KEYBINDINGS.flatMap(([letter, command]) => [
+    { key: `ctrl+${letter}`, command, when: `isMac && ${THREAD_NAVIGATION_WHEN}` },
+    ...(command === "thread.scrollHalfPageUp" || command === "thread.scrollHalfPageDown"
+      ? []
+      : [{ key: `alt+${letter}`, command, when: `!isMac && ${THREAD_NAVIGATION_WHEN}` }]),
+  ]),
   { key: "c", command: "usage.cost", when: "usagePageOpen" },
   { key: "t", command: "usage.tokens", when: "usagePageOpen" },
   { key: "l", command: "usage.limits", when: "usagePageOpen" },
