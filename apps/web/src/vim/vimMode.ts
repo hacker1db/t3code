@@ -14,7 +14,10 @@ import {
   isVimNormalEvent,
   setVimModeEnabled,
   virtualCommandForEvent,
+  wasComposerEscapeHandled,
 } from "./vimModeState";
+import { isPreviewFocused } from "../lib/previewFocus";
+import { isTerminalFocused } from "../lib/terminalFocus";
 
 /** A key pressed after the leader. Runs a keybinding command, or one of vim mode's own actions. */
 type VimLeaderEntry =
@@ -161,23 +164,28 @@ function handleKeyDownCapture(event: KeyboardEvent): void {
 const COMPOSER_EDITOR_SELECTOR = '[data-testid="composer-editor"]';
 
 /**
- * Escape in the composer enters NORMAL mode by blurring it, but only when nothing else
- * wanted the key: an open mention or slash menu, a suggestion, dictation, thread find, a
- * popover or dialog. Those all consume Escape (preventDefault), so the check runs after
- * every handler has seen it.
+ * Escape in the composer enters NORMAL mode by blurring it, unless the key closed something
+ * first: an open popover, menu or dialog (checked before handlers run), or the composer's own
+ * mention/slash menu or prompt suggestion (marked by the composer). `defaultPrevented` is not
+ * usable for the composer: its Escape arrives prevented even when nothing used it.
  */
 function handleEscapeCapture(event: KeyboardEvent): void {
   if (!isVimModeEnabled() || event.key !== "Escape") return;
   if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
   if (event.isComposing || event.keyCode === 229) return;
-  const editor =
-    event.target instanceof Element ? event.target.closest(COMPOSER_EDITOR_SELECTOR) : null;
-  if (!(editor instanceof HTMLElement)) return;
+  if (isTerminalFocused() || isPreviewFocused()) return;
+  const field = event.target instanceof HTMLElement ? event.target : null;
+  if (field === null || !isEditableFocused(field)) return;
   // Menus may close during the key, so check them before anyone handles it.
   if (document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null) return;
+  const composer = field.closest(COMPOSER_EDITOR_SELECTOR);
   setTimeout(() => {
-    if (event.defaultPrevented || document.activeElement !== editor) return;
-    editor.blur();
+    if (document.activeElement !== field && !(composer?.contains(document.activeElement) ?? false))
+      return;
+    // The composer marks its own uses of Escape; other fields consume it with preventDefault.
+    if (composer instanceof HTMLElement ? wasComposerEscapeHandled(event) : event.defaultPrevented)
+      return;
+    (document.activeElement as HTMLElement | null)?.blur();
   }, 0);
 }
 

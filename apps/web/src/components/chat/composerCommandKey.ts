@@ -25,6 +25,7 @@ import {
 } from "@t3tools/contracts";
 import { type ReviewCommentContext } from "../../reviewCommentContext";
 import { composerTargetKey } from "../../composerDraftStore";
+import { markComposerEscapeHandled } from "../../vim/vimModeState";
 import {
   type ComposerListEdit,
   listContinuationForEnter,
@@ -241,10 +242,12 @@ export function composerCommandKeyHandler(input: {
     if (key === "Escape") {
       if (event.isComposing || event.keyCode === 229) return false;
       if (!menuIsActive && promptSuggestion !== null && promptRef.current.length === 0) {
+        markComposerEscapeHandled(event);
         dismissPromptSuggestion();
         return true;
       }
       if (!menuIsActive) return false;
+      markComposerEscapeHandled(event);
       dismissComposerTrigger(trigger);
       composerMenuOpenRef.current = false;
       return true;

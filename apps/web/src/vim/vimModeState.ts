@@ -68,6 +68,21 @@ export function isVimNormalEvent(event: {
 }
 
 const virtualCommands = new WeakMap<object, KeybindingCommand>();
+const composerHandledEscapes = new WeakSet<object>();
+
+/**
+ * Marks an Escape the composer used itself (closing its mention or slash menu, or a prompt
+ * suggestion). Vim mode reads this instead of `defaultPrevented`, because Escape in the
+ * composer arrives already prevented even when nothing used it, which kept vim mode from
+ * ever entering NORMAL.
+ */
+export function markComposerEscapeHandled(event: object): void {
+  composerHandledEscapes.add(event);
+}
+
+export function wasComposerEscapeHandled(event: object): boolean {
+  return composerHandledEscapes.has(event);
+}
 
 /** The command a `dispatchVirtualCommand` keydown stands for, which every resolver returns. */
 export function virtualCommandForEvent(event: object): KeybindingCommand | undefined {
