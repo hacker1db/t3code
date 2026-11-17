@@ -117,6 +117,7 @@ import {
   type SidebarProjectSnapshot,
 } from "../sidebarProjectGrouping";
 import { resolveProjectExpanded, useUiStateStore } from "../uiStateStore";
+import { useRightPanelStore } from "../rightPanelStore";
 import {
   getThreadKeysToDeselectAfterDelete,
   useThreadSelectionStore,
@@ -273,6 +274,7 @@ import {
   SidebarProjectFolderHeader,
   sidebarFolderRowId,
 } from "./sidebar/SidebarProjectFolderHeader";
+import { mayBePlansProject, SidebarPlansRows } from "./sidebar/SidebarPlansRows";
 import {
   SidebarDragBoundary,
   SidebarSectionHeader,
@@ -1330,6 +1332,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (isMobile) setOpenMobile(false);
     void handleNewThread(scopeProjectRef(group.environmentId, group.id));
   });
+  const openPlanInProjectFolder = useStableCallback(
+    (group: SidebarProjectSnapshot, planId: string | null) => {
+      if (isMobile) setOpenMobile(false);
+      // A draft hosts the Plans view; nothing reaches an agent until the user sends.
+      void handleNewThread(scopeProjectRef(group.environmentId, group.id)).then((draft) => {
+        if (draft === null) return;
+        useRightPanelStore
+          .getState()
+          .openPlans(scopeThreadRef(group.environmentId, draft.threadId), planId);
+      });
+    },
+  );
   const handleProjectFolderContextMenu = useStableCallback(
     (
       group: SidebarProjectSnapshot,
@@ -3639,6 +3653,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 onContextMenu={handleProjectFolderContextMenu}
                               />,
                             );
+                            if (!folder.collapsed && mayBePlansProject(folder.group)) {
+                              items.push(
+                                <SidebarPlansRows
+                                  key={`project-folder-plans:${folder.group.projectKey}`}
+                                  group={folder.group}
+                                  onOpenPlan={openPlanInProjectFolder}
+                                />,
+                              );
+                            }
                             for (const thread of folder.threads) {
                               items.push(
                                 renderThreadRow(

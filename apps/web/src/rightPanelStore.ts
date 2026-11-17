@@ -21,6 +21,7 @@ const RIGHT_PANEL_KINDS = [
   "terminal",
   "pull-request",
   "pull-requests",
+  "plans",
   "issue",
   "side-chat",
 ] as const;
@@ -79,6 +80,8 @@ export type RightPanelSurface =
       detailTab?: PullRequestDetailTab;
     }
   | { id: "pull-requests"; kind: "pull-requests" }
+  /** The Plan Manager library; `planId` is the plan shown beside the list. */
+  | { id: "plans"; kind: "plans"; planId?: string }
   /**
    * An issue opened in the issues list's shared panel, or beside a thread. Like `pull-request`,
    * the reference lives in the id so several issues can stay open as peer tabs.
@@ -183,6 +186,8 @@ interface RightPanelStoreState {
     },
   ) => void;
   openIssue: (ref: ScopedThreadRef, target: IssueSurfaceTarget) => void;
+  /** Opens the Plans view; a `planId` selects that plan, `null` returns to the list. */
+  openPlans: (ref: ScopedThreadRef, planId: string | null) => void;
   setPullRequestDetailTab: (
     ref: ScopedThreadRef,
     surfaceId: string,
@@ -254,6 +259,8 @@ const singletonSurface = (
       return { id: "files", kind };
     case "pull-requests":
       return { id: "pull-requests", kind };
+    case "plans":
+      return { id: "plans", kind };
     case "device":
       return { id: "device", kind };
   }
@@ -872,6 +879,20 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                   ),
                 }
               : next;
+          }),
+        ),
+      openPlans: (ref, planId) =>
+        set((state) =>
+          userAction(state, scopedThreadKey(ref), (current) => {
+            const next = upsertSurface(current, singletonSurface("plans"));
+            const surface: RightPanelSurface =
+              planId === null
+                ? { id: "plans", kind: "plans" }
+                : { id: "plans", kind: "plans", planId };
+            return {
+              ...next,
+              surfaces: next.surfaces.map((entry) => (entry.id === "plans" ? surface : entry)),
+            };
           }),
         ),
       setPullRequestDetailTab: (ref, surfaceId, detailTab) =>
