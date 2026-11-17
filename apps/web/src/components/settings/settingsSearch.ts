@@ -957,6 +957,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/keybindings",
     searchTerms: ["keyboard shortcuts hotkeys commands bindings json"],
   },
+  {
+    id: "vim-mode",
+    title: "Vim mode",
+    to: "/settings/keybindings",
+    searchTerms: ["vim normal insert mode leader semicolon hjkl modal keys"],
+  },
   ...KEYBINDING_SEARCH_ITEMS,
   {
     id: "snap-shot-enabled",
