@@ -270,6 +270,9 @@ shortcut; assign one in **Settings → Keybindings**.
 `plans.toggle` shows or hides the [Plans view](./plans.md) in the right panel. It has
 no default shortcut.
 
+`issues.open` opens the Issues page and `projectBoards.open` opens the Project boards page
+(see [Source control](./source-control.md#project-boards)). Neither has a default shortcut.
+
 `thread.undo` (`mod+z` by default) reverses the actions shown in the notice at the
 bottom of the sidebar, such as unpin, settle, snooze, archive, or discarding a
 draft. Consecutive

@@ -1685,6 +1685,7 @@ function OpenCommandPaletteDialog(props: {
       searchTerms: ["issues", "issue", "bugs", "tracker", "github", "triage"],
       title: "Open issues",
       icon: <IssueGlyph.issue className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "issues.open",
       run: async () => {
         await navigate({ to: "/issues", search: readIssueListPreferences() });
       },
@@ -1707,6 +1708,7 @@ function OpenCommandPaletteDialog(props: {
       searchTerms: ["project boards", "projects", "board", "kanban", "github projects", "status"],
       title: "Open project boards",
       icon: <KanbanSquareIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "projectBoards.open",
       run: async () => {
         await navigate({ to: "/project-boards", search: {} });
       },
