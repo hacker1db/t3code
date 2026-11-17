@@ -4,6 +4,12 @@ import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 
+import {
+  DEFAULT_DESKTOP_FORK_CHANNEL,
+  desktopForkIdentity,
+  type DesktopForkIdentity,
+} from "@t3tools/shared/forkIdentity";
+
 export class DesktopUserDataInitializationError extends Schema.TaggedError<DesktopUserDataInitializationError>()(
   "DesktopUserDataInitializationError",
   {
@@ -36,12 +42,17 @@ export const resolveUserDataPath = Effect.fn("desktop.userData.resolveUserDataPa
     readonly appDataDirectory: string;
     readonly isDevelopment: boolean;
     readonly platform: NodeJS.Platform;
+    readonly forkIdentity?: DesktopForkIdentity | undefined;
   }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
+    const identity = input.forkIdentity ?? desktopForkIdentity(DEFAULT_DESKTOP_FORK_CHANNEL);
+    // `legacy` only seeds Windows safeStorage keys; each channel names a folder no other app uses.
     const names = input.isDevelopment
       ? { current: "t3code-hacker1db-dev", legacy: "T3 Code (Hacker1db Dev)" }
-      : { current: "t3code-hacker1db-nightly", legacy: "T3 Code (Hacker1db Nightly Legacy)" };
+      : identity.channel === "stable"
+        ? { current: identity.userDataName, legacy: "t3code-v2" }
+        : { current: identity.userDataName, legacy: "T3 Code (Hacker1db Nightly Legacy)" };
     const destinationPath = path.join(input.appDataDirectory, names.current);
     const legacyPath = path.join(input.appDataDirectory, names.legacy);
     const inspect = (resourcePath: string) =>
