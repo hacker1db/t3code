@@ -80,26 +80,23 @@ These are the names upstream's `release-desktop.yml` already reads, plus two
 for the fork. Add them from 1Password; for example
 `gh secret set CSC_LINK --repo hacker1db/t3code < <(op read 'op://…/cert.p12' | base64)`.
 
-| Name                         | Kind               | Value                                                                                                      |
-| ---------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `CSC_LINK`                   | secret             | base64 of the Developer ID Application `.p12`                                                              |
-| `CSC_KEY_PASSWORD`           | secret             | the `.p12` password                                                                                        |
-| `APPLE_API_KEY`              | secret             | contents of `AuthKey_<id>.p8` (the PEM text, not a path)                                                   |
-| `APPLE_API_KEY_ID`           | secret             | the API key id                                                                                             |
-| `APPLE_API_ISSUER`           | secret             | the API key issuer id                                                                                      |
-| `MACOS_PROVISIONING_PROFILE` | secret             | base64 of the Developer ID provisioning profile for `dev.hacker1db.t3code`                                 |
-| `APPLE_TEAM_ID`              | **variable**       | your 10-character Team ID (`gh variable set APPLE_TEAM_ID`)                                                |
-| `HOMEBREW_TAP_TOKEN`         | secret             | fine-grained PAT, repository `hacker1db/homebrew-tap`, **Contents: read and write**                        |
-| `UPSTREAM_SYNC_TOKEN`        | secret, optional   | fine-grained PAT, repository `hacker1db/t3code`, **Contents, Pull requests and Workflows: read and write** |
-| `CLERK_PASSKEY_RP_DOMAINS`   | variable, optional | only to override the passkey RP domain derived from the public Clerk key                                   |
+| Name                         | Kind               | Value                                                                               |
+| ---------------------------- | ------------------ | ----------------------------------------------------------------------------------- |
+| `CSC_LINK`                   | secret             | base64 of the Developer ID Application `.p12`                                       |
+| `CSC_KEY_PASSWORD`           | secret             | the `.p12` password                                                                 |
+| `APPLE_API_KEY`              | secret             | contents of `AuthKey_<id>.p8` (the PEM text, not a path)                            |
+| `APPLE_API_KEY_ID`           | secret             | the API key id                                                                      |
+| `APPLE_API_ISSUER`           | secret             | the API key issuer id                                                               |
+| `MACOS_PROVISIONING_PROFILE` | secret             | base64 of the Developer ID provisioning profile for `dev.hacker1db.t3code`          |
+| `APPLE_TEAM_ID`              | **variable**       | your 10-character Team ID (`gh variable set APPLE_TEAM_ID`)                         |
+| `HOMEBREW_TAP_TOKEN`         | secret             | fine-grained PAT, repository `hacker1db/homebrew-tap`, **Contents: read and write** |
+| `CLERK_PASSKEY_RP_DOMAINS`   | variable, optional | only to override the passkey RP domain derived from the public Clerk key            |
 
 Without the Apple secrets the macOS builds still succeed, unsigned (Gatekeeper
 then blocks them, and auto-update cannot verify them). If the five signing
 secrets are set, `APPLE_TEAM_ID` and `MACOS_PROVISIONING_PROFILE` are required
 too, or the build fails. Without `HOMEBREW_TAP_TOKEN` the release still
-publishes and the tap job only warns. Without `UPSTREAM_SYNC_TOKEN` the sync
-workflow falls back to `GITHUB_TOKEN`, which cannot push upstream commits that
-touch `.github/workflows` and opens PRs that start no CI.
+publishes and the tap job only warns.
 
 ### 3. Turn off upstream's workflows in the fork
 
@@ -267,12 +264,13 @@ knows, so restore the backup before opening it.
   upstream's `main` has commits the fork's `main` lacks, it pushes upstream's
   `main` to `sync/upstream-main` and opens or updates a PR into `main`. Merge
   it with a merge commit or fast-forward, not a squash, so the next sync is a
-  fast-forward again. With `UPSTREAM_SYNC_TOKEN` set, a pushed branch would run
-  any workflow file it adds with this repository's secrets, so the job refuses
-  to push when upstream adds a workflow file; review it, sync locally, and run
-  `scripts/fork-disable-upstream-workflows.sh`. For more isolation, move the
-  signing secrets and `HOMEBREW_TAP_TOKEN` into a GitHub environment limited to
-  `v*-h1db.*` tags.
+  fast-forward again. The job pushes only with `GITHUB_TOKEN`, whose pushes start
+  no workflows, so upstream code never runs here with the fork's secrets. When
+  upstream changes anything under `.github`, the job stops instead; review the
+  change, sync locally with `scripts/sync-upstream.sh`, and run
+  `scripts/fork-disable-upstream-workflows.sh` for new workflows. For more
+  isolation, move the signing secrets and `HOMEBREW_TAP_TOKEN` into a GitHub
+  environment limited to `v*-h1db.*` tags.
 - **Locally:** `scripts/sync-upstream.sh` fetches `upstream/main` (adding the
   `upstream` remote with pushes disabled if it is missing), fast-forwards local
   `main` (in place in its own worktree in a bare layout), and merges `main` into
