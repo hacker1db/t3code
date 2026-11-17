@@ -114,6 +114,77 @@ const LATE_DEFAULT_KEYBINDINGS: ReadonlyArray<{
   },
 ];
 
+const RETIRED_NAV_WHEN = "!terminalFocus && !previewFocus && (!editableFocus || composerFocus)";
+const RETIRED_PROJECT_NAV_WHEN = "!terminalFocus && !previewFocus";
+
+/**
+ * One-time fork migrations: startup backfill skips defaults for already-bound commands, so new
+ * keys for those commands need these. Each removes rules still matching a retired default and
+ * adds new defaults whose shortcut the user doesn't already use.
+ */
+const FORK_KEYBINDING_MIGRATIONS: ReadonlyArray<{
+  readonly id: string;
+  readonly retire: ReadonlyArray<KeybindingRule>;
+  readonly add: ReadonlyArray<KeybindingRule>;
+}> = [
+  {
+    id: "fork.vim-mode-and-ctrl-tab.v1",
+    retire: [
+      ...(
+        [
+          ["k", "thread.scrollUp"],
+          ["j", "thread.scrollDown"],
+          ["u", "thread.scrollHalfPageUp"],
+          ["d", "thread.scrollHalfPageDown"],
+          ["l", "thread.openSubagent"],
+          ["h", "thread.openParent"],
+        ] as const
+      ).flatMap(([letter, command]) => [
+        { key: `ctrl+${letter}`, command, when: `isMac && ${RETIRED_NAV_WHEN}` },
+        { key: `alt+${letter}`, command, when: `!isMac && ${RETIRED_NAV_WHEN}` },
+      ]),
+      ...(
+        [
+          ["j", "thread.nextInProject"],
+          ["k", "thread.previousInProject"],
+          ["l", "project.next"],
+          ["h", "project.previous"],
+        ] as const
+      ).flatMap(([letter, command]) => [
+        { key: `ctrl+shift+${letter}`, command, when: `isMac && ${RETIRED_PROJECT_NAV_WHEN}` },
+        { key: `alt+shift+${letter}`, command, when: `!isMac && ${RETIRED_PROJECT_NAV_WHEN}` },
+      ]),
+    ],
+    add: DEFAULT_KEYBINDINGS.filter(
+      (rule) =>
+        (rule.when?.includes("vimNormal") ?? false) ||
+        rule.key === "ctrl+tab" ||
+        rule.key === "ctrl+shift+tab",
+    ),
+  },
+];
+
+function applyForkKeybindingMigrations(
+  config: ReadonlyArray<KeybindingRule>,
+  pendingIds: ReadonlySet<string>,
+  maxCount: number,
+): ReadonlyArray<KeybindingRule> {
+  let next = [...config];
+  for (const migration of FORK_KEYBINDING_MIGRATIONS) {
+    if (!pendingIds.has(migration.id)) continue;
+    next = next.filter(
+      (entry) => !migration.retire.some((retired) => isSameKeybindingRule(entry, retired)),
+    );
+    // Never push the user's own rules past the limit; drop additions instead.
+    const additions = migration.add
+      .filter((rule) => !next.some((entry) => hasSameShortcutContext(entry, rule)))
+      .slice(0, Math.max(0, maxCount - next.length));
+    // Defaults go first so the user's own rules still win overlapping conditions.
+    next = [...additions, ...next];
+  }
+  return next;
+}
+
 function keybindingShortcutContext(rule: KeybindingRule): string | null {
   const parsed = parseKeybindingShortcut(rule.key);
   if (!parsed) return null;
@@ -474,13 +545,19 @@ const make = Effect.gen(function* () {
       const pendingLateDefaults = LATE_DEFAULT_KEYBINDINGS.filter(
         (late) => !appliedMigrationIds.has(late.id),
       );
+      const pendingForkMigrationIds = new Set(
+        FORK_KEYBINDING_MIGRATIONS.map((migration) => migration.id).filter(
+          (id) => !appliedMigrationIds.has(id),
+        ),
+      );
       const configExists = yield* readConfigExists;
       if (!configExists) {
         yield* writeConfigAtomically(DEFAULT_KEYBINDINGS);
-        if (pendingLateDefaults.length > 0) {
+        if (pendingLateDefaults.length > 0 || pendingForkMigrationIds.size > 0) {
           yield* recordAppliedMigrations([
             ...appliedMigrationIds,
             ...LATE_DEFAULT_KEYBINDINGS.map((late) => late.id),
+            ...pendingForkMigrationIds,
           ]);
         }
         yield* Cache.invalidate(resolvedConfigCache, resolvedConfigCacheKey);
@@ -573,16 +650,23 @@ const make = Effect.gen(function* () {
           commands: skippedDefaults.map((rule) => rule.command),
         });
       }
-      if (defaultsToAppend.length > 0) {
-        yield* writeConfigAtomically([...defaultsToAppend, ...customConfig]);
+      const backfilled = [...defaultsToAppend, ...customConfig];
+      const migrated = applyForkKeybindingMigrations(
+        backfilled,
+        pendingForkMigrationIds,
+        MAX_KEYBINDINGS_COUNT,
+      );
+      if (defaultsToAppend.length > 0 || pendingForkMigrationIds.size > 0) {
+        yield* writeConfigAtomically(migrated);
       }
       const settledLateDefaults = pendingLateDefaults.filter(
         (late) => !skippedDefaults.includes(late.rule),
       );
-      if (settledLateDefaults.length > 0) {
+      if (settledLateDefaults.length > 0 || pendingForkMigrationIds.size > 0) {
         yield* recordAppliedMigrations([
           ...appliedMigrationIds,
           ...settledLateDefaults.map((late) => late.id),
+          ...pendingForkMigrationIds,
         ]);
       }
       yield* Cache.invalidate(resolvedConfigCache, resolvedConfigCacheKey);

@@ -54,6 +54,12 @@ on macOS and Ctrl on Windows and Linux, including GNOME, KDE Plasma, Niri, and
 Hyprland. If a custom desktop shortcut takes the same keys, choose another binding
 in Settings.
 
+## Cycle through threads
+
+`ctrl+tab` opens the next thread in the sidebar and `ctrl+shift+tab` the previous one, in the
+order the sidebar shows them, the same as `mod+shift+]` and `mod+shift+[`. They work everywhere
+except a terminal, which keeps Tab for itself.
+
 ## Vim mode
 
 Vim mode is on by default. Turn it off, or back on, with **Settings → Keybindings → Vim mode**.

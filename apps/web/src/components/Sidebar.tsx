@@ -3000,6 +3000,56 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         return true;
       };
       const traversalDirection = threadTraversalDirectionFromCommand(command);
+      if (traversalDirection !== null && projectFolders !== null) {
+        // Walk every thread in sidebar order, including those inside closed folders, and wrap,
+        // so ctrl+tab carries on into the next project instead of stopping at the open folder.
+        const folderByProjectKey = new Map(
+          projectFolders.map((folder) => [folder.group.projectKey, folder] as const),
+        );
+        const entries: Array<{
+          readonly thread: (typeof projectFolders)[number]["allThreads"][number];
+          readonly folder: (typeof projectFolders)[number] | null;
+        }> = [];
+        const seen = new Set<string>();
+        const push = (
+          thread: (typeof projectFolders)[number]["allThreads"][number],
+          folder: (typeof projectFolders)[number] | null,
+        ) => {
+          const key = threadShellKey(thread);
+          if (seen.has(key)) return;
+          seen.add(key);
+          entries.push({ thread, folder });
+        };
+        for (const target of jumpTargets) {
+          if (target.kind === "folder") {
+            const folder = folderByProjectKey.get(target.group.projectKey) ?? null;
+            for (const thread of folder?.allThreads ?? []) push(thread, folder);
+          } else {
+            const folder =
+              projectFolders.find((candidate) =>
+                candidate.allThreads.some((thread) => threadShellKey(thread) === target.key),
+              ) ?? null;
+            push(target.thread, folder);
+          }
+        }
+        if (entries.length === 0) return;
+        const current = entries.findIndex(
+          (entry) => threadShellKey(entry.thread) === routeRowThreadKey,
+        );
+        const step = traversalDirection === "next" ? 1 : -1;
+        const nextIndex =
+          current < 0
+            ? step === 1
+              ? 0
+              : entries.length - 1
+            : (current + step + entries.length) % entries.length;
+        const next = entries[nextIndex]!;
+        event.preventDefault();
+        event.stopPropagation();
+        if (next.folder?.collapsed) openProjectFolder(next.folder.group);
+        navigateToThread(scopeThreadRef(next.thread.environmentId, next.thread.id));
+        return;
+      }
       if (traversalDirection !== null) {
         navigateToThreadKey(
           resolveAdjacentThreadId({
