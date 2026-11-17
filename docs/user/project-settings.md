@@ -303,10 +303,12 @@ local work, resolve it yourself before automatic pulls can resume.
 
 ## Obsidian vaults
 
-T3 Code can render a project's notes the way Obsidian does. Projects whose root has a `.obsidian`
-folder are detected automatically. To force it on or off, select the project and change
-**Obsidian vault** under New threads. Choose an environment instead to set the default for every
-project.
+T3 Code can render a project's notes the way Obsidian does. Each project decides for itself, so
+several vaults can sit side by side with ordinary repositories. Select the project and turn on
+**Obsidian vault** in its Obsidian section to mark it as a vault, or off to opt out. Until you
+choose, a project counts as a vault when its root has a `.obsidian` folder; the reset button
+returns it to that detection. Choose an environment instead to change the default for projects
+without their own choice.
 
 In a vault, Markdown files in the file viewer and agent replies in that project's threads show:
 

@@ -335,7 +335,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
           {modelRow}
           {fallbackRow}
           {workspaceRow}
-          <ObsidianVaultRow />
         </>
       ) : category === "general" ? (
         <>

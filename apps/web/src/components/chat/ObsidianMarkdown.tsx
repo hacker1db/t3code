@@ -106,7 +106,8 @@ export function ObsidianCallout(props: {
   readonly dir?: string | undefined;
   readonly children: ReactNode;
 }) {
-  const presentation = CALLOUTS[props.type] ?? CALLOUTS.note!;
+  // Own keys only: a `[!constructor]` callout must not reach Object.prototype.
+  const presentation = Object.hasOwn(CALLOUTS, props.type) ? CALLOUTS[props.type]! : CALLOUTS.note!;
   const { title, body } = splitCalloutChildren(props.children);
   const [open, setOpen] = useState(props.fold !== "-");
   const heading = (

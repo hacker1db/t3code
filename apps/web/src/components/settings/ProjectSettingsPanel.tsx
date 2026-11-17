@@ -50,6 +50,7 @@ import {
   ProjectFaviconPickerDialog,
 } from "./ProjectFaviconPickerDialog";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
+import { ObsidianVaultRow } from "./ObsidianVaultRow";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import {
   defaultProjectIcon,
@@ -665,6 +666,9 @@ function ProjectDetail({
           ) : null}
         </SettingsSection>
         <ProjectDefaultsSettings category="project" />
+        <SettingsSection id="obsidian" title="Obsidian">
+          <ObsidianVaultRow />
+        </SettingsSection>
         <ProjectActionsSettings />
         {checkoutChoices}
         <SettingsSection title="Danger">

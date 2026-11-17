@@ -319,7 +319,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: "Obsidian vault",
     to: "/settings/threads",
     scope: "project-defaults",
-    searchTerms: ["obsidian vault notes wikilinks callouts embeds markdown .obsidian"],
+    searchTerms: ["obsidian vault notes wikilinks callouts embeds markdown .obsidian project"],
   },
   {
     id: "color-scheme",
