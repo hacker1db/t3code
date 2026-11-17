@@ -1,3 +1,4 @@
+import { readGlobalInstructions } from "../../provider/GlobalInstructions.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import {
   compactDynamicToolOutput,
@@ -12917,8 +12918,12 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               pdfBudgets.get(nativeThreadId)!,
               persistAttachmentBudget(nativeThreadId),
             );
+            const globalInstructions = yield* readGlobalInstructions("claude").pipe(
+              Effect.provideService(FileSystem.FileSystem, fileSystem),
+              Effect.provideService(Path.Path, path),
+            );
             const promptText = applyClaudePromptEffortPrefix(
-              turnInput.message.text,
+              `${globalInstructions}\n\n${turnInput.message.text}`,
               compileClaudeModelSelection(turnInput.modelSelection, modelCatalog).promptEffort,
             );
             const userMessage =

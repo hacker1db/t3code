@@ -1,3 +1,8 @@
+import * as NodePath from "@effect/platform-node/NodePath";
+import {
+  readGlobalInstructions,
+  globalInstructionContext,
+} from "../../provider/GlobalInstructions.ts";
 import { pipe } from "effect/Function";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import { revertCodexThread } from "../../provider/CodexThreadRevert.ts";
@@ -7406,7 +7411,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   Effect.logDebug("Codex config read failed.").pipe(Effect.as(undefined)),
                 ),
               );
-            const turnStartParams = yield* buildCodexTurnStartParams({
+            let turnStartParams = yield* buildCodexTurnStartParams({
               cyberAccess: codexCyberAccess(models, turnInput.modelSelection.model),
               nativeThreadId: threadId,
               codexInput,
@@ -7419,6 +7424,17 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               ...(turnInput.appContext === undefined ? {} : { appContext: turnInput.appContext }),
               ...(configuredReasoningSummary === undefined ? {} : { configuredReasoningSummary }),
             });
+            const globalInstructions = yield* readGlobalInstructions("codex").pipe(
+              Effect.provideService(FileSystem.FileSystem, fileSystem),
+              Effect.provide(NodePath.layer),
+            );
+            turnStartParams = {
+              ...turnStartParams,
+              additionalContext: {
+                ...turnStartParams.additionalContext,
+                ...globalInstructionContext(globalInstructions),
+              },
+            };
             yield* Ref.update(pendingRootTurns, (current) => {
               const updated = new Map(current);
               updated.set(threadId, turnInput);
