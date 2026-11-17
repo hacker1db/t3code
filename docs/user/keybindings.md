@@ -128,6 +128,7 @@ or on `Esc`.
 | `;t` | Toggle the terminal          | `;u` | Usage                 |
 | `;b` | Toggle the browser preview   | `;,` | Settings              |
 | `;p` | Toggle Plans view            | `;?` | Show every vim key    |
+| `;P` | Open the Plans page          |      |                       |
 
 Each leader key runs the same command as its normal shortcut.
 
@@ -269,6 +270,9 @@ shortcut; assign one in **Settings → Keybindings**.
 
 `plans.toggle` shows or hides the [Plans view](./plans.md) in the right panel. It has
 no default shortcut.
+
+`plans.open` opens the full-screen [Plans page](./plans.md#plans-page), with the
+search, filters, and sort you used last. It has no default shortcut.
 
 `thread.undo` (`mod+z` by default) reverses the actions shown in the notice at the
 bottom of the sidebar, such as unpin, settle, snooze, archive, or discarding a

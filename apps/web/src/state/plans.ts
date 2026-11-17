@@ -24,3 +24,9 @@ export const plansServe = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:plans:serve",
   tag: WS_METHODS.plansServe,
 });
+
+/** Status, stage, or archive, through the `plan` CLI and only at the revision last read. */
+export const plansUpdateLifecycle = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:plans:update-lifecycle",
+  tag: WS_METHODS.plansUpdateLifecycle,
+});

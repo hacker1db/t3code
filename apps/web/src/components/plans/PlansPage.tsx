@@ -1,0 +1,397 @@
+import type { PlanSummary } from "@t3tools/contracts";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import {
+  ArrowDownUpIcon,
+  CalendarArrowDownIcon,
+  CircleCheckIcon,
+  CircleDotIcon,
+  ClockIcon,
+  FilterIcon,
+  LayersIcon,
+  ListChecks,
+  ListTodoIcon,
+  RowsIcon,
+  TypeIcon,
+  WorkflowIcon,
+  ArchiveIcon,
+} from "lucide-react";
+import { memo } from "react";
+
+import { PullRequestCompactFilterMenu } from "~/components/pullRequest/PullRequestCompactFilterMenu";
+import {
+  PullRequestSearchInput,
+  type PullRequestFilterOption,
+} from "~/components/pullRequest/PullRequestListFilters";
+import { PullRequestListGhost } from "~/components/pullRequest/PullRequestGhosts";
+import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "~/components/WorkspaceBreadcrumb";
+import { WorkspacePageContainer } from "~/components/WorkspacePageContainer";
+import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
+import { isElectron } from "~/env";
+import { cn } from "~/lib/utils";
+import { usePrimaryEnvironmentId } from "~/state/environments";
+import { plansList } from "~/state/plans";
+import { useEnvironmentQuery } from "~/state/query";
+import { RelativeTime } from "../RelativeTime";
+import { Button } from "../ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
+import {
+  Menu,
+  MenuCheckboxItem,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuPopup,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "../ui/menu";
+import { RefreshIcon } from "../ui/refresh-icon";
+import { SidebarInset } from "../ui/sidebar";
+import { PlanDetailPane } from "./PlanDetailPane";
+import { PlanProgressMeter, PlanStageChip, PlanStatusChip, PlanTagChip } from "./PlanChips";
+import { PlanSavedViewsMenu } from "./PlanSavedViewsMenu";
+import {
+  filterPlans,
+  groupPlans,
+  PLAN_STAGE_ORDER,
+  planListPreferences,
+  planTagCounts,
+  sortPlans,
+  stageLabel,
+  writePlanListPreferences,
+  type PlanGroupValue,
+  type PlanListPreferences,
+  type PlanSortValue,
+  type PlanStatusValue,
+  type PlansSearch,
+} from "./plansSearch.logic";
+
+const SORT_OPTIONS = [
+  { value: "updated", label: "Recently updated", Icon: ClockIcon },
+  { value: "created", label: "Newest", Icon: CalendarArrowDownIcon },
+  { value: "title", label: "Title", Icon: TypeIcon },
+  { value: "progress", label: "Most progress", Icon: ListTodoIcon },
+] as const satisfies ReadonlyArray<PullRequestFilterOption<PlanSortValue>>;
+
+const GROUP_OPTIONS = [
+  { value: "status", label: "Group by status", Icon: CircleDotIcon },
+  { value: "stage", label: "Group by stage", Icon: WorkflowIcon },
+  { value: "none", label: "No grouping", Icon: RowsIcon },
+] as const satisfies ReadonlyArray<PullRequestFilterOption<PlanGroupValue>>;
+
+const STATUS_OPTIONS = [
+  { value: "active", label: "Active", Icon: CircleDotIcon },
+  { value: "completed", label: "Completed", Icon: CircleCheckIcon },
+  { value: "archived", label: "Archived", Icon: ArchiveIcon },
+  { value: "all", label: "All", Icon: LayersIcon },
+] as const satisfies ReadonlyArray<PullRequestFilterOption<PlanStatusValue>>;
+
+/** The Plan Manager library as a full page: search, filter, group, and open one beside it. */
+export function PlansPage() {
+  const navigate = useNavigate({ from: "/plans" });
+  const search = useSearch({ from: "/_chat/plans" });
+  const environmentId = usePrimaryEnvironmentId();
+  const list = useEnvironmentQuery(
+    environmentId === null ? null : plansList({ environmentId, input: {} }),
+  );
+  const plans = list.data?.plans ?? [];
+  const preferences = planListPreferences(search);
+  const sort = preferences.planSort ?? "updated";
+  const group = preferences.planGroup ?? "status";
+  const visible = sortPlans(filterPlans(plans, preferences), sort);
+  const groups = groupPlans(visible, group);
+  const tags = planTagCounts(plans);
+  const selected = search.plan ? (plans.find((plan) => plan.id === search.plan) ?? null) : null;
+
+  const navigateTo = (next: PlansSearch) => {
+    writePlanListPreferences(planListPreferences(next));
+    void navigate({ search: { ...next, q: next.q } });
+  };
+  const updatePreferences = (patch: Partial<PlanListPreferences>) =>
+    navigateTo({
+      ...planListPreferences({ ...preferences, ...patch }),
+      ...(search.plan ? { plan: search.plan } : {}),
+    });
+  const selectPlan = (planId: string | null) =>
+    navigateTo({ ...preferences, ...(planId ? { plan: planId } : {}) });
+
+  const filterCount =
+    (preferences.planStatus === "active" ? 0 : 1) +
+    (preferences.planStage ? 1 : 0) +
+    (preferences.planTag?.length ?? 0);
+
+  const body =
+    environmentId === null ? (
+      <PlansEmpty title="No environment" description="Connect to a T3 Code server to see plans." />
+    ) : list.data === null && list.error === null ? (
+      <PullRequestListGhost />
+    ) : list.data === null ? (
+      <PlansEmpty
+        title="Could not load plans"
+        description={list.error ?? ""}
+        onRetry={list.refresh}
+      />
+    ) : !list.data.available ? (
+      <PlansEmpty
+        title="Plan Manager not found"
+        description="Install the `plan` CLI on this environment's PATH to browse your plans here."
+        onRetry={list.refresh}
+      />
+    ) : groups.length === 0 ? (
+      <PlansEmpty
+        title="No plans match"
+        description={
+          plans.length === 0
+            ? "The plan library is empty."
+            : "Change the search or filters, or try qualifiers like status:all or tag:name."
+        }
+      />
+    ) : (
+      <div className="flex flex-col gap-6">
+        {list.error ? (
+          <p className="rounded-lg border border-warning/30 bg-warning-surface px-3 py-2 text-xs">
+            {list.error} Showing the plans that loaded.
+          </p>
+        ) : null}
+        {groups.map((planGroup) => (
+          <section
+            key={planGroup.key}
+            className="flex flex-col gap-0.5"
+            aria-label={planGroup.label}
+          >
+            <h2 className="flex items-center gap-1.5 px-3 pb-1 text-xs font-medium text-muted-foreground">
+              {planGroup.label}
+              <span className="font-normal tabular-nums">· {planGroup.plans.length}</span>
+            </h2>
+            {planGroup.plans.map((plan) => (
+              <PlanListRow
+                key={plan.id}
+                plan={plan}
+                selected={plan.id === search.plan}
+                showStatus={group !== "status"}
+                onSelect={selectPlan}
+              />
+            ))}
+          </section>
+        ))}
+      </div>
+    );
+
+  return (
+    <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
+      <div className="@container/plans relative flex min-h-0 flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background">
+          <WorkspacePageHeader electron={isElectron} className="relative bg-background">
+            <WorkspaceBreadcrumb ariaLabel="Plans breadcrumb">
+              <WorkspaceBreadcrumbItem current>
+                <h1 className="truncate">Plans</h1>
+              </WorkspaceBreadcrumbItem>
+            </WorkspaceBreadcrumb>
+            <div className="min-w-0 flex-1" />
+            {list.data?.planHome ? (
+              <span className="truncate font-mono text-2xs text-muted-foreground">
+                {list.data.planHome}
+              </span>
+            ) : null}
+          </WorkspacePageHeader>
+          <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
+            <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="min-w-48 flex-1">
+                  <PullRequestSearchInput
+                    value={search.q ?? ""}
+                    label="Search plans"
+                    placeholder="Search plans  (status:active stage:planning tag:t3)"
+                    onChange={(q) => updatePreferences({ q: q || undefined })}
+                    onSubmit={(q) => updatePreferences({ q: q || undefined })}
+                  />
+                </div>
+                <PullRequestCompactFilterMenu
+                  label="Sort plans"
+                  triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
+                  triggerLabel="Sort"
+                  outlined
+                  value={sort}
+                  options={SORT_OPTIONS}
+                  onChange={(next) =>
+                    updatePreferences({ planSort: next === "updated" ? undefined : next })
+                  }
+                />
+                <Menu>
+                  <MenuTrigger render={<Button variant="outline" />} aria-label="Filter plans">
+                    <FilterIcon aria-hidden className="size-4" />
+                    Filters
+                    {filterCount > 0 ? (
+                      <span className="tabular-nums text-muted-foreground">{filterCount}</span>
+                    ) : null}
+                  </MenuTrigger>
+                  <MenuPopup align="start" className="max-h-[min(32rem,70vh)]">
+                    <MenuGroup>
+                      <MenuGroupLabel>Status</MenuGroupLabel>
+                      <MenuRadioGroup
+                        value={preferences.planStatus}
+                        onValueChange={(next) =>
+                          updatePreferences({ planStatus: next as PlanStatusValue })
+                        }
+                      >
+                        {STATUS_OPTIONS.map((option) => (
+                          <MenuRadioItem key={option.value} value={option.value}>
+                            {option.label}
+                          </MenuRadioItem>
+                        ))}
+                      </MenuRadioGroup>
+                    </MenuGroup>
+                    <MenuSeparator />
+                    <MenuGroup>
+                      <MenuGroupLabel>Stage</MenuGroupLabel>
+                      <MenuRadioGroup
+                        value={preferences.planStage ?? ""}
+                        onValueChange={(next) =>
+                          updatePreferences({ planStage: (next as string) || undefined })
+                        }
+                      >
+                        <MenuRadioItem value="">Any stage</MenuRadioItem>
+                        {PLAN_STAGE_ORDER.map((stage) => (
+                          <MenuRadioItem key={stage} value={stage}>
+                            {stageLabel(stage)}
+                          </MenuRadioItem>
+                        ))}
+                      </MenuRadioGroup>
+                    </MenuGroup>
+                    {tags.length > 0 ? (
+                      <>
+                        <MenuSeparator />
+                        <MenuGroup>
+                          <MenuGroupLabel>Tags</MenuGroupLabel>
+                          {tags.map(({ tag, count }) => (
+                            <MenuCheckboxItem
+                              key={tag}
+                              checked={preferences.planTag?.includes(tag) ?? false}
+                              onCheckedChange={(checked) => {
+                                const current = preferences.planTag ?? [];
+                                updatePreferences({
+                                  planTag: checked
+                                    ? [...current, tag]
+                                    : current.filter((value) => value !== tag),
+                                });
+                              }}
+                            >
+                              <span className="min-w-0 flex-1 truncate">#{tag}</span>
+                              <span className="tabular-nums text-muted-foreground">{count}</span>
+                            </MenuCheckboxItem>
+                          ))}
+                        </MenuGroup>
+                      </>
+                    ) : null}
+                  </MenuPopup>
+                </Menu>
+                <PullRequestCompactFilterMenu
+                  label="Group plans"
+                  outlined
+                  iconOnly
+                  value={group}
+                  options={GROUP_OPTIONS}
+                  onChange={(next) =>
+                    updatePreferences({ planGroup: next === "status" ? undefined : next })
+                  }
+                />
+                <PlanSavedViewsMenu
+                  preferences={preferences}
+                  onApply={(next) =>
+                    navigateTo({ ...next, ...(search.plan ? { plan: search.plan } : {}) })
+                  }
+                />
+                <Button
+                  size="icon"
+                  variant="outline"
+                  aria-label="Refresh plans"
+                  onClick={list.refresh}
+                  disabled={list.isPending}
+                >
+                  <RefreshIcon size="md" refreshing={list.isPending} />
+                </Button>
+              </div>
+              {list.data?.available ? (
+                <p className="-mt-2 text-xs text-muted-foreground tabular-nums">
+                  {visible.length} of {plans.length} plans
+                </p>
+              ) : null}
+              {body}
+            </WorkspacePageContainer>
+          </div>
+        </div>
+        {search.plan && environmentId !== null ? (
+          <PlanDetailPane
+            key={search.plan}
+            environmentId={environmentId}
+            planId={search.plan}
+            summary={selected}
+            onClose={() => selectPlan(null)}
+            onChanged={list.refresh}
+          />
+        ) : null}
+      </div>
+    </SidebarInset>
+  );
+}
+
+function PlansEmpty(props: { title: string; description: string; onRetry?: () => void }) {
+  return (
+    <Empty>
+      <EmptyMedia variant="icon">
+        <ListChecks />
+      </EmptyMedia>
+      <EmptyHeader>
+        <EmptyTitle>{props.title}</EmptyTitle>
+        <EmptyDescription>{props.description}</EmptyDescription>
+      </EmptyHeader>
+      {props.onRetry ? (
+        <Button size="sm" variant="outline" onClick={props.onRetry}>
+          Retry
+        </Button>
+      ) : null}
+    </Empty>
+  );
+}
+
+const PlanListRow = memo(function PlanListRow({
+  plan,
+  selected,
+  showStatus,
+  onSelect,
+}: {
+  plan: PlanSummary;
+  selected: boolean;
+  showStatus: boolean;
+  onSelect: (planId: string) => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-current={selected ? "true" : undefined}
+      onClick={() => onSelect(plan.id)}
+      className={cn(
+        "flex w-full min-w-0 flex-col gap-1 rounded-md px-3 py-2 text-left [content-visibility:auto] [contain-intrinsic-block-size:52px]",
+        selected ? "bg-accent" : "hover:bg-accent/60",
+      )}
+    >
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="min-w-0 flex-1 truncate text-sm">{plan.title}</span>
+        <PlanProgressMeter progress={plan.progress} />
+        {plan.updated ? (
+          <span className="shrink-0 text-2xs text-muted-foreground">
+            <RelativeTime timestamp={plan.updated} />
+          </span>
+        ) : null}
+      </span>
+      <span className="flex min-w-0 items-center gap-1.5 text-2xs text-muted-foreground">
+        {showStatus ? <PlanStatusChip status={plan.status} /> : null}
+        <PlanStageChip stage={plan.stage} />
+        <span className="shrink-0 font-mono">{plan.id}</span>
+        {(plan.tags ?? []).slice(0, 4).map((tag) => (
+          <PlanTagChip key={tag} tag={tag} />
+        ))}
+      </span>
+    </button>
+  );
+});

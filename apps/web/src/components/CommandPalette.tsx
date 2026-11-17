@@ -280,6 +280,7 @@ import { buildSidebarProjectPickerEntries } from "../sidebarProjectGrouping";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "~/components/pullRequest/pullRequestListPreferences";
 import { readIssueListPreferences } from "~/components/issue/issueListPreferences";
+import { readPlanListPreferences } from "~/components/plans/plansSearch.logic";
 import { IssueGlyph } from "~/components/issue/issuePresentation";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { threadRecentUse } from "@t3tools/shared/paletteSearch";
@@ -1669,6 +1670,20 @@ function OpenCommandPaletteDialog(props: {
       icon: <PullRequestGlyph.pullRequest className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({ to: "/pull-requests", search: readPullRequestListPreferences() });
+      },
+    });
+  }
+
+  if (environments.some((environment) => environment.serverConfig !== null)) {
+    actionItems.push({
+      kind: "action",
+      value: "action:plans",
+      searchTerms: ["plans", "plan manager", "plan library", "roadmap", "open plans"],
+      title: "Open plans",
+      icon: <ListChecks className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "plans.open",
+      run: async () => {
+        await navigate({ to: "/plans", search: readPlanListPreferences() });
       },
     });
   }
