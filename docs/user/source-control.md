@@ -391,3 +391,15 @@ the scope and merge strategy. GitHub rebases the remaining stack after merging.
 It can rewrite history and restart checks. If a layer fails, earlier updates remain; resolve that
 layer before retrying. GitHub may require manual conflict resolution after a lower layer is amended,
 even when its changes look independent. Stack actions require an environment that supports them.
+
+### Branch stacks
+
+Without GitHub's native stacks, a stack is a chain of branches: cut each branch from the one below
+it, and its pull request targets that branch. When a thread's branch was created from another
+feature branch, **Create PR** targets that branch, pushing it first if needed, and adds a numbered
+stack list to every layer's description. Linking one layer to a thread links the rest.
+
+When a layer merges, T3 Code retargets the layers built on it to the merged layer's base. After a
+squash or rebase merge, those layers still carry the merged commits and need a rebase onto the new
+base. T3 Code never rewrites or force-pushes them for you. Agents call `sync_pull_request_stack`
+for the same update and get the rebase commands to run with your approval.

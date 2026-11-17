@@ -84,6 +84,15 @@ import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.t
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { extractBranchNameFromRemoteRef } from "./remoteRefs.ts";
 import { detachStackFrame } from "./detachStackFrame.ts";
+import {
+  hasStackSection,
+  MAX_STACK_LAYERS,
+  type PullRequestStackLayer,
+  type PullRequestStackRebaseHint,
+  type PullRequestStackSyncResult,
+  renderStackSection,
+  withStackSection,
+} from "./pullRequestStack.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import type { GitManagerServiceError } from "@t3tools/contracts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
@@ -175,6 +184,19 @@ export class GitManager extends Context.Service<
       input: GitRunStackedActionInput,
       options?: GitRunStackedActionOptions,
     ) => Effect.Effect<GitRunStackedActionResult, GitManagerServiceError>;
+    /** The open stack `branch`'s change request belongs to, bottom to top; empty when it has none. */
+    readonly pullRequestStack: (input: {
+      readonly cwd: string;
+      readonly branch: string;
+    }) => Effect.Effect<ReadonlyArray<PullRequestStackLayer>, GitManagerServiceError>;
+    /**
+     * Retargets layers whose parent merged or closed to that parent's base, then rewrites each
+     * layer's stack section. Never rebases or pushes; rebases it would take come back as hints.
+     */
+    readonly syncPullRequestStack: (input: {
+      readonly cwd: string;
+      readonly branch: string;
+    }) => Effect.Effect<PullRequestStackSyncResult, GitManagerServiceError>;
     readonly subscribePullRequestStateChanges: Effect.Effect<
       Stream.Stream<ThreadPullRequestKey>,
       never,
@@ -2438,6 +2460,290 @@ export const make = Effect.gen(function* () {
     });
   });
 
+  type ChangeRequestHost = SourceControlProvider.SourceControlProvider["Service"];
+
+  const toStackLayer = (pr: ChangeRequest): PullRequestStackLayer => ({
+    number: pr.number,
+    title: pr.title,
+    url: pr.url,
+    headRefName: pr.headRefName,
+    baseRefName: pr.baseRefName,
+    state: pr.state,
+  });
+
+  // Stacks are same-repository branch chains; a fork's head with the same name is not a layer.
+  const changeRequestForHead = Effect.fn("GitManager.changeRequestForHead")(function* (
+    provider: ChangeRequestHost,
+    cwd: string,
+    branch: string,
+    state: "open" | "all",
+  ) {
+    const found = yield* provider.listChangeRequests({
+      cwd,
+      headSelector: branch,
+      state,
+      limit: state === "open" ? 1 : 5,
+    });
+    return found.find((pr) => pr.isCrossRepository !== true && pr.headRefName === branch) ?? null;
+  });
+
+  // Every layer connected to `branch`'s open change request: the parents it targets, then the
+  // children built on it, breadth first. Includes a lone change request.
+  const readStackLayers = Effect.fn("GitManager.readStackLayers")(function* (
+    provider: ChangeRequestHost,
+    cwd: string,
+    branch: string,
+  ) {
+    const own = yield* changeRequestForHead(provider, cwd, branch, "open");
+    if (own === null) return [];
+    const layers: Array<ChangeRequest> = [own];
+    const seen = new Set([own.headRefName]);
+    let base = own.baseRefName;
+    while (layers.length < MAX_STACK_LAYERS && !seen.has(base)) {
+      const parent = yield* changeRequestForHead(provider, cwd, base, "open");
+      if (parent === null) break;
+      layers.unshift(parent);
+      seen.add(base);
+      base = parent.baseRefName;
+    }
+    const listByBase = provider.listChangeRequestsByBase;
+    if (listByBase === undefined) return layers.map(toStackLayer);
+    let frontier = [own.headRefName];
+    while (frontier.length > 0 && layers.length < MAX_STACK_LAYERS) {
+      const next: Array<string> = [];
+      for (const head of frontier) {
+        const children = yield* listByBase({ cwd, baseRefName: head, limit: MAX_STACK_LAYERS });
+        for (const child of children) {
+          if (child.isCrossRepository === true || seen.has(child.headRefName)) continue;
+          if (layers.length >= MAX_STACK_LAYERS) break;
+          seen.add(child.headRefName);
+          layers.push(child);
+          next.push(child.headRefName);
+        }
+      }
+      frontier = next;
+    }
+    return layers.map(toStackLayer);
+  });
+
+  const pullRequestStack: GitManager["Service"]["pullRequestStack"] = Effect.fn(
+    "GitManager.pullRequestStack",
+  )(function* (input) {
+    const provider = yield* sourceControlProvider(input.cwd);
+    const layers = yield* readStackLayers(provider, input.cwd, input.branch);
+    return layers.length < 2 ? [] : layers;
+  });
+
+  // A squash or rebase merge leaves the parent's commits off the new base, so the child still
+  // carries them. A merge commit or fast-forward keeps them reachable.
+  const needsRebaseAfterMerge = Effect.fn("GitManager.needsRebaseAfterMerge")(function* (
+    cwd: string,
+    parent: ChangeRequest,
+  ) {
+    if (parent.headSha === undefined) return true;
+    const remoteName = yield* gitCore
+      .resolvePrimaryRemoteName(cwd)
+      .pipe(Effect.orElseSucceed(() => null));
+    if (remoteName === null) return true;
+    yield* gitCore
+      .execute({
+        operation: "GitManager.needsRebaseAfterMerge.fetch",
+        cwd,
+        args: ["fetch", "--quiet", "--", remoteName, parent.baseRefName],
+        allowNonZeroExit: true,
+      })
+      .pipe(Effect.ignore);
+    const ancestor = yield* gitCore
+      .execute({
+        operation: "GitManager.needsRebaseAfterMerge.isAncestor",
+        cwd,
+        args: [
+          "merge-base",
+          "--is-ancestor",
+          parent.headSha,
+          `refs/remotes/${remoteName}/${parent.baseRefName}`,
+        ],
+        allowNonZeroExit: true,
+      })
+      .pipe(
+        Effect.map((result) => result.exitCode === 0),
+        Effect.orElseSucceed(() => false),
+      );
+    return !ancestor;
+  });
+
+  const syncPullRequestStack: GitManager["Service"]["syncPullRequestStack"] = Effect.fn(
+    "GitManager.syncPullRequestStack",
+  )(function* (input) {
+    const { cwd, branch } = input;
+    const provider = yield* sourceControlProvider(cwd);
+    const retargeted: Array<PullRequestStackSyncResult["retargeted"][number]> = [];
+    const rebaseNeeded: Array<PullRequestStackRebaseHint> = [];
+    const updatedDescriptions: Array<number> = [];
+    const update = provider.updateChangeRequest;
+    const defaultBranch = yield* provider
+      .getDefaultBranch({ cwd })
+      .pipe(Effect.orElseSucceed(() => null));
+
+    const retarget = Effect.fnUntraced(function* (
+      child: ChangeRequest,
+      fromBaseBranch: string,
+      parent: ChangeRequest,
+    ) {
+      if (update === undefined || fromBaseBranch === parent.baseRefName) return;
+      yield* update({ cwd, number: child.number, baseRefName: parent.baseRefName });
+      retargeted.push({ number: child.number, fromBaseBranch, toBaseBranch: parent.baseRefName });
+      if (yield* needsRebaseAfterMerge(cwd, parent)) {
+        rebaseNeeded.push({
+          number: child.number,
+          headBranch: child.headRefName,
+          newBaseBranch: parent.baseRefName,
+          parentHeadSha: parent.headSha ?? null,
+        });
+      }
+    });
+
+    const own = yield* changeRequestForHead(provider, cwd, branch, "all");
+    if (own === null)
+      return { layers: [], retargeted, rebaseNeeded, updatedDescriptions, remoteName: null };
+
+    const anchors: Array<string> = [];
+    if (own.state === "merged") {
+      const children =
+        provider.listChangeRequestsByBase === undefined
+          ? []
+          : yield* provider.listChangeRequestsByBase({
+              cwd,
+              baseRefName: own.headRefName,
+              limit: MAX_STACK_LAYERS,
+            });
+      for (const child of children) {
+        if (child.isCrossRepository === true) continue;
+        yield* retarget(child, child.baseRefName, own);
+        anchors.push(child.headRefName);
+      }
+    } else if (own.state === "open") {
+      let base = own.baseRefName;
+      // Only a merged parent is skipped: a closed one's commits never reached its base.
+      for (let depth = 0; depth < MAX_STACK_LAYERS; depth++) {
+        if (base === defaultBranch) break;
+        if ((yield* changeRequestForHead(provider, cwd, base, "open")) !== null) break;
+        const parent = yield* changeRequestForHead(provider, cwd, base, "all");
+        if (parent === null || parent.state !== "merged" || parent.headRefName === defaultBranch)
+          break;
+        yield* retarget(own, base, parent);
+        base = parent.baseRefName;
+      }
+      anchors.push(own.headRefName);
+    }
+
+    const getBody = provider.getChangeRequestBody;
+    const stacks: Array<ReadonlyArray<PullRequestStackLayer>> = [];
+    const placed = new Set<number>();
+    for (const anchor of anchors) {
+      const layers = yield* readStackLayers(provider, cwd, anchor);
+      if (layers.length === 0 || placed.has(layers[0]!.number)) continue;
+      for (const layer of layers) placed.add(layer.number);
+      stacks.push(layers);
+      if (getBody === undefined || update === undefined) continue;
+      for (const layer of layers) {
+        const body = yield* getBody({ cwd, number: layer.number });
+        if (layers.length < 2 && !hasStackSection(body)) continue;
+        const next = withStackSection(
+          body,
+          layers.length < 2 ? "" : renderStackSection(layers, layer.number),
+        );
+        if (next === (body ?? "").trimEnd()) continue;
+        yield* update({ cwd, number: layer.number, body: next });
+        updatedDescriptions.push(layer.number);
+      }
+    }
+    const layers = stacks.find((stack) => stack.some((layer) => layer.headRefName === branch));
+    return {
+      layers: layers ?? stacks[0] ?? [],
+      retargeted,
+      rebaseNeeded,
+      updatedDescriptions,
+      remoteName:
+        rebaseNeeded.length === 0
+          ? null
+          : yield* gitCore.resolvePrimaryRemoteName(cwd).pipe(Effect.orElseSucceed(() => null)),
+    };
+  });
+
+  // A branch cut from another feature branch targets it, so that branch must be on the remote.
+  // If its own change request already merged, the new one targets that one's base instead.
+  const prepareStackedBase = Effect.fn("GitManager.prepareStackedBase")(function* (
+    cwd: string,
+    provider: ChangeRequestHost,
+    base: { readonly baseBranch: string; readonly baseRef: string },
+    headContext: Pick<BranchHeadContext, "isCrossRepository" | "remoteName">,
+  ) {
+    const unstacked = { ...base, stacked: false };
+    if (headContext.isCrossRepository || base.baseRef.startsWith("refs/remotes/")) return unstacked;
+    const localBranch = yield* gitCore
+      .resolveBranchName(cwd, `refs/heads/${base.baseBranch}`)
+      .pipe(Effect.orElseSucceed(() => null));
+    if (localBranch === null) return unstacked;
+    const defaultBranch = yield* provider
+      .getDefaultBranch({ cwd })
+      .pipe(Effect.orElseSucceed(() => null));
+    if (defaultBranch === null || base.baseBranch === defaultBranch) return unstacked;
+    // A feature branch was itself cut from something; a long-lived release branch was not.
+    const parentBase = yield* gitCore
+      .readBranchBase(cwd, base.baseBranch)
+      .pipe(Effect.orElseSucceed(() => null));
+    if (parentBase === null) return unstacked;
+    const parent = yield* changeRequestForHead(provider, cwd, base.baseBranch, "all").pipe(
+      Effect.orElseSucceed(() => null),
+    );
+    if (parent?.state === "merged") {
+      return {
+        baseBranch: parent.baseRefName,
+        baseRef: parent.baseRefName,
+        stacked: parent.baseRefName !== defaultBranch,
+      };
+    }
+    const remoteName =
+      headContext.remoteName ??
+      (yield* gitCore.resolvePrimaryRemoteName(cwd).pipe(Effect.orElseSucceed(() => null)));
+    if (remoteName === null) return unstacked;
+    // Never forced: a parent the remote moved past is the user's to reconcile.
+    const pushed = yield* gitCore.execute({
+      operation: "GitManager.prepareStackedBase.push",
+      cwd,
+      args: [
+        "push",
+        "--",
+        remoteName,
+        `refs/heads/${base.baseBranch}:refs/heads/${base.baseBranch}`,
+      ],
+      allowNonZeroExit: true,
+      timeoutMs: null,
+    });
+    if (pushed.exitCode !== 0) {
+      return yield* new GitManagerError({
+        operation: "runPrStep",
+        cwd,
+        detail: `Could not push ${base.baseBranch}, the branch this one is stacked on. Update it from ${remoteName} and push it, then try again.`,
+      });
+    }
+    const upstream = yield* gitCore
+      .readConfigValue(cwd, `branch.${base.baseBranch}.remote`)
+      .pipe(Effect.orElseSucceed(() => null));
+    if (!upstream) {
+      yield* gitCore
+        .setBranchUpstream({
+          cwd,
+          branch: base.baseBranch,
+          remoteName,
+          remoteBranch: base.baseBranch,
+        })
+        .pipe(Effect.ignore);
+    }
+    return { ...base, stacked: true };
+  });
+
   const runPrStep = Effect.fn("runPrStep")(function* (
     settings: SourceControlTextGenerationSettings,
     cwd: string,
@@ -2484,10 +2790,10 @@ export const make = Effect.gen(function* () {
       };
     }
 
-    const { baseBranch, baseRef } = yield* resolvePrBase(
+    const { baseBranch, baseRef, stacked } = yield* prepareStackedBase(
       cwd,
-      branch,
-      details.upstreamRef,
+      provider,
+      yield* resolvePrBase(cwd, branch, details.upstreamRef, headContext),
       headContext,
     );
     yield* emit({
@@ -2569,6 +2875,16 @@ export const make = Effect.gen(function* () {
         }).pipe(Effect.as(null)),
       ),
     );
+    if (created && stacked) {
+      yield* syncPullRequestStack({ cwd, branch: headContext.headBranch }).pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("GitManager.runPrStep stack sync failed", {
+            provider: provider.kind,
+            errorTag: error._tag,
+          }),
+        ),
+      );
+    }
     if (!created) {
       return {
         status: "created" as const,
@@ -3727,6 +4043,8 @@ export const make = Effect.gen(function* () {
     resolvePullRequest,
     preparePullRequestThread,
     runStackedAction,
+    pullRequestStack,
+    syncPullRequestStack,
     subscribePullRequestStateChanges: PubSub.subscribe(pullRequestStateChanges).pipe(
       Effect.map((subscription) => Stream.fromSubscription(subscription)),
     ),

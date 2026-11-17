@@ -123,6 +123,15 @@ export class PullRequestGuideFailedError extends Schema.TaggedError<PullRequestG
   }
 }
 
+export class PullRequestStackFailedError extends Schema.TaggedError<PullRequestStackFailedError>()(
+  "PullRequestStackFailedError",
+  { detail: Schema.String, cause: Schema.optional(Schema.Defect()) },
+) {
+  override get message(): string {
+    return this.detail;
+  }
+}
+
 export const PullRequestToolError = Schema.Union([
   OrchestratorMcpFailure,
   McpCapabilityUnavailableError,
@@ -140,6 +149,7 @@ export const PullRequestToolError = Schema.Union([
   PullRequestWatchService.PullRequestWatchFromSubagentError,
   PullRequestProjectNotFoundError,
   PullRequestGuideFailedError,
+  PullRequestStackFailedError,
 ]);
 export type PullRequestToolError = typeof PullRequestToolError.Type;
 
@@ -257,7 +267,7 @@ const LinkPullRequestTool = Tool.make("link_pull_request", {
 
 const LinkPullRequestsTool = Tool.make("link_pull_requests", {
   description:
-    "Link several PRs to a thread. Use it instead of one `link_pull_request` per PR. URLs that are not PRs come back in `invalidUrls`.",
+    "Link several PRs to a thread. Use it instead of one `link_pull_request` per PR. URLs that are not PRs come back in `invalidUrls`. For a branch-chained stack, `sync_pull_request_stack` links every layer.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId.annotate({ description: "Thread. Default: this thread." })),
@@ -353,6 +363,56 @@ const UnwatchPullRequestTool = Tool.make("unwatch_pull_request", {
   .annotate(Tool.OpenWorld, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromSubagents);
 
+export const SyncPullRequestStackResult = Schema.Struct({
+  /** Bottom to top; empty when the branch has no open PR. */
+  layers: Schema.Array(
+    Schema.Struct({
+      number: Schema.Int,
+      url: Schema.String,
+      title: Schema.String,
+      headBranch: Schema.String,
+      baseBranch: Schema.String,
+      state: PullRequestState,
+    }),
+  ),
+  linked: Schema.Array(Schema.Int),
+  retargeted: Schema.Array(
+    Schema.Struct({
+      number: Schema.Int,
+      fromBaseBranch: Schema.String,
+      toBaseBranch: Schema.String,
+    }),
+  ),
+  rebaseNeeded: Schema.Array(
+    Schema.Struct({ number: Schema.Int, headBranch: Schema.String, command: Schema.String }),
+  ),
+  updatedDescriptions: Schema.Array(Schema.Int),
+  next: Schema.optional(Schema.String),
+});
+export type SyncPullRequestStackResult = typeof SyncPullRequestStackResult.Type;
+
+const SyncPullRequestStackTool = Tool.make("sync_pull_request_stack", {
+  description:
+    "Sync a stack of PRs, where each layer's branch is cut from the layer below and its PR targets that branch. Call after opening or pushing a layer, and after a layer merges. Links every layer to the thread, retargets layers above a merged one to its base, and writes the stack list into each PR description. Never rebases or pushes.",
+  parameters: Schema.Struct({
+    environmentId: OrchestratorMcpEnvironmentTarget,
+    threadId: Schema.optional(ThreadId.annotate({ description: "Thread. Default: this thread." })),
+    branch: Schema.optional(
+      TrimmedNonEmptyString.annotate({
+        description: "Head branch of any layer. Default: the thread's branch.",
+      }),
+    ),
+  }),
+  success: SyncPullRequestStackResult,
+  failure: PullRequestToolError,
+  dependencies,
+})
+  .annotate(Tool.Title, "Sync pull request stack")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, true);
+
 const GuideTarget = Schema.Struct({
   url: PullRequestTargetInput.fields.url,
   repository: PullRequestTargetInput.fields.repository,
@@ -426,6 +486,7 @@ export const PullRequestsToolkit = Toolkit.make(
   ListThreadPullRequestsTool,
   WatchPullRequestTool,
   UnwatchPullRequestTool,
+  SyncPullRequestStackTool,
   WritePullRequestGuidesTool,
   ReadPullRequestGuideTool,
 );

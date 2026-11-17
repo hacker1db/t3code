@@ -394,6 +394,9 @@ function repositoryCloneUrls(
 }
 
 const decodeViewerLogin = decodeJsonResult(Schema.Struct({ login: TrimmedNonEmptyString }));
+const decodePullRequestBody = decodeJsonResult(
+  Schema.Struct({ body: Schema.optional(Schema.NullOr(Schema.String)) }),
+);
 
 const decodeRestPullRequests = decodeJsonResult(Schema.Array(Schema.Unknown));
 const decodeRestPullRequest = Schema.decodeUnknownOption(
@@ -1100,6 +1103,82 @@ export const make = Effect.gen(function* () {
         effect.pipe(
           Effect.mapError(
             providerError("createChangeRequest", input.cwd, { reference: input.headSelector }),
+          ),
+        ),
+    ),
+    listChangeRequestsByBase: Effect.fn("GitHubSourceControlProvider.listChangeRequestsByBase")(
+      function* (input) {
+        const locator = yield* resolveRepository(input);
+        const query = new URLSearchParams({
+          base: input.baseRefName,
+          state: "open",
+          per_page: String(Math.min(Math.max(Math.trunc(input.limit ?? 30), 1), 100)),
+        });
+        const response = yield* rest({
+          host: locator.host,
+          operation: "listPullRequestsByBase",
+          allowReserve: true,
+          path: `repos/${encodeURIComponent(locator.owner)}/${encodeURIComponent(locator.name)}/pulls?${query}`,
+        });
+        const decoded = decodeRestPullRequests(response.body);
+        if (Result.isFailure(decoded)) {
+          return yield* failure("GitHub returned an invalid change request list.", decoded.failure);
+        }
+        return decoded.success.flatMap((entry) => {
+          const node = Option.getOrNull(decodePullRequestNode(restPullRequestNode(entry)));
+          const record = node === null ? null : toPullRequestRecord(node);
+          return record === null ? [] : [toChangeRequest(record)];
+        });
+      },
+      (effect, input) =>
+        effect.pipe(
+          Effect.mapError(
+            providerError("listChangeRequestsByBase", input.cwd, { reference: input.baseRefName }),
+          ),
+        ),
+    ),
+    getChangeRequestBody: Effect.fn("GitHubSourceControlProvider.getChangeRequestBody")(
+      function* (input) {
+        const locator = yield* resolveRepository(input);
+        const response = yield* rest({
+          host: locator.host,
+          operation: "getPullRequestBody",
+          allowReserve: true,
+          path: `repos/${encodeURIComponent(locator.owner)}/${encodeURIComponent(locator.name)}/pulls/${input.number}`,
+        });
+        const decoded = decodePullRequestBody(response.body);
+        if (Result.isFailure(decoded)) {
+          return yield* failure("GitHub returned an invalid pull request.", decoded.failure);
+        }
+        return decoded.success.body ?? null;
+      },
+      (effect, input) =>
+        effect.pipe(
+          Effect.mapError(
+            providerError("getChangeRequestBody", input.cwd, { reference: `#${input.number}` }),
+          ),
+        ),
+    ),
+    updateChangeRequest: Effect.fn("GitHubSourceControlProvider.updateChangeRequest")(
+      function* (input) {
+        if (input.baseRefName === undefined && input.body === undefined) return;
+        const locator = yield* resolveRepository(input);
+        yield* rest({
+          host: locator.host,
+          operation: "updatePullRequest",
+          method: "PATCH",
+          allowReserve: true,
+          path: `repos/${encodeURIComponent(locator.owner)}/${encodeURIComponent(locator.name)}/pulls/${input.number}`,
+          body: {
+            ...(input.baseRefName === undefined ? {} : { base: input.baseRefName }),
+            ...(input.body === undefined ? {} : { body: input.body }),
+          },
+        });
+      },
+      (effect, input) =>
+        effect.pipe(
+          Effect.mapError(
+            providerError("updateChangeRequest", input.cwd, { reference: `#${input.number}` }),
           ),
         ),
     ),

@@ -194,6 +194,27 @@ export class SourceControlProvider extends Context.Service<
       readonly title: string;
       readonly bodyFile: string;
     }) => Effect.Effect<void, SourceControlProviderError>;
+    /** Open change requests whose target branch is `baseRefName`; absent on hosts without stacks. */
+    readonly listChangeRequestsByBase?: (input: {
+      readonly cwd: string;
+      readonly context?: SourceControlProviderContext;
+      readonly baseRefName: string;
+      readonly limit?: number;
+    }) => Effect.Effect<ReadonlyArray<ChangeRequest>, SourceControlProviderError>;
+    /** Null when the change request has no description. */
+    readonly getChangeRequestBody?: (input: {
+      readonly cwd: string;
+      readonly context?: SourceControlProviderContext;
+      readonly number: number;
+    }) => Effect.Effect<string | null, SourceControlProviderError>;
+    /** Retargets and/or rewrites the description of an existing change request. */
+    readonly updateChangeRequest?: (input: {
+      readonly cwd: string;
+      readonly context?: SourceControlProviderContext;
+      readonly number: number;
+      readonly baseRefName?: string;
+      readonly body?: string;
+    }) => Effect.Effect<void, SourceControlProviderError>;
     readonly getRepositoryCloneUrls: (input: {
       readonly cwd: string;
       readonly context?: SourceControlProviderContext;
