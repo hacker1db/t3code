@@ -325,6 +325,17 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     unit: TranscriptScrollUnit,
     repeat: boolean,
   ) => keyboardScroller(direction, unit, repeat);
+  /** `gg`: releases follow like scrolling back, then jumps to the first row. */
+  const scrollToStart = () => {
+    const list = legendListRef.current;
+    if (!list) return false;
+    handlePageScrollStart("PageUp");
+    void list.scrollToOffset({
+      offset: 0,
+      animated: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    });
+    return true;
+  };
   const scrollToEnd = (animated: boolean = false) => {
     // Stops a running position restore; follow itself is re-armed below.
     viewportRef.current?.navigate({ releasesFollow: false });
@@ -560,6 +571,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     onComposerPageScrollKeyUpStable,
     onComposerPageScrollReleaseStable,
     scrollTimelineByKeyboard,
+    scrollToStart,
     scrollToEnd,
     onTimelineAnchorReadyStable,
     onTimelineAnchorSizeChangedStable,

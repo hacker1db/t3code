@@ -54,23 +54,30 @@ type WhenToken =
   | { type: "lparen" }
   | { type: "rparen" };
 
-const THREAD_NAVIGATION_WHEN =
-  "!terminalFocus && !previewFocus && (!editableFocus || composerFocus)";
-const THREAD_NAVIGATION_KEYBINDINGS = [
-  ["k", "thread.scrollUp"],
+/**
+ * Vim mode's NORMAL-mode keys: plain keys that run only while `vimNormal` is true, that is
+ * with vim mode on and the keyboard outside text fields, terminals, previews and menus.
+ * Multi-key sequences (`gg`) and the leader key's follow-ups live in the web client.
+ */
+const VIM_NORMAL_WHEN = "vimNormal";
+const VIM_NORMAL_KEYBINDINGS = [
   ["j", "thread.scrollDown"],
-  ["u", "thread.scrollHalfPageUp"],
+  ["k", "thread.scrollUp"],
   ["d", "thread.scrollHalfPageDown"],
+  ["u", "thread.scrollHalfPageUp"],
+  ["shift+g", "thread.scrollToBottom"],
   ["l", "thread.openSubagent"],
   ["h", "thread.openParent"],
-] as const satisfies ReadonlyArray<readonly [string, KeybindingRule["command"]]>;
-
-const PROJECT_NAVIGATION_WHEN = "!terminalFocus && !previewFocus";
-const PROJECT_NAVIGATION_KEYBINDINGS = [
-  ["j", "thread.nextInProject"],
-  ["k", "thread.previousInProject"],
-  ["l", "project.next"],
-  ["h", "project.previous"],
+  ["shift+j", "thread.nextInProject"],
+  ["shift+k", "thread.previousInProject"],
+  ["shift+l", "project.next"],
+  ["shift+h", "project.previous"],
+  ["/", "chat.find"],
+  ["shift+;", "commandPalette.toggle"],
+  [";", "vim.leader"],
+  ["i", "composer.focus"],
+  ["a", "composer.focus"],
+  ["enter", "composer.focus"],
 ] as const satisfies ReadonlyArray<readonly [string, KeybindingRule["command"]]>;
 
 export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
@@ -160,20 +167,16 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
     command,
     when: "modelPickerOpen && isDesktop",
   })),
-  // Vim-style transcript navigation. Ctrl on macOS, where it is free of Command chords.
-  // Elsewhere Ctrl is `mod`, so these use Alt. The handlers pass a key back to the composer
-  // when the chord would edit its text (see ChatView's thread navigation commands).
-  // Vim-style: shift+j/k walk threads inside the current project, shift+l/h walk projects.
-  ...PROJECT_NAVIGATION_KEYBINDINGS.flatMap(([letter, command]) => [
-    { key: `ctrl+shift+${letter}`, command, when: `isMac && ${PROJECT_NAVIGATION_WHEN}` },
-    { key: `alt+shift+${letter}`, command, when: `!isMac && ${PROJECT_NAVIGATION_WHEN}` },
-  ]),
-  ...THREAD_NAVIGATION_KEYBINDINGS.flatMap(([letter, command]) => [
-    { key: `ctrl+${letter}`, command, when: `isMac && ${THREAD_NAVIGATION_WHEN}` },
-    ...(command === "thread.scrollHalfPageUp" || command === "thread.scrollHalfPageDown"
-      ? []
-      : [{ key: `alt+${letter}`, command, when: `!isMac && ${THREAD_NAVIGATION_WHEN}` }]),
-  ]),
+  // After the chords above, so NORMAL mode wins the plain keys; Usage's own letters follow.
+  ...VIM_NORMAL_KEYBINDINGS.map(([key, command]) => ({ key, command, when: VIM_NORMAL_WHEN })),
+  // On Windows and Linux Ctrl is `mod` (diff, usage), so the vim half-page chords are macOS only.
+  { key: "ctrl+d", command: "thread.scrollHalfPageDown", when: `isMac && ${VIM_NORMAL_WHEN}` },
+  { key: "ctrl+u", command: "thread.scrollHalfPageUp", when: `isMac && ${VIM_NORMAL_WHEN}` },
+  ...THREAD_JUMP_KEYBINDING_COMMANDS.map((command, index) => ({
+    key: `${index + 1}`,
+    command,
+    when: VIM_NORMAL_WHEN,
+  })),
   { key: "c", command: "usage.cost", when: "usagePageOpen" },
   { key: "t", command: "usage.tokens", when: "usagePageOpen" },
   { key: "l", command: "usage.limits", when: "usagePageOpen" },

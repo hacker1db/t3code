@@ -13,6 +13,7 @@ import type { ComposerHandleRef } from "../../composerHandleContext";
 import type { BranchToolbarHandle } from "../BranchToolbar";
 import { shouldTypeToFocusComposer } from "./composerFocusRedirect";
 import { composerShortcutCommands } from "./composerShortcuts";
+import { isVimNormalEvent } from "../../vim/vimModeState";
 
 /** Returning false lets the key event through untouched. */
 type ChatShortcutHandler = (context: {
@@ -81,6 +82,8 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       !inSideChatPane &&
       !shortcutContext.terminalFocus &&
       !shortcutContext.modelPickerOpen &&
+      // NORMAL mode keeps plain keys as commands instead of typing them into the composer.
+      !isVimNormalEvent(event) &&
       shouldTypeToFocusComposer(event) &&
       input.composerRef.current?.insertTextAtEnd(event.key) === true
     ) {

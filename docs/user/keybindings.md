@@ -54,56 +54,89 @@ on macOS and Ctrl on Windows and Linux, including GNOME, KDE Plasma, Niri, and
 Hyprland. If a custom desktop shortcut takes the same keys, choose another binding
 in Settings.
 
-## Move between projects and their threads
+## Vim mode
 
-With project folders on, Shift joins the vim-style chords to move across the sidebar:
+Vim mode is on by default. Turn it off, or back on, with **Settings → Keybindings → Vim mode**.
 
-| Shortcut       | Command                    | Action                                             |
-| -------------- | -------------------------- | -------------------------------------------------- |
-| `ctrl+shift+j` | `thread.nextInProject`     | Open the next thread in this project, wrapping     |
-| `ctrl+shift+k` | `thread.previousInProject` | Open the previous thread in this project, wrapping |
-| `ctrl+shift+l` | `project.next`             | Open the next project at its newest thread         |
-| `ctrl+shift+h` | `project.previous`         | Open the previous project at its newest thread     |
+It has two modes:
 
-On Windows and Linux the defaults use `alt+shift` instead. They work everywhere except a
-terminal or browser preview. `mod+shift+]` and `mod+shift+[` still walk every thread in the
-sidebar, and `mod+1` through `mod+9` count a closed project folder as one stop that opens it.
+- **NORMAL** whenever the keyboard is not in a text field: no composer, input, terminal,
+  browser preview, or code editor has focus, and no dialog, menu, or popover is open.
+  Plain keys run commands instead of typing.
+- **INSERT** while you type in any of those. Every key types as usual.
 
-## Move through a thread
+A small **Normal** or **Insert** label sits above the composer while vim mode is on.
 
-On macOS, vim-style Ctrl chords move through the open thread:
+Press `Esc` in the composer to enter NORMAL mode; it leaves the composer. `Esc` keeps its
+other meanings first: it closes the mention or slash menu, dismisses a prompt suggestion,
+cancels dictation, closes thread find, and closes any open popover or menu. Only an `Esc`
+that nothing else used leaves the composer. Press `i`, `a`, or `Enter` in NORMAL mode to
+return to the composer. `Enter` on a focused button or link still activates it.
 
-| Shortcut | Command                     | Action                                       |
-| -------- | --------------------------- | -------------------------------------------- |
-| `ctrl+k` | `thread.scrollUp`           | Scroll back to the previous message or block |
-| `ctrl+j` | `thread.scrollDown`         | Scroll forward to the next message or block  |
-| `ctrl+u` | `thread.scrollHalfPageUp`   | Scroll back half a screen                    |
-| `ctrl+d` | `thread.scrollHalfPageDown` | Scroll forward half a screen                 |
-| `ctrl+l` | `thread.openSubagent`       | Open a subagent's thread                     |
-| `ctrl+h` | `thread.openParent`         | Return to the thread that started this one   |
+With vim mode on, typing a letter outside a text field no longer jumps into the composer.
+Pasting still does.
 
-On Windows and Linux, Ctrl is `mod`, so the defaults use `alt+k`, `alt+j`, `alt+l`,
-and `alt+h`. The half-screen commands have no default there.
+### NORMAL-mode keys
 
-A scroll press moves to the start of the nearest message or tool block, between a
-quarter and most of the visible screen. Hold the key to keep scrolling. Scrolling back
-stops following new output; scroll to the end to follow it again.
+| Key                 | Command                     | Action                                            |
+| ------------------- | --------------------------- | ------------------------------------------------- |
+| `j` / `k`           | `thread.scrollDown` / `Up`  | Scroll to the next or previous message or block   |
+| `d` / `u`           | `thread.scrollHalfPage…`    | Scroll forward or back half a screen              |
+| `ctrl+d` / `ctrl+u` | `thread.scrollHalfPage…`    | The same, on macOS                                |
+| `gg`                | `thread.scrollToTop`        | Jump to the start of the thread                   |
+| `G`                 | `thread.scrollToBottom`     | Jump to the end and follow new output again       |
+| `l`                 | `thread.openSubagent`       | Open a subagent's thread                          |
+| `h`                 | `thread.openParent`         | Return to the thread that started this one        |
+| `J` / `K`           | `thread.nextInProject` / …  | Next or previous thread in this project, wrapping |
+| `L` / `H`           | `project.next` / `previous` | Next or previous project, at its newest thread    |
+| `1`–`9`             | `thread.jump.1`–`9`         | Open the first nine sidebar entries               |
+| `/`                 | `chat.find`                 | Find in the current thread                        |
+| `:`                 | `commandPalette.toggle`     | Open the command palette                          |
+| `;`                 | `vim.leader`                | Start a leader key (below)                        |
+| `i`, `a`, `Enter`   | `composer.focus`            | Focus the composer (INSERT)                       |
 
-`thread.openSubagent` opens the subagent card that has keyboard focus. Otherwise it
-opens the lowest card on screen, which is usually the latest one. With no card on
-screen, it opens the latest subagent in the thread. To open a different card, scroll
-until it is the lowest one on screen, or Tab to it and press the shortcut.
+Scrolling back stops following new output; `G`, or scrolling to the end, follows it again.
+A scroll press moves to the start of the nearest message or tool block, between a quarter
+and most of the visible screen. Hold the key to keep scrolling.
 
-`thread.openParent` returns from a subagent, side chat, or delegated thread to its
-parent. In a top-level thread it does nothing, so `ctrl+h` keeps its usual meaning.
+`l` opens the subagent card that has keyboard focus. Otherwise it opens the lowest card on
+screen, which is usually the latest one. With no card on screen, it opens the latest subagent
+in the thread. `h` returns from a subagent, side chat, or delegated thread to its parent.
 
-These shortcuts work while the composer has focus. They do not run in a terminal,
-a browser preview, or another text field. In macOS text fields, `ctrl+h` deletes
-backward, `ctrl+k` deletes to the end of the line, and `ctrl+d` deletes forward. In
-the composer, those keys keep their editing meaning unless the edit would do nothing:
-`ctrl+h` navigates when the caret is at the very start, and `ctrl+k` and `ctrl+d`
-navigate when the caret is at the very end. An empty composer counts as both.
-`ctrl+j`, `ctrl+u`, and `ctrl+l` always navigate.
+`J`, `K`, `L`, and `H` need project folders in the sidebar. `1`–`9` count a closed project
+folder as one stop that opens it. `mod+1`–`mod+9` and `mod+shift+]` / `mod+shift+[` still work.
+When a question card in the composer offers numbered options, `1`–`9` answer it instead.
+
+### Leader key
+
+Press `;`, then one key. A panel lists the keys while it waits; it closes after a few seconds
+or on `Esc`.
+
+| Keys | Action                       | Keys | Action                |
+| ---- | ---------------------------- | ---- | --------------------- |
+| `;n` | New thread in this project   | `;o` | Open file             |
+| `;N` | New thread without a project | `;g` | Search project files  |
+| `;s` | Toggle the sidebar           | `;f` | Find in thread        |
+| `;d` | Toggle the diff              | `;m` | Choose a model        |
+| `;r` | Toggle the right panel       | `;c` | Copy thread reference |
+| `;t` | Toggle the terminal          | `;u` | Usage                 |
+| `;b` | Toggle the browser preview   | `;,` | Settings              |
+| `;p` | Command palette              | `;?` | Show every vim key    |
+
+Each leader key runs the same command as its normal shortcut.
+
+### Rebind vim keys
+
+The single NORMAL-mode keys are ordinary keybindings with the `vimNormal` condition, listed in
+**Settings → Keybindings**. Change, unassign, or add them there or in `keybindings.json`:
+
+```json
+{ "key": "space", "command": "vim.leader", "when": "vimNormal" }
+```
+
+`vimNormal` is true only with vim mode on and the keyboard in NORMAL mode, so such bindings
+never fire while you type. Customizing a command replaces all of its default shortcuts,
+including its vim key. The `gg` sequence and the keys after the leader are fixed in this version.
 
 ## Copy pull request references
 
@@ -179,12 +212,12 @@ Join modifiers and a key with `+`, such as `mod+shift+d` or `ctrl+l`.
 
 Available context keys are `terminalFocus`, `terminalOpen`, `previewFocus`,
 `previewOpen`, `rightPanelOpen`, `modelPickerOpen`, `usagePageOpen`, `composerFocus`,
-`draftThreadRoute`, `turnRunning`, `editableFocus`, `isWeb`, `isDesktop`, and `isMac`.
+`draftThreadRoute`, `turnRunning`, `editableFocus`, `vimNormal`, `isWeb`, `isDesktop`, and `isMac`.
 In a thread, `rightPanelOpen` is true while its right panel is open; the default
 `mod+t` uses it to open the panel's new-tab menu.
 `draftThreadRoute` is true on a draft thread, including a restored draft, until it is first sent.
 `editableFocus` is true while a text field, the composer, or another editor has
-the keyboard. `isMac` is true on macOS and iPadOS. `isWeb` is true in a browser tab. `isDesktop` is true in the
+the keyboard. `vimNormal` is true in [vim mode](#vim-mode)'s NORMAL mode. `isMac` is true on macOS and iPadOS. `isWeb` is true in a browser tab. `isDesktop` is true in the
 desktop app. Unknown keys evaluate to `false`.
 
 `mod+1` through `mod+9` jump to the first nine threads, and to models while the
