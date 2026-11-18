@@ -2641,13 +2641,3 @@ code {
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }
-
-/* Vim mode rings the pane NORMAL-mode keys act on (vim/vimPanes.ts sets data-vim-pane). */
-:root[data-vim-pane="sidebar"] [data-workspace-area="sidebar"],
-:root[data-vim-pane="thread"]
-  [data-workspace-area="conversation"]:not([data-workspace-area="panel"] *),
-:root[data-vim-pane="panel"] [data-workspace-area="panel"],
-:root[data-vim-pane="terminal"] [data-workspace-area="terminal"] {
-  outline: 2px solid color-mix(in srgb, var(--ring) 70%, transparent);
-  outline-offset: -2px;
-}

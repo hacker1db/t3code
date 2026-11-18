@@ -417,11 +417,6 @@ export function moveWorkspaceFocus(direction: 1 | -1, fromArea?: string): boolea
   return controller?.move(direction, fromArea) ?? false;
 }
 
-/** Focuses a visible area now, by name, restoring its last focused control. False if none. */
-export function focusWorkspaceArea(name: string, selector?: string): boolean {
-  return controller?.focus(name, true, selector) ?? false;
-}
-
 /** Explicit user actions request focus after React has committed the destination. */
 export function requestWorkspaceFocus(target: WorkspaceFocusTarget) {
   focusRequestVersion++;

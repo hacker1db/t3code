@@ -8,7 +8,7 @@ import type {
 } from "@pierre/diffs";
 import type { CodeViewHandle, CodeViewProps } from "@pierre/diffs/react";
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode, type Ref } from "react";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { fnv1a32, resolveFileDiffPath, resolveFileDiffPreviousPath } from "~/lib/diffRendering";
@@ -21,7 +21,6 @@ import {
 import { nextFileCommentId } from "../files/fileCommentAnnotations";
 import { DiffCommentAnnotation } from "./DiffCommentAnnotation";
 import { StyledDiffCodeView, type StyledDiffCodeViewOptions } from "./StyledDiffCodeView";
-import { type DiffVimActions, useDiffVimNavigation } from "./useDiffVimNavigation";
 
 interface DiffCommentAnnotationEntry {
   id: string;
@@ -88,7 +87,7 @@ interface AnnotatableCodeViewProps {
   sectionTitle: string;
   composerDraftTarget: ScopedThreadRef | DraftId;
   options: StyledDiffCodeViewOptions<DiffCommentAnnotationGroup>;
-  viewerRef?: (handle: AnnotatableCodeViewHandle | null) => void;
+  viewerRef?: Ref<AnnotatableCodeViewHandle>;
   onScroll?: CodeViewProps<DiffCommentAnnotationGroup, undefined>["onScroll"];
   className?: string;
   renderCodeViewFooter?: () => ReactNode;
@@ -101,8 +100,6 @@ interface AnnotatableCodeViewProps {
     collapsed: boolean,
   ) => ReactNode;
   onFileCollapsedChange: (fileKey: string, collapsed: boolean) => void;
-  /** Turns on vim mode's keys for this viewer (see `useDiffVimNavigation`). */
-  vimActions?: DiffVimActions;
 }
 
 interface DiffSelectionContext {
@@ -128,7 +125,6 @@ export function AnnotatableCodeView({
   renderHeaderFilenameSuffix,
   renderHeaderPrefix,
   onFileCollapsedChange,
-  vimActions,
 }: AnnotatableCodeViewProps) {
   const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
   const removeReviewComment = useComposerDraftStore((store) => store.removeReviewComment);
@@ -262,26 +258,10 @@ export function AnnotatableCodeView({
     });
   };
 
-  const handleRef = useRef<AnnotatableCodeViewHandle | null>(null);
-  const attachHandle = (handle: AnnotatableCodeViewHandle | null) => {
-    handleRef.current = handle;
-    viewerRef?.(handle);
-  };
-  useDiffVimNavigation({
-    handleRef,
-    files,
-    setSelectedLines,
-    beginComment: (fileKey, range) => {
-      const item = items.find((candidate) => candidate.id === fileKey);
-      if (item) beginComment(range, { item });
-    },
-    actions: vimActions,
-  });
-
   return (
     <StyledDiffCodeView<DiffCommentAnnotationGroup>
       key={codeViewKey}
-      viewerRef={attachHandle}
+      {...(viewerRef ? { viewerRef } : {})}
       {...(onScroll ? { onScroll } : {})}
       {...(className ? { className } : {})}
       {...(unsafeCSSExtra ? { unsafeCSSExtra } : {})}

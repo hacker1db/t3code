@@ -13,7 +13,6 @@ import type { ComposerHandleRef } from "../../composerHandleContext";
 import type { BranchToolbarHandle } from "../BranchToolbar";
 import { shouldTypeToFocusComposer } from "./composerFocusRedirect";
 import { composerShortcutCommands } from "./composerShortcuts";
-import { isVimNormalEvent } from "../../vim/vimModeState";
 
 /** Returning false lets the key event through untouched. */
 type ChatShortcutHandler = (context: {
@@ -77,32 +76,33 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     const terminalFocusOwner = getTerminalFocusOwner();
     if (event.defaultPrevented && terminalFocusOwner === null) return;
     const shortcutContext = input.getShortcutContext(event.target);
-
-    if (
-      !inSideChatPane &&
-      !shortcutContext.terminalFocus &&
-      !shortcutContext.modelPickerOpen &&
-      // NORMAL mode keeps plain keys as commands instead of typing them into the composer.
-      !isVimNormalEvent(event) &&
-      shouldTypeToFocusComposer(event) &&
-      input.composerRef.current?.insertTextAtEnd(event.key) === true
-    ) {
+    const command = resolveChatShortcutCommand(event, keybindings, input.scriptKeybindings, {
+      context: shortcutContext,
+    });
+    const run =
+      command === null || (inSideChatPane && !SIDE_CHAT_PANE_COMMANDS.has(command))
+        ? undefined
+        : (input.commands[command] ??
+          composerShortcutCommands(input.composerRef, input.branchToolbarRef)[command] ??
+          input.fallback(command));
+    // Commands run before type-to-focus, so a bound plain key such as j/k scrolls the thread.
+    // One that declines (nothing to scroll) still types into the composer.
+    if (run && run({ event, terminalFocusOwner }) !== false) {
       event.preventDefault();
       event.stopPropagation();
       return;
     }
 
-    const command = resolveChatShortcutCommand(event, keybindings, input.scriptKeybindings, {
-      context: shortcutContext,
-    });
-    if (!command || (inSideChatPane && !SIDE_CHAT_PANE_COMMANDS.has(command))) return;
-    const run =
-      input.commands[command] ??
-      composerShortcutCommands(input.composerRef, input.branchToolbarRef)[command] ??
-      input.fallback(command);
-    if (!run || run({ event, terminalFocusOwner }) === false) return;
-    event.preventDefault();
-    event.stopPropagation();
+    if (
+      !inSideChatPane &&
+      !shortcutContext.terminalFocus &&
+      !shortcutContext.modelPickerOpen &&
+      shouldTypeToFocusComposer(event) &&
+      input.composerRef.current?.insertTextAtEnd(event.key) === true
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
   });
   const dismissFind = useEffectEvent((event: KeyboardEvent) => {
     if (

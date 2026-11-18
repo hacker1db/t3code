@@ -46,7 +46,7 @@ interface ThreadNavigationShortcutsInput {
   readonly openParent: (() => void) | null;
 }
 
-/** The vim-style transcript commands: scroll, open a subagent, and return to the parent. */
+/** The transcript commands: scroll, open a subagent, and return to the parent. */
 export function threadNavigationShortcuts(
   input: ThreadNavigationShortcutsInput,
 ): ChatShortcutCommands {

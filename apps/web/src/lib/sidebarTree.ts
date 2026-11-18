@@ -1,63 +1,5 @@
 const ROW = "[data-sidebar-row]";
 
-export type SidebarTreeMove = "ArrowDown" | "ArrowUp" | "Home" | "End" | "ArrowRight" | "ArrowLeft";
-
-function isVisibleSidebarRow(root: HTMLElement, row: HTMLElement): boolean {
-  const hidden = row.closest('[hidden], [inert], [aria-hidden="true"]');
-  // A dialog can temporarily make the whole workspace inert. Keep rows navigable
-  // for its return while still excluding exiting row clones.
-  return (!hidden || !root.contains(hidden)) && !row.matches(":disabled");
-}
-
-/** The rows a keyboard user can reach, in screen order. */
-export function visibleSidebarRows(root: HTMLElement): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>(ROW)).filter((row) =>
-    isVisibleSidebarRow(root, row),
-  );
-}
-
-/** Reveals and focuses a row without scrolling its list past it. */
-export function focusSidebarRow(row: HTMLElement): void {
-  // Revealing before focusing also materializes content-visibility:auto descendants.
-  row.scrollIntoView({ block: "nearest" });
-  row.focus({ preventScroll: true });
-}
-
-/**
- * One tree move from `row`, shared by the arrow keys and vim mode's h/j/k/l. Right and Left
- * expand or collapse a folder row before they move into or out of it. The row to focus, if any.
- */
-export function sidebarTreeTarget(
-  rows: ReadonlyArray<HTMLElement>,
-  row: HTMLElement,
-  move: SidebarTreeMove,
-): HTMLElement | undefined {
-  const index = rows.indexOf(row);
-  if (index < 0) return undefined;
-  switch (move) {
-    case "ArrowDown":
-      return rows[Math.min(index + 1, rows.length - 1)];
-    case "ArrowUp":
-      return rows[Math.max(index - 1, 0)];
-    case "Home":
-      return rows[0];
-    case "End":
-      return rows.at(-1);
-    case "ArrowRight":
-      if (row.getAttribute("aria-expanded") === "false") {
-        row.click();
-        return undefined;
-      }
-      return rows.find((candidate) => candidate.dataset.sidebarParent === row.dataset.sidebarRow);
-    case "ArrowLeft":
-      if (row.getAttribute("aria-expanded") === "true") {
-        row.click();
-        return undefined;
-      }
-      return rows.find((candidate) => candidate.dataset.sidebarRow === row.dataset.sidebarParent);
-  }
-}
-
 /** Ref callback for a sidebar list; installs its keyboard navigation and returns its cleanup. */
 export function attachSidebarTree(element: HTMLElement | null) {
   return element ? installSidebarTree(element) : undefined;
@@ -74,8 +16,14 @@ export function installSidebarTree(root: HTMLElement) {
   let ownsFocus = false;
   let contextMenuRow: HTMLElement | undefined;
 
-  const isVisibleRow = (row: HTMLElement) => isVisibleSidebarRow(root, row);
-  const visibleRows = () => visibleSidebarRows(root);
+  const isVisibleRow = (row: HTMLElement) => {
+    const hidden = row.closest('[hidden], [inert], [aria-hidden="true"]');
+    // A dialog can temporarily make the whole workspace inert. Keep rows navigable
+    // for its return while still excluding exiting row clones.
+    return (!hidden || !root.contains(hidden)) && !row.matches(":disabled");
+  };
+  const visibleRows = () =>
+    Array.from(root.querySelectorAll<HTMLElement>(ROW)).filter(isVisibleRow);
 
   const ownerRow = (element: HTMLElement) => {
     const row = element.closest<HTMLElement>(ROW);
@@ -84,6 +32,12 @@ export function installSidebarTree(root: HTMLElement) {
     return linked
       ? root.querySelector<HTMLElement>(`[data-sidebar-row="${CSS.escape(linked)}"]`)
       : null;
+  };
+
+  const focusRow = (row: HTMLElement) => {
+    // Revealing before focusing also materializes content-visibility:auto descendants.
+    row.scrollIntoView({ block: "nearest" });
+    row.focus({ preventScroll: true });
   };
 
   // A row that moves shelves remounts and drops focus to the body; follow it.
@@ -151,15 +105,44 @@ export function installSidebarTree(root: HTMLElement) {
     )
       return;
     if (!(row instanceof HTMLElement) || !row.matches(ROW)) return;
-    const move = event.key as SidebarTreeMove;
-    // Row handlers own Enter, Space, F2 rename, and the context menu.
-    if (!["ArrowDown", "ArrowUp", "Home", "End", "ArrowRight", "ArrowLeft"].includes(move)) return;
     const rows = visibleRows();
-    if (!rows.includes(row)) return;
-    const target = sidebarTreeTarget(rows, row, move);
+    const index = rows.indexOf(row);
+    if (index < 0) return;
+    let target: HTMLElement | undefined;
+    switch (event.key) {
+      case "ArrowDown":
+        target = rows[Math.min(index + 1, rows.length - 1)];
+        break;
+      case "ArrowUp":
+        target = rows[Math.max(index - 1, 0)];
+        break;
+      case "Home":
+        target = rows[0];
+        break;
+      case "End":
+        target = rows.at(-1);
+        break;
+      case "ArrowRight":
+        if (row.getAttribute("aria-expanded") === "false") row.click();
+        else
+          target = rows.find(
+            (candidate) => candidate.dataset.sidebarParent === row.dataset.sidebarRow,
+          );
+        break;
+      case "ArrowLeft":
+        if (row.getAttribute("aria-expanded") === "true") row.click();
+        else
+          target = rows.find(
+            (candidate) => candidate.dataset.sidebarRow === row.dataset.sidebarParent,
+          );
+        break;
+      // Row handlers own Enter, Space, F2 rename, and the context menu.
+      default:
+        return;
+    }
     event.preventDefault();
     event.stopPropagation();
-    if (target) focusSidebarRow(target);
+    if (target) focusRow(target);
   };
   const onKeyUp = (event: KeyboardEvent) => {
     if (!contextMenuRow || (event.key !== "ContextMenu" && event.key !== "F10")) return;
