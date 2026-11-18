@@ -55,37 +55,32 @@ type WhenToken =
   | { type: "rparen" };
 
 /**
- * Vim mode's NORMAL-mode keys: plain keys that run only while `vimNormal` is true, that is
- * with vim mode on and the keyboard outside text fields, terminals, previews and menus.
- * Multi-key sequences (`gg`) and the leader key's follow-ups live in the web client.
+ * Plain keys that scroll the thread. They run only while `timelineKeys` is true, that is with
+ * the keyboard outside text fields, terminals, previews, menus and dialogs, so typing is safe.
  */
-const VIM_NORMAL_WHEN = "vimNormal";
-const VIM_NORMAL_KEYBINDINGS = [
+const TIMELINE_KEYS_WHEN = "timelineKeys";
+const TIMELINE_KEYBINDINGS = [
   ["j", "thread.scrollDown"],
   ["k", "thread.scrollUp"],
   ["d", "thread.scrollHalfPageDown"],
   ["u", "thread.scrollHalfPageUp"],
+  ["g", "thread.scrollToTop"],
   ["shift+g", "thread.scrollToBottom"],
-  ["l", "thread.openSubagent"],
-  ["h", "thread.openParent"],
-  ["shift+j", "thread.nextInProject"],
-  ["shift+k", "thread.previousInProject"],
-  ["shift+l", "project.next"],
-  ["shift+h", "project.previous"],
-  ["/", "chat.find"],
-  ["shift+;", "commandPalette.toggle"],
-  [";", "vim.leader"],
-  ["i", "composer.focus"],
-  ["a", "composer.focus"],
-  ["enter", "composer.focus"],
 ] as const satisfies ReadonlyArray<readonly [string, KeybindingRule["command"]]>;
 
-/** Vim mode's pane moves; see `vim/vimPanes.ts` in the web client. */
-const PANE_FOCUS_KEYBINDINGS = [
-  ["h", "pane.focusLeft"],
-  ["j", "pane.focusDown"],
-  ["k", "pane.focusUp"],
-  ["l", "pane.focusRight"],
+const THREAD_LINK_NAVIGATION_WHEN =
+  "!terminalFocus && !previewFocus && (!editableFocus || composerFocus)";
+const THREAD_LINK_NAVIGATION_KEYBINDINGS = [
+  ["l", "thread.openSubagent"],
+  ["h", "thread.openParent"],
+] as const satisfies ReadonlyArray<readonly [string, KeybindingRule["command"]]>;
+
+const PROJECT_NAVIGATION_WHEN = "!terminalFocus && !previewFocus";
+const PROJECT_NAVIGATION_KEYBINDINGS = [
+  ["j", "thread.nextInProject"],
+  ["k", "thread.previousInProject"],
+  ["l", "project.next"],
+  ["h", "project.previous"],
 ] as const satisfies ReadonlyArray<readonly [string, KeybindingRule["command"]]>;
 
 export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
@@ -178,21 +173,23 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
     command,
     when: "modelPickerOpen && isDesktop",
   })),
-  // After the chords above, so NORMAL mode wins the plain keys; Usage's own letters follow.
-  ...VIM_NORMAL_KEYBINDINGS.map(([key, command]) => ({ key, command, when: VIM_NORMAL_WHEN })),
-  // On Windows and Linux Ctrl is `mod` (diff, usage), so the vim half-page chords are macOS only.
-  { key: "ctrl+d", command: "thread.scrollHalfPageDown", when: `isMac && ${VIM_NORMAL_WHEN}` },
-  { key: "ctrl+u", command: "thread.scrollHalfPageUp", when: `isMac && ${VIM_NORMAL_WHEN}` },
-  ...THREAD_JUMP_KEYBINDING_COMMANDS.map((command, index) => ({
-    key: `${index + 1}`,
-    command,
-    when: VIM_NORMAL_WHEN,
-  })),
-  // Pane moves, like tmux or vim windows: Ctrl on macOS, Alt elsewhere, where Ctrl is `mod`.
-  ...PANE_FOCUS_KEYBINDINGS.flatMap(([letter, command]) => [
-    { key: `ctrl+${letter}`, command, when: `isMac && ${VIM_NORMAL_WHEN}` },
-    { key: `alt+${letter}`, command, when: `!isMac && ${VIM_NORMAL_WHEN}` },
+  // Ctrl on macOS, where it is free of Command chords; elsewhere Ctrl is `mod`, so Alt.
+  // shift+j/k walk threads inside the current project, shift+l/h walk projects.
+  ...PROJECT_NAVIGATION_KEYBINDINGS.flatMap(([letter, command]) => [
+    { key: `ctrl+shift+${letter}`, command, when: `isMac && ${PROJECT_NAVIGATION_WHEN}` },
+    { key: `alt+shift+${letter}`, command, when: `!isMac && ${PROJECT_NAVIGATION_WHEN}` },
   ]),
+  // l opens a subagent, h returns to the parent. The handlers pass a key back to the composer
+  // when the chord would edit its text (see ChatView's thread navigation commands).
+  ...THREAD_LINK_NAVIGATION_KEYBINDINGS.flatMap(([letter, command]) => [
+    { key: `ctrl+${letter}`, command, when: `isMac && ${THREAD_LINK_NAVIGATION_WHEN}` },
+    { key: `alt+${letter}`, command, when: `!isMac && ${THREAD_LINK_NAVIGATION_WHEN}` },
+  ]),
+  // After the chords above, so these win the plain keys; Usage's own letters follow.
+  ...TIMELINE_KEYBINDINGS.map(([key, command]) => ({ key, command, when: TIMELINE_KEYS_WHEN })),
+  // On Windows and Linux Ctrl is `mod` (diff, usage), so the half-page chords are macOS only.
+  { key: "ctrl+d", command: "thread.scrollHalfPageDown", when: `isMac && ${TIMELINE_KEYS_WHEN}` },
+  { key: "ctrl+u", command: "thread.scrollHalfPageUp", when: `isMac && ${TIMELINE_KEYS_WHEN}` },
   { key: "c", command: "usage.cost", when: "usagePageOpen" },
   { key: "t", command: "usage.tokens", when: "usagePageOpen" },
   { key: "l", command: "usage.limits", when: "usagePageOpen" },

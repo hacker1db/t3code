@@ -25,7 +25,6 @@ to see the changes.
 The Plans page shows the whole library full screen, like the Pull requests page.
 
 - From the command palette, run **Open plans**.
-- With vim mode on, press `;P`.
 - Bind `plans.open` in **Settings → Keybindings**. It has no default shortcut.
 
 Search matches titles, IDs, and tags, and takes qualifiers: `status:active`,

@@ -75,15 +75,7 @@ import {
   whenNodeRemoveLabel,
 } from "./KeybindingsSettings.logic";
 import { SettingsGroup } from "./SettingsGroup";
-import {
-  SettingResetButton,
-  SettingsPageContainer,
-  SettingsRow,
-  SettingsSection,
-} from "./settingsLayout";
-import { useClientSettings, useUpdatePrimarySettings } from "../../hooks/useSettings";
-import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
-import { Switch } from "../ui/switch";
+import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { keybindingSearchAnchorId, searchableSetting } from "./settingsSearch";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -1367,34 +1359,6 @@ function useKeybindingCatalog() {
   };
 }
 
-function VimModeSetting() {
-  const enabled = useClientSettings((settings) => settings.vimModeEnabled);
-  const updateSettings = useUpdatePrimarySettings();
-  return (
-    <SettingsRow
-      {...searchableSetting("vim-mode")}
-      description="Outside text fields, plain keys move through threads (j, k, gg, G) and ; opens a leader menu. Escape leaves the composer; i focuses it again."
-      resetAction={
-        enabled === DEFAULT_CLIENT_SETTINGS.vimModeEnabled ? null : (
-          <SettingResetButton
-            label="vim mode"
-            onClick={() =>
-              updateSettings({ vimModeEnabled: DEFAULT_CLIENT_SETTINGS.vimModeEnabled })
-            }
-          />
-        )
-      }
-      control={
-        <Switch
-          checked={enabled}
-          onCheckedChange={(checked) => updateSettings({ vimModeEnabled: Boolean(checked) })}
-          aria-label="Vim mode"
-        />
-      }
-    />
-  );
-}
-
 export function KeybindingsSettingsPanel() {
   const { environment: primaryEnvironment, connectedEnvironments } = useSettingsScope();
   const canOpenKeybindingsFile = useEnvironmentScope(
@@ -1595,7 +1559,6 @@ export function KeybindingsSettingsPanel() {
             <TooltipPopup side="top">Open keybindings.json</TooltipPopup>
           </Tooltip>
         </div>
-        <VimModeSetting />
       </SettingsSection>
 
       {!canWriteSettings ? (

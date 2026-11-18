@@ -207,8 +207,6 @@ import {
   composerKeepsEditingKey,
   threadNavigationShortcuts,
 } from "./chat/threadNavigationShortcuts";
-import { isInteractiveElement } from "../vim/vimModeState";
-import { VimModeIndicator } from "../vim/VimModeOverlay";
 import { cn } from "~/lib/utils";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { toastManager } from "./ui/toast";
@@ -2798,11 +2796,6 @@ export default function ChatView(props: ChatViewProps) {
         if (readTimelineScrollNode() === null) return false;
         scrollToEnd(true);
       },
-      "composer.focus": ({ event }) => {
-        // Enter on a focused button or link keeps activating it.
-        if (event.key === "Enter" && isInteractiveElement(event.target)) return false;
-        focusComposerStable();
-      },
       "chat.find": () => {
         if (!isServerThread || serverConfig?.threadFind !== true || activeThreadKey === null)
           return false;
@@ -3635,7 +3628,6 @@ export default function ChatView(props: ChatViewProps) {
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
                     <div className="relative">
-                      {embedded ? null : <VimModeIndicator />}
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host
                           inert={queuedRunEdit.isSaving}

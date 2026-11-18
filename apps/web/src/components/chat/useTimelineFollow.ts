@@ -325,7 +325,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     unit: TranscriptScrollUnit,
     repeat: boolean,
   ) => keyboardScroller(direction, unit, repeat);
-  /** `gg`: releases follow like scrolling back, then jumps to the first row. */
+  /** Top of thread: releases follow like scrolling back, then jumps to the first row. */
   const scrollToStart = () => {
     const list = legendListRef.current;
     if (!list) return false;

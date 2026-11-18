@@ -25,7 +25,8 @@ import {
 } from "@t3tools/contracts";
 import { type ReviewCommentContext } from "../../reviewCommentContext";
 import { composerTargetKey } from "../../composerDraftStore";
-import { markComposerEscapeHandled } from "../../vim/vimModeState";
+import { resolveShortcutCommand } from "../../keybindings";
+import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "./composerFocusRedirect";
 import {
   type ComposerListEdit,
   listContinuationForEnter,
@@ -242,12 +243,16 @@ export function composerCommandKeyHandler(input: {
     if (key === "Escape") {
       if (event.isComposing || event.keyCode === 229) return false;
       if (!menuIsActive && promptSuggestion !== null && promptRef.current.length === 0) {
-        markComposerEscapeHandled(event);
         dismissPromptSuggestion();
         return true;
       }
-      if (!menuIsActive) return false;
-      markComposerEscapeHandled(event);
+      if (!menuIsActive) {
+        const context = getShortcutContext(event.target);
+        if (resolveShortcutCommand(event, keybindings, { context }) === null) {
+          leaveComposerOnEscape(event);
+        }
+        return false;
+      }
       dismissComposerTrigger(trigger);
       composerMenuOpenRef.current = false;
       return true;
@@ -307,4 +312,23 @@ export function composerCommandKeyHandler(input: {
   };
 
   return onComposerCommandKey;
+}
+
+const COMPOSER_EDITOR_SELECTOR = '[data-testid="composer-editor"]';
+
+/**
+ * Escape that nothing in the composer used leaves it, keeping the draft, so plain keys such as
+ * j/k reach the thread. An open popover or dialog keeps it. Deferred, so a handler that moves
+ * focus first wins.
+ */
+function leaveComposerOnEscape(event: KeyboardEvent): void {
+  if (event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null) return;
+  const composer =
+    event.target instanceof Element ? event.target.closest(COMPOSER_EDITOR_SELECTOR) : null;
+  if (composer === null) return;
+  setTimeout(() => {
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && composer.contains(focused)) focused.blur();
+  }, 0);
 }

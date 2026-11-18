@@ -34,8 +34,7 @@ import { useFilesystemReadAccess } from "~/state/filesystem";
 import { useOpenInPreferredEditor } from "../editorPreferences";
 import { useFileContextMenuHandler } from "../fileContextMenu";
 import { type DraftId } from "../composerDraftStore";
-import { openDiffFilePrimaryAction, resolveDiffPathForWorkspace } from "../diffFileActions";
-import { useRightPanelStore } from "../rightPanelStore";
+import { openDiffFilePrimaryAction } from "../diffFileActions";
 import { toolCallDiff } from "../lib/toolCallDiff";
 import { useCheckpointDiff, useTurnItemDetail } from "~/state/queries";
 import { revisionedQuery } from "~/state/revisionedQuery";
@@ -765,19 +764,6 @@ export default function DiffPanel({
       },
     });
   };
-  // Vim mode's Enter/o in the diff: the file at the cursor's line, else the usual open action.
-  const openDiffFileAtLine = (filePath: string, line: number) => {
-    const workspacePath = resolveDiffPathForWorkspace({
-      filePath,
-      workspaceRoot: activeCwd,
-      repositoryRoot: diffPathRepositoryRoot,
-    });
-    if (routeThreadRef && workspacePath) {
-      useRightPanelStore.getState().openFile(routeThreadRef, workspacePath, line);
-      return;
-    }
-    openDiffFile(filePath);
-  };
   const toggleDiffFileCollapsed = useStableCallback((fileKey: string) => {
     const file = renderableFileEntries.find((file) => file.fileKey === fileKey);
     if (lazySource && file) requestFile(resolveFileDiffPath(file.fileDiff));
@@ -1475,10 +1461,6 @@ export default function DiffPanel({
                         }
                       : {})}
                     onFileCollapsedChange={setDiffFileCollapsed}
-                    vimActions={{
-                      openFileAtLine: openDiffFileAtLine,
-                      toggleFileCollapsed: toggleDiffFileCollapsed,
-                    }}
                     renderHeaderPrefix={(fileDiff, fileKey, collapsed) => {
                       return (
                         <DiffFileCollapseToggle

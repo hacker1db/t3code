@@ -80,9 +80,16 @@ export const ResolvedKeybindingFromConfig = KeybindingRule.pipe(
   ),
 );
 
+/** A rule as keybindings.json spells it, possibly for a command this build no longer has. */
+interface RetiredKeybinding {
+  readonly key: string;
+  readonly command: string;
+  readonly when?: string | undefined;
+}
+
 // Settings sends replace/remove targets in its own normalized spelling, which can differ from a
 // hand-edited file ("cmd+k" vs "meta+k", "a&&b" vs "a && b"), so compare parsed forms.
-function keybindingRuleIdentity(rule: KeybindingRule): string {
+function keybindingRuleIdentity(rule: RetiredKeybinding): string {
   const shortcut = parseKeybindingShortcut(rule.key);
   const key = (shortcut && encodeShortcut(shortcut)) ?? rule.key;
   if (rule.when === undefined) return JSON.stringify([rule.command, key, null]);
@@ -117,14 +124,73 @@ const LATE_DEFAULT_KEYBINDINGS: ReadonlyArray<{
 const RETIRED_NAV_WHEN = "!terminalFocus && !previewFocus && (!editableFocus || composerFocus)";
 const RETIRED_PROJECT_NAV_WHEN = "!terminalFocus && !previewFocus";
 
+const RETIRED_VIM_NORMAL_WHEN = "vimNormal";
+
+/** The defaults vim mode shipped, all retired with it; see `fork.remove-vim-mode.v1`. */
+const RETIRED_VIM_MODE_KEYBINDINGS: ReadonlyArray<RetiredKeybinding> = [
+  ...(
+    [
+      ["j", "thread.scrollDown"],
+      ["k", "thread.scrollUp"],
+      ["d", "thread.scrollHalfPageDown"],
+      ["u", "thread.scrollHalfPageUp"],
+      ["shift+g", "thread.scrollToBottom"],
+      ["l", "thread.openSubagent"],
+      ["h", "thread.openParent"],
+      ["shift+j", "thread.nextInProject"],
+      ["shift+k", "thread.previousInProject"],
+      ["shift+l", "project.next"],
+      ["shift+h", "project.previous"],
+      ["/", "chat.find"],
+      ["shift+;", "commandPalette.toggle"],
+      [";", "vim.leader"],
+      ["i", "composer.focus"],
+      ["a", "composer.focus"],
+      ["enter", "composer.focus"],
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`${n}`, `thread.jump.${n}`] as const),
+    ] as const
+  ).map(([key, command]) => ({ key, command, when: RETIRED_VIM_NORMAL_WHEN })),
+  {
+    key: "ctrl+d",
+    command: "thread.scrollHalfPageDown",
+    when: `isMac && ${RETIRED_VIM_NORMAL_WHEN}`,
+  },
+  {
+    key: "ctrl+u",
+    command: "thread.scrollHalfPageUp",
+    when: `isMac && ${RETIRED_VIM_NORMAL_WHEN}`,
+  },
+  ...(
+    [
+      ["h", "pane.focusLeft"],
+      ["j", "pane.focusDown"],
+      ["k", "pane.focusUp"],
+      ["l", "pane.focusRight"],
+    ] as const
+  ).flatMap(([letter, command]) => [
+    { key: `ctrl+${letter}`, command, when: `isMac && ${RETIRED_VIM_NORMAL_WHEN}` },
+    { key: `alt+${letter}`, command, when: `!isMac && ${RETIRED_VIM_NORMAL_WHEN}` },
+  ]),
+];
+
+/** Commands whose pre-vim chords come back as defaults once vim mode's keys are gone. */
+const RESTORED_NAVIGATION_COMMANDS: ReadonlySet<string> = new Set([
+  "thread.openSubagent",
+  "thread.openParent",
+  "thread.nextInProject",
+  "thread.previousInProject",
+  "project.next",
+  "project.previous",
+]);
+
 /**
  * One-time fork migrations: startup backfill skips defaults for already-bound commands, so new
- * keys for those commands need these. Each removes rules still matching a retired default and
- * adds new defaults whose shortcut the user doesn't already use.
+ * keys for those commands need these. Each removes entries still matching a retired default,
+ * even for a command this build dropped, and adds new defaults whose shortcut is still free.
  */
 const FORK_KEYBINDING_MIGRATIONS: ReadonlyArray<{
   readonly id: string;
-  readonly retire: ReadonlyArray<KeybindingRule>;
+  readonly retire: ReadonlyArray<RetiredKeybinding>;
   readonly add: ReadonlyArray<KeybindingRule>;
 }> = [
   {
@@ -155,32 +221,48 @@ const FORK_KEYBINDING_MIGRATIONS: ReadonlyArray<{
         { key: `alt+shift+${letter}`, command, when: `!isMac && ${RETIRED_PROJECT_NAV_WHEN}` },
       ]),
     ],
+    // Its vim keys are retired below, so only ctrl+tab is left to add.
+    add: DEFAULT_KEYBINDINGS.filter(
+      (rule) => rule.key === "ctrl+tab" || rule.key === "ctrl+shift+tab",
+    ),
+  },
+  {
+    id: "fork.remove-vim-mode.v1",
+    retire: RETIRED_VIM_MODE_KEYBINDINGS,
     add: DEFAULT_KEYBINDINGS.filter(
       (rule) =>
-        (rule.when?.includes("vimNormal") ?? false) ||
-        rule.key === "ctrl+tab" ||
-        rule.key === "ctrl+shift+tab",
+        (rule.when?.includes("timelineKeys") ?? false) ||
+        RESTORED_NAVIGATION_COMMANDS.has(rule.command),
     ),
   },
 ];
 
-function applyForkKeybindingMigrations(
+function isRetiredKeybindingEntry(
+  entry: unknown,
+  retired: ReadonlyArray<RetiredKeybinding>,
+): boolean {
+  if (!Predicate.isObject(entry)) return false;
+  const { key, command, when } = entry;
+  if (typeof key !== "string" || typeof command !== "string") return false;
+  if (when !== undefined && typeof when !== "string") return false;
+  const identity = keybindingRuleIdentity({ key, command, when });
+  return retired.some((rule) => keybindingRuleIdentity(rule) === identity);
+}
+
+function applyForkKeybindingAdditions(
   config: ReadonlyArray<KeybindingRule>,
   pendingIds: ReadonlySet<string>,
   maxCount: number,
 ): ReadonlyArray<KeybindingRule> {
-  let next = [...config];
+  const next = [...config];
   for (const migration of FORK_KEYBINDING_MIGRATIONS) {
     if (!pendingIds.has(migration.id)) continue;
-    next = next.filter(
-      (entry) => !migration.retire.some((retired) => isSameKeybindingRule(entry, retired)),
-    );
     // Never push the user's own rules past the limit; drop additions instead.
     const additions = migration.add
       .filter((rule) => !next.some((entry) => hasSameShortcutContext(entry, rule)))
       .slice(0, Math.max(0, maxCount - next.length));
     // Defaults go first so the user's own rules still win overlapping conditions.
-    next = [...additions, ...next];
+    next.unshift(...additions);
   }
   return next;
 }
@@ -564,6 +646,23 @@ const make = Effect.gen(function* () {
         return;
       }
 
+      // Retire first, on the raw file: a retired default may name a command this build dropped,
+      // which would otherwise count as an invalid entry and hold back every migration.
+      const retired = FORK_KEYBINDING_MIGRATIONS.filter((migration) =>
+        pendingForkMigrationIds.has(migration.id),
+      ).flatMap((migration) => migration.retire);
+      if (retired.length > 0) {
+        const entries = yield* loadWritableCustomKeybindingsConfig().pipe(
+          Effect.orElseSucceed(() => null),
+        );
+        if (entries !== null) {
+          const kept = entries.filter((entry) => !isRetiredKeybindingEntry(entry.value, retired));
+          if (kept.length < entries.length) {
+            yield* writeConfigAtomically(kept.map((entry) => entry.value));
+          }
+        }
+      }
+
       const runtimeConfig = yield* loadRuntimeCustomKeybindingsConfig();
       if (runtimeConfig.issues.length > 0) {
         yield* Effect.logWarning(
@@ -651,7 +750,7 @@ const make = Effect.gen(function* () {
         });
       }
       const backfilled = [...defaultsToAppend, ...customConfig];
-      const migrated = applyForkKeybindingMigrations(
+      const migrated = applyForkKeybindingAdditions(
         backfilled,
         pendingForkMigrationIds,
         MAX_KEYBINDINGS_COUNT,

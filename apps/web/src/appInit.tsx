@@ -59,7 +59,6 @@ import { environmentProjects } from "./state/projects";
 import { primaryServerConfigAtom } from "./state/server";
 import { environmentShell } from "./state/shell";
 import { installChatRouteCommands } from "./shortcuts/chatRouteCommands";
-import { startVimMode } from "./vim/vimMode";
 import { startWorkspaceFocus } from "./lib/workspaceFocus";
 import { startI18n } from "./i18n/runtime";
 import { installCommandPaletteCommands } from "./shortcuts/commandPaletteCommands";
@@ -260,8 +259,6 @@ export function startAppServices(): AppRouter {
   }
 
   installDesktopPasteAsText(window.desktopBridge, window);
-  // First keydown listener, so vim mode claims its leader and sequence keys ahead of the rest.
-  startVimMode();
 
   startClientAppearance();
   startI18n();
