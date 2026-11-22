@@ -1,10 +1,11 @@
 import type { ObsidianVaultMode } from "@t3tools/contracts";
+import { msg, useGT, useMessages } from "gt-react";
 
 import { useObsidianFolderDetected } from "../../obsidianVault";
 import { useProjects } from "../../state/entities";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import {
@@ -16,9 +17,9 @@ import {
 } from "./useScopedSettings";
 
 const OBSIDIAN_VAULT_LABELS: Record<ObsidianVaultMode, string> = {
-  auto: "Auto-detect",
-  on: "On",
-  off: "Off",
+  auto: msg("Auto-detect"),
+  on: msg("On", { $context: "setting state" }),
+  off: msg("Off", { $context: "setting state" }),
 };
 
 function isObsidianVaultMode(value: string | null): value is ObsidianVaultMode {
@@ -27,6 +28,8 @@ function isObsidianVaultMode(value: string | null): value is ObsidianVaultMode {
 
 /** Per project: a switch marking the project as a vault, defaulting to `.obsidian` detection. */
 function ProjectObsidianVaultRow() {
+  const gt = useGT();
+  const searchableSetting = useSearchableSetting();
   const { target } = useSettingsScope();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
@@ -46,13 +49,13 @@ function ProjectObsidianVaultRow() {
   const reason =
     mode === "auto"
       ? detected === null
-        ? "Detected from a .obsidian folder at the project root."
+        ? gt("Detected from a .obsidian folder at the project root.")
         : detected
-          ? "On because the project root has a .obsidian folder."
-          : "Off because the project root has no .obsidian folder."
+          ? gt("On because the project root has a .obsidian folder.")
+          : gt("Off because the project root has no .obsidian folder.")
       : source === "project"
-        ? `Turned ${mode} for this project.`
-        : `Turned ${mode} for every project on this environment.`;
+        ? gt("Turned {mode} for this project.", { mode })
+        : gt("Turned {mode} for every project on this environment.", { mode });
 
   return (
     <SettingsRow
@@ -60,19 +63,22 @@ function ProjectObsidianVaultRow() {
       settingKeys={["obsidianVault"]}
       mixed={mixed}
       {...searchableSetting("obsidian-vault")}
-      description={`Render this project's notes and agent replies as Obsidian does: wikilinks, embeds, callouts, tags, and properties. ${reason}`}
+      description={gt(
+        "Render this project's notes and agent replies as Obsidian does: wikilinks, embeds, callouts, tags, and properties. {reason}",
+        { reason },
+      )}
       resetAction={
         source === "project" ? (
           <SettingResetButton
-            label="Obsidian vault"
-            tooltip="Detect from the .obsidian folder"
+            ariaLabel={gt("Obsidian vault")}
+            tooltip={gt("Detect from the .obsidian folder")}
             onClick={() => clearSettings(["obsidianVault"])}
           />
         ) : null
       }
       control={
         <Switch
-          aria-label="This project is an Obsidian vault"
+          aria-label={gt("This project is an Obsidian vault")}
           mixed={mixed}
           checked={mixed ? false : isVault}
           onCheckedChange={(checked) => updateSettings({ obsidianVault: checked ? "on" : "off" })}
@@ -83,6 +89,9 @@ function ProjectObsidianVaultRow() {
 }
 
 function EnvironmentObsidianVaultRow() {
+  const gt = useGT();
+  const messages = useMessages();
+  const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const mixed = useScopedSettingsMixed(["obsidianVault"]);
@@ -93,12 +102,14 @@ function EnvironmentObsidianVaultRow() {
       settingKeys={["obsidianVault"]}
       mixed={mixed}
       {...searchableSetting("obsidian-vault")}
-      description="Render Obsidian vaults' notes and agent replies as Obsidian does. Auto-detect turns it on for projects with a .obsidian folder. Each project can mark itself as a vault or not in its own settings."
+      description={gt(
+        "Render Obsidian vaults' notes and agent replies as Obsidian does. Auto-detect turns it on for projects with a .obsidian folder. Each project can mark itself as a vault or not in its own settings.",
+      )}
       resetAction={
         settings.obsidianVault !== "auto" ? (
           <SettingResetButton
-            label="Obsidian vault"
-            tooltip="Reset to auto-detect"
+            ariaLabel={gt("Obsidian vault")}
+            tooltip={gt("Reset to auto-detect")}
             onClick={() => updateSettings({ obsidianVault: "auto" })}
           />
         ) : null
@@ -110,17 +121,17 @@ function EnvironmentObsidianVaultRow() {
             if (isObsidianVaultMode(value)) updateSettings({ obsidianVault: value });
           }}
         >
-          <SelectTrigger size="sm" aria-label="Obsidian vault">
+          <SelectTrigger size="sm" aria-label={gt("Obsidian vault")}>
             <SelectValue>
               {(value: string | null) =>
-                isObsidianVaultMode(value) ? OBSIDIAN_VAULT_LABELS[value] : "Mixed"
+                isObsidianVaultMode(value) ? messages(OBSIDIAN_VAULT_LABELS[value]) : gt("Mixed")
               }
             </SelectValue>
           </SelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             {(["auto", "on", "off"] as const).map((mode) => (
               <SelectItem key={mode} value={mode}>
-                {OBSIDIAN_VAULT_LABELS[mode]}
+                {messages(OBSIDIAN_VAULT_LABELS[mode])}
               </SelectItem>
             ))}
           </SelectPopup>

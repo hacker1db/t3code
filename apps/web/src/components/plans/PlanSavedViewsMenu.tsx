@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { BookmarkIcon, CheckIcon, ChevronDownIcon, PlusIcon } from "lucide-react";
 import { useId, useState } from "react";
 
@@ -33,6 +34,7 @@ export function PlanSavedViewsMenu({
   preferences: PlanListPreferences;
   onApply: (preferences: PlanListPreferences) => void;
 }) {
+  const gt = useGT();
   const [views, setViews] = useLocalStorage(
     PLAN_SAVED_VIEWS_KEY,
     EMPTY_PLAN_SAVED_VIEWS,
@@ -62,9 +64,9 @@ export function PlanSavedViewsMenu({
   return (
     <>
       <Menu>
-        <MenuTrigger render={<Button variant="outline" />} aria-label="Saved plan views">
+        <MenuTrigger render={<Button variant="outline" />} aria-label={gt("Saved plan views")}>
           <BookmarkIcon aria-hidden className="size-4" />
-          <span className="max-w-40 truncate">{current?.name ?? "Views"}</span>
+          <span className="max-w-40 truncate">{current?.name ?? gt("Views")}</span>
           <ChevronDownIcon aria-hidden className="size-3 shrink-0" />
         </MenuTrigger>
         <MenuPopup align="start">
@@ -77,12 +79,12 @@ export function PlanSavedViewsMenu({
           {views.length > 0 ? <MenuSeparator /> : null}
           <MenuItem onClick={() => setEditor({ name: "" })}>
             <PlusIcon aria-hidden />
-            Save current view…
+            <T>Save current view…</T>
           </MenuItem>
           {current ? (
             <>
               <MenuItem onClick={() => setEditor({ id: current.id, name: current.name })}>
-                Rename view…
+                <T>Rename view…</T>
               </MenuItem>
               <MenuItem
                 variant="destructive"
@@ -90,7 +92,7 @@ export function PlanSavedViewsMenu({
                   setViews((existing) => existing.filter((view) => view.id !== current.id))
                 }
               >
-                Delete view
+                <T>Delete view</T>
               </MenuItem>
             </>
           ) : null}
@@ -106,36 +108,42 @@ export function PlanSavedViewsMenu({
             }}
           >
             <DialogHeader>
-              <DialogTitle>{editor?.id ? "Rename plan view" : "Save plan view"}</DialogTitle>
+              <DialogTitle>
+                {editor?.id ? gt("Rename plan view") : gt("Save plan view")}
+              </DialogTitle>
               <DialogDescription>
-                Saves the search, filters, sort and grouping on this device.
+                <T>Saves the search, filters, sort and grouping on this device.</T>
               </DialogDescription>
             </DialogHeader>
             <DialogPanel>
               <div className="flex flex-col gap-2">
-                <Label htmlFor={inputId}>View name</Label>
+                <Label htmlFor={inputId}>
+                  <T>View name</T>
+                </Label>
                 <Input
                   id={inputId}
                   autoFocus
                   maxLength={80}
                   value={editor?.name ?? ""}
-                  placeholder="In progress for t3code"
+                  placeholder={gt("In progress for t3code")}
                   aria-invalid={duplicate}
                   onChange={(event) =>
                     setEditor((open) => (open ? { ...open, name: event.target.value } : null))
                   }
                 />
                 {duplicate ? (
-                  <p className="text-sm text-destructive-foreground">A view has that name.</p>
+                  <p className="text-sm text-destructive-foreground">
+                    <T>A view has that name.</T>
+                  </p>
                 ) : null}
               </div>
             </DialogPanel>
             <DialogFooter>
               <Button variant="outline" onClick={() => setEditor(null)}>
-                Cancel
+                <T>Cancel</T>
               </Button>
               <Button type="submit" disabled={name.length === 0 || duplicate}>
-                Save
+                <T>Save</T>
               </Button>
             </DialogFooter>
           </form>

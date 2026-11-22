@@ -1,5 +1,8 @@
 import type { PlanSummary } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import { msg } from "gt-react";
+
+import { m, type MessageResolver } from "../../i18n/messages";
 
 const PLAN_STATUS_VALUES = ["active", "completed", "archived", "all"] as const;
 export type PlanStatusValue = (typeof PLAN_STATUS_VALUES)[number];
@@ -208,21 +211,22 @@ export function sortPlans(
   });
 }
 
-export function stageLabel(stage: string | null | undefined): string {
-  if (!stage) return "No stage";
+export function stageLabel(stage: string | null | undefined, resolve: MessageResolver = m): string {
+  if (!stage) return resolve(msg("No stage"));
   const text = stage.replace(/_/g, " ");
   return text.slice(0, 1).toUpperCase() + text.slice(1);
 }
 
 const STATUS_ORDER = ["active", "completed", "archived"];
 const STATUS_LABELS: Record<string, string> = {
-  active: "Active",
-  completed: "Completed",
-  archived: "Archived",
+  active: msg("Active", { $context: "plan status" }),
+  completed: msg("Completed", { $context: "plan status" }),
+  archived: msg("Archived", { $context: "plan status" }),
 };
 
-export function statusLabel(status: string): string {
-  return STATUS_LABELS[status] ?? stageLabel(status);
+export function statusLabel(status: string, resolve: MessageResolver = m): string {
+  const label = STATUS_LABELS[status];
+  return label === undefined ? stageLabel(status, resolve) : resolve(label);
 }
 
 export interface PlanGroup {
@@ -234,8 +238,11 @@ export interface PlanGroup {
 export function groupPlans(
   plans: ReadonlyArray<PlanSummary>,
   group: PlanGroupValue,
+  resolve: MessageResolver = m,
 ): ReadonlyArray<PlanGroup> {
-  if (group === "none") return plans.length === 0 ? [] : [{ key: "all", label: "Plans", plans }];
+  if (group === "none") {
+    return plans.length === 0 ? [] : [{ key: "all", label: resolve(msg("Plans")), plans }];
+  }
   const order: ReadonlyArray<string> = group === "status" ? STATUS_ORDER : PLAN_STAGE_ORDER;
   const buckets = new Map<string, Array<PlanSummary>>();
   for (const plan of plans) {
@@ -252,7 +259,7 @@ export function groupPlans(
     .toSorted(([left], [right]) => rank(left) - rank(right) || left.localeCompare(right))
     .map(([key, bucket]) => ({
       key: key || "none",
-      label: group === "status" ? statusLabel(key) : stageLabel(key),
+      label: group === "status" ? statusLabel(key, resolve) : stageLabel(key, resolve),
       plans: bucket,
     }));
 }

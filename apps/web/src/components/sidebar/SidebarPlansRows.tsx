@@ -1,3 +1,4 @@
+import { T, Var } from "gt-react";
 import { ListChecks } from "lucide-react";
 import { memo } from "react";
 
@@ -55,7 +56,9 @@ export const SidebarPlansRows = memo(function SidebarPlansRows(props: {
           onClick={() => props.onOpenPlan(group, null)}
         >
           <span className="min-w-0 flex-1 truncate">
-            All plans ({active.length} active of {data.plans.length})
+            <T>
+              All plans (<Var>{active.length}</Var> active of <Var>{data.plans.length}</Var>)
+            </T>
           </span>
         </button>
       </li>

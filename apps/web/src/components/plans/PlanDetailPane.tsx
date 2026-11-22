@@ -8,6 +8,7 @@ import {
   type PlanSettableStage,
   type PlanSummary,
 } from "@t3tools/contracts";
+import { msg, T, useGT, useMessages, Var } from "gt-react";
 import {
   ArchiveIcon,
   CheckCircle2Icon,
@@ -28,6 +29,7 @@ import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { readLocalApi } from "~/localApi";
 import { useProjects } from "~/state/entities";
+import { m } from "~/i18n/messages";
 import { useEnvironment } from "~/state/environments";
 import { planDetail, plansServe, plansUpdateLifecycle } from "~/state/plans";
 import { useEnvironmentQuery } from "~/state/query";
@@ -70,7 +72,7 @@ const SETTABLE_STAGES: ReadonlyArray<PlanSettableStage> = [
 ];
 
 const failureMessage = (error: unknown) =>
-  error instanceof Error ? error.message : "An error occurred.";
+  error instanceof Error ? error.message : m(msg("An error occurred."));
 
 /** One plan beside the Plans page list, with Plan Manager's lifecycle actions. */
 export function PlanDetailPane(props: {
@@ -80,6 +82,8 @@ export function PlanDetailPane(props: {
   onClose: () => void;
   onChanged: () => void;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const { environmentId, planId } = props;
   const detail = useEnvironmentQuery(planDetail({ environmentId, input: { id: planId } }));
   const plan = detail.data ?? props.summary;
@@ -96,7 +100,7 @@ export function PlanDetailPane(props: {
   const [confirmArchive, setConfirmArchive] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
   const { copyToClipboard } = useCopyToClipboard({
-    onCopy: () => toastManager.add({ type: "success", title: "Plan id copied", timeout: 1500 }),
+    onCopy: () => toastManager.add({ type: "success", title: gt("Plan id copied"), timeout: 1500 }),
   });
 
   const sections = detail.data ? planSections(detail.data.body) : [];
@@ -118,8 +122,8 @@ export function PlanDetailPane(props: {
     if (!revision) {
       toastManager.add({
         type: "error",
-        title: "Cannot change this plan yet",
-        description: "Its revision has not loaded. Refresh and try again.",
+        title: gt("Cannot change this plan yet"),
+        description: gt("Its revision has not loaded. Refresh and try again."),
       });
       return;
     }
@@ -142,9 +146,11 @@ export function PlanDetailPane(props: {
         error._tag === "PlansRevisionConflictError";
       toastManager.add({
         type: conflict ? "warning" : "error",
-        title: conflict ? "This plan changed since it loaded" : `Could not ${label.toLowerCase()}`,
+        title: conflict
+          ? gt("This plan changed since it loaded")
+          : gt("Could not {action}", { action: label.toLowerCase() }),
         description: conflict
-          ? "Nothing was written. The latest version has been loaded; review it and try again."
+          ? gt("Nothing was written. The latest version has been loaded; review it and try again.")
           : failureMessage(error),
       });
       if (conflict) refreshAll();
@@ -160,7 +166,7 @@ export function PlanDetailPane(props: {
       if (served._tag === "Failure") {
         toastManager.add({
           type: "error",
-          title: "Could not start the Plan Manager dashboard",
+          title: gt("Could not start the Plan Manager dashboard"),
           description: failureMessage(squashAtomCommandFailure(served)),
         });
         return;
@@ -180,7 +186,7 @@ export function PlanDetailPane(props: {
     if (result._tag === "Success") return;
     toastManager.add({
       type: "error",
-      title: "Could not open the plan file",
+      title: gt("Could not open the plan file"),
       description: failureMessage(squashAtomCommandFailure(result)),
     });
   };
@@ -201,7 +207,7 @@ export function PlanDetailPane(props: {
 
   return (
     <aside
-      aria-label="Plan"
+      aria-label={gt("Plan")}
       className="flex min-h-0 w-[min(56rem,55%)] shrink-0 flex-col border-l border-border bg-background"
     >
       <header className="flex flex-col gap-2 border-b border-border/60 px-4 py-3">
@@ -212,13 +218,18 @@ export function PlanDetailPane(props: {
           <Button
             size="icon-xs"
             variant="ghost"
-            aria-label="Refresh plan"
+            aria-label={gt("Refresh plan")}
             onClick={detail.refresh}
             disabled={detail.isPending}
           >
             <RefreshIcon size="sm" refreshing={detail.isPending} />
           </Button>
-          <Button size="icon-xs" variant="ghost" aria-label="Close plan" onClick={props.onClose}>
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            aria-label={gt("Close plan")}
+            onClick={props.onClose}
+          >
             <XIcon />
           </Button>
         </div>
@@ -232,12 +243,22 @@ export function PlanDetailPane(props: {
             <PlanProgressMeter progress={plan.progress} />
             {plan.updated ? (
               <span>
-                Updated <RelativeTime timestamp={plan.updated} />
+                <T>
+                  Updated{" "}
+                  <Var>
+                    <RelativeTime timestamp={plan.updated} />
+                  </Var>
+                </T>
               </span>
             ) : null}
             {plan.created ? (
               <span>
-                · Created <RelativeTime timestamp={plan.created} />
+                <T>
+                  · Created{" "}
+                  <Var>
+                    <RelativeTime timestamp={plan.created} />
+                  </Var>
+                </T>
               </span>
             ) : null}
             <span className="font-mono">· {plan.id}</span>
@@ -250,7 +271,7 @@ export function PlanDetailPane(props: {
               disabled={!canWrite || busy !== null || !detail.data}
             >
               <CircleDotIcon className="size-3.5" />
-              Status
+              <T>Status</T>
               <ChevronDownIcon className="size-3" />
             </MenuTrigger>
             <MenuPopup align="start">
@@ -259,21 +280,21 @@ export function PlanDetailPane(props: {
                 onClick={() =>
                   void runLifecycle(
                     { kind: "status", status: "active" },
-                    archived ? "Restore to active" : "Mark active",
+                    archived ? gt("Restore to active") : gt("Mark active"),
                   )
                 }
               >
                 <RotateCcwIcon />
-                {archived ? "Restore to active" : "Mark active"}
+                {archived ? gt("Restore to active") : gt("Mark active")}
               </MenuItem>
               <MenuItem
                 disabled={plan?.status === "completed"}
                 onClick={() =>
-                  void runLifecycle({ kind: "status", status: "completed" }, "Mark completed")
+                  void runLifecycle({ kind: "status", status: "completed" }, gt("Mark completed"))
                 }
               >
                 <CheckCircle2Icon />
-                Mark completed
+                <T>Mark completed</T>
               </MenuItem>
             </MenuPopup>
           </Menu>
@@ -283,21 +304,26 @@ export function PlanDetailPane(props: {
               disabled={!canWrite || busy !== null || !detail.data}
             >
               <WorkflowIcon className="size-3.5" />
-              Stage
+              <T>Stage</T>
               <ChevronDownIcon className="size-3" />
             </MenuTrigger>
             <MenuPopup align="start">
               <MenuGroup>
-                <MenuGroupLabel>Move to stage</MenuGroupLabel>
+                <MenuGroupLabel>
+                  <T>Move to stage</T>
+                </MenuGroupLabel>
                 {SETTABLE_STAGES.map((stage) => (
                   <MenuItem
                     key={stage}
                     disabled={plan?.stage === stage}
                     onClick={() =>
-                      void runLifecycle({ kind: "stage", stage }, `Move to ${stageLabel(stage)}`)
+                      void runLifecycle(
+                        { kind: "stage", stage },
+                        gt("Move to {stage}", { stage: stageLabel(stage, messages) }),
+                      )
                     }
                   >
-                    {stageLabel(stage)}
+                    {stageLabel(stage, messages)}
                   </MenuItem>
                 ))}
               </MenuGroup>
@@ -310,7 +336,7 @@ export function PlanDetailPane(props: {
             onClick={() => setConfirmArchive(true)}
           >
             <ArchiveIcon className="size-3.5" />
-            Archive
+            <T>Archive</T>
           </Button>
           <span className="mx-1 h-4 w-px bg-border" aria-hidden />
           <Menu>
@@ -319,14 +345,16 @@ export function PlanDetailPane(props: {
               disabled={!plan || liveProjects.length === 0}
             >
               <MessageSquarePlusIcon className="size-3.5" />
-              Start thread
+              <T>Start thread</T>
               <ChevronDownIcon className="size-3" />
             </MenuTrigger>
             <MenuPopup align="start" className="max-h-80">
               {suggested ? (
                 <>
                   <MenuGroup>
-                    <MenuGroupLabel>Named in this plan</MenuGroupLabel>
+                    <MenuGroupLabel>
+                      <T>Named in this plan</T>
+                    </MenuGroupLabel>
                     <MenuItem onClick={() => void startThread(suggested)}>
                       {suggested.title}
                     </MenuItem>
@@ -348,7 +376,7 @@ export function PlanDetailPane(props: {
             disabled={!plan || availableEditors.length === 0}
           >
             <FileTextIcon className="size-3.5" />
-            Open file
+            <T>Open file</T>
           </Button>
           <Button
             size="xs"
@@ -358,23 +386,23 @@ export function PlanDetailPane(props: {
             aria-busy={busy === "dashboard"}
           >
             <ExternalLinkIcon className="size-3.5" />
-            Open in Plan Manager
+            <T>Open in Plan Manager</T>
           </Button>
           <Button size="xs" variant="ghost" onClick={() => copyToClipboard(planId, undefined)}>
             <CopyIcon className="size-3.5" />
-            Copy id
+            <T>Copy id</T>
           </Button>
         </div>
         {canWrite ? null : (
           <p className="text-2xs text-muted-foreground">
-            Status, stage and archive need file write access on this environment.
+            <T>Status, stage and archive need file write access on this environment.</T>
           </p>
         )}
       </header>
       <div className="flex min-h-0 flex-1">
         {sections.length > 1 ? (
           <nav
-            aria-label="Plan sections"
+            aria-label={gt("Plan sections")}
             className="hidden w-52 shrink-0 overflow-y-auto border-r border-border/60 py-3 text-xs @5xl/plans:block"
           >
             {sections.map((section, index) => (
@@ -402,11 +430,13 @@ export function PlanDetailPane(props: {
           ) : detail.error !== null ? (
             <Empty>
               <EmptyHeader>
-                <EmptyTitle>Could not load this plan</EmptyTitle>
+                <EmptyTitle>
+                  <T>Could not load this plan</T>
+                </EmptyTitle>
                 <EmptyDescription>{detail.error}</EmptyDescription>
               </EmptyHeader>
               <Button size="sm" variant="outline" onClick={detail.refresh}>
-                Retry
+                <T>Retry</T>
               </Button>
             </Empty>
           ) : (
@@ -419,23 +449,31 @@ export function PlanDetailPane(props: {
       <AlertDialog open={confirmArchive} onOpenChange={setConfirmArchive}>
         <AlertDialogPopup>
           <AlertDialogHeader>
-            <AlertDialogTitle>Archive "{plan?.title ?? planId}"?</AlertDialogTitle>
+            <AlertDialogTitle>
+              <T>
+                Archive "<Var>{plan?.title ?? planId}</Var>"?
+              </T>
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Plan Manager marks it archived and moves the file into the library's archive folder.
-              You can restore it to active later.
+              <T>
+                Plan Manager marks it archived and moves the file into the library's archive folder.
+                You can restore it to active later.
+              </T>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>Cancel</AlertDialogClose>
+            <AlertDialogClose render={<Button variant="outline" />}>
+              <T>Cancel</T>
+            </AlertDialogClose>
             <Button
               variant="destructive"
               disabled={!canWrite || busy !== null}
               onClick={() => {
                 setConfirmArchive(false);
-                void runLifecycle({ kind: "archive" }, "Archive plan");
+                void runLifecycle({ kind: "archive" }, gt("Archive plan"));
               }}
             >
-              Archive
+              <T>Archive</T>
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>

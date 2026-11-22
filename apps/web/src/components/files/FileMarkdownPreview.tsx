@@ -1,4 +1,5 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
+import { useGT } from "gt-react";
 
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
@@ -18,9 +19,10 @@ function ObsidianProperties(props: {
   readonly relativePath: string;
   readonly threadRef: ScopedThreadRef;
 }) {
+  const gt = useGT();
   return (
     <dl
-      aria-label="Properties"
+      aria-label={gt("Properties")}
       className="mb-4 grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-1 border-b border-border/60 pb-3 text-sm"
     >
       {props.properties.map((property) => (

@@ -1,4 +1,5 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
+import { useGT } from "gt-react";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { extractObsidianSection } from "@t3tools/shared/obsidianMarkdown";
 import {
@@ -149,6 +150,7 @@ export function ObsidianWikilink(props: {
   readonly threadRef: ScopedThreadRef | undefined;
   readonly children: ReactNode;
 }) {
+  const gt = useGT();
   if (!props.path) {
     return (
       <Tooltip>
@@ -162,7 +164,9 @@ export function ObsidianWikilink(props: {
         >
           {props.children}
         </TooltipTrigger>
-        <TooltipPopup side="top">{`No note named "${props.target}" in this vault`}</TooltipPopup>
+        <TooltipPopup side="top">
+          {gt('No note named "{target}" in this vault', { target: props.target })}
+        </TooltipPopup>
       </Tooltip>
     );
   }
@@ -217,6 +221,7 @@ export function ObsidianNoteEmbed(props: {
   readonly block: boolean;
   readonly renderNote: (text: string, sourcePath: string) => ReactNode;
 }) {
+  const gt = useGT();
   const depth = use(ObsidianEmbedDepthContext);
   // An embed sharing its paragraph stays a link; a note's blocks cannot sit inside a `<p>`.
   const canEmbed =
@@ -257,12 +262,12 @@ export function ObsidianNoteEmbed(props: {
       {section === null ? (
         <div className="text-xs text-muted-foreground">
           {file.isPending
-            ? "Loading…"
+            ? gt("Loading…")
             : file.error
               ? file.error
               : contents === undefined
                 ? null
-                : `"${props.subpath}" was not found in this note.`}
+                : gt('"{subpath}" was not found in this note.', { subpath: props.subpath })}
         </div>
       ) : (
         <ObsidianEmbedDepthContext value={depth + 1}>

@@ -8,6 +8,7 @@ import {
   type ProjectId,
 } from "@t3tools/contracts";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { msg, T, useGT, useMessages, Var } from "gt-react";
 import {
   CircleDotIcon,
   CircleCheckIcon,
@@ -57,6 +58,7 @@ import { Separator } from "~/components/ui/separator";
 import { SidebarInset } from "~/components/ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { isElectron } from "~/env";
+import type { MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { isTerminalFocused } from "~/lib/terminalFocus";
 import { useEnvironments } from "~/state/environments";
@@ -105,12 +107,22 @@ function getShortcutContext() {
 }
 
 function ItemGlyph({ item }: { item: ProjectBoardItem }) {
+  const gt = useGT();
+  const messages = useMessages();
   const glyph = (() => {
     if (item.kind === "draft") {
-      return { Icon: NotebookPenIcon, tone: "text-muted-foreground", label: "Draft" };
+      return {
+        Icon: NotebookPenIcon,
+        tone: "text-muted-foreground",
+        label: gt("Draft", { $context: "project board item kind" }),
+      };
     }
     if (item.kind === "redacted") {
-      return { Icon: EyeOffIcon, tone: "text-muted-foreground", label: "Hidden" };
+      return {
+        Icon: EyeOffIcon,
+        tone: "text-muted-foreground",
+        label: gt("Hidden", { $context: "project board item kind" }),
+      };
     }
     if (item.kind === "pull-request") {
       const presentation =
@@ -120,26 +132,26 @@ function ItemGlyph({ item }: { item: ProjectBoardItem }) {
       return {
         Icon: presentation.Icon,
         tone: presentation.toneClassName,
-        label: `Pull request, ${presentation.label}`,
+        label: gt("Pull request, {state}", { state: messages(presentation.label) }),
       };
     }
     if (item.state === "open") {
       return {
         Icon: CircleDotIcon,
         tone: PULL_REQUEST_STATE_PRESENTATION.open.toneClassName,
-        label: "Open issue",
+        label: gt("Open issue"),
       };
     }
     return item.stateReason === "not-planned"
       ? {
           Icon: CircleSlashIcon,
           tone: PULL_REQUEST_STATE_PRESENTATION.draft.toneClassName,
-          label: "Closed as not planned",
+          label: gt("Closed as not planned"),
         }
       : {
           Icon: CircleCheckIcon,
           tone: PULL_REQUEST_STATE_PRESENTATION.merged.toneClassName,
-          label: "Closed",
+          label: gt("Closed", { $context: "issue state" }),
         };
   })();
   return (
@@ -164,6 +176,7 @@ function ItemRow({
   compact: boolean;
   onSelect: (item: ProjectBoardItem) => void;
 }) {
+  const gt = useGT();
   const openable = item.url !== null;
   return (
     <div
@@ -188,7 +201,7 @@ function ItemRow({
           number={
             item.number === null ? (
               <span className={PULL_REQUEST_ROW_NUMBER_CLASS}>
-                {item.kind === "draft" ? "Draft" : ""}
+                {item.kind === "draft" ? gt("Draft", { $context: "project board item kind" }) : ""}
               </span>
             ) : (
               <span className={PULL_REQUEST_ROW_NUMBER_CLASS}>#{item.number}</span>
@@ -247,9 +260,12 @@ function SectionHeader({
   section: ProjectBoardSection;
   fieldName: string | null;
 }) {
+  const gt = useGT();
   const label =
     section.option?.name ??
-    (fieldName === null || section.key === "all" ? "Items" : `No ${fieldName}`);
+    (fieldName === null || section.key === "all"
+      ? gt("Items")
+      : gt("No {fieldName}", { fieldName }));
   return (
     <div className="flex items-center gap-2 px-3 pb-1 text-xs font-medium text-muted-foreground/70">
       <span
@@ -306,6 +322,7 @@ function boardFailureState(
   error: string,
   retry: () => void,
   refreshing: boolean,
+  resolve: MessageResolver,
 ): ReactNode {
   const boardError =
     typeof failure === "object" &&
@@ -320,23 +337,32 @@ function boardFailureState(
           <KanbanSquareIcon />
         </EmptyMedia>
         <EmptyHeader>
-          <EmptyTitle>Grant {boardError.requiredScope ?? "read:project"} to read boards</EmptyTitle>
+          <EmptyTitle>
+            <T>
+              Grant <Var>{boardError.requiredScope ?? "read:project"}</Var> to read boards
+            </T>
+          </EmptyTitle>
           <EmptyDescription>
-            GitHub Projects need the <code>{boardError.requiredScope ?? "read:project"}</code>{" "}
-            scope, which a default GitHub CLI sign-in does not have. On the machine running this
-            environment, run <code>gh auth refresh -s read:project</code> (or give the T3 Code
-            GitHub App access to Projects), then refresh.
+            <T>
+              GitHub Projects need the{" "}
+              <code>
+                <Var>{boardError.requiredScope ?? "read:project"}</Var>
+              </code>{" "}
+              scope, which a default GitHub CLI sign-in does not have. On the machine running this
+              environment, run <code>gh auth refresh -s read:project</code> (or give the T3 Code
+              GitHub App access to Projects), then refresh.
+            </T>
           </EmptyDescription>
         </EmptyHeader>
         <Button size="sm" variant="outline" onClick={retry} disabled={refreshing}>
-          Refresh
+          <T>Refresh</T>
         </Button>
       </Empty>
     );
   }
   return (
     <PullRequestsUnavailableState
-      title="Could not load this board"
+      title={resolve(msg("Could not load this board"))}
       error={boardError?.detail ?? error}
       onRetry={retry}
       refreshing={refreshing}
@@ -345,6 +371,8 @@ function boardFailureState(
 }
 
 export function ProjectBoardsPage() {
+  const gt = useGT();
+  const messages = useMessages();
   const navigate = useNavigate({ from: "/project-boards" });
   const search = useSearch({ from: "/_chat/project-boards" });
   const { environments } = useEnvironments();
@@ -433,7 +461,7 @@ export function ProjectBoardsPage() {
         key: readKey,
         items: held?.items ?? [],
         cursor: nextCursor,
-        failure: failure instanceof Error ? failure.message : "The next items failed to load.",
+        failure: failure instanceof Error ? failure.message : gt("The next items failed to load."),
       });
       return;
     }
@@ -472,9 +500,11 @@ export function ProjectBoardsPage() {
       reserveNativeControls
       className="relative bg-background"
     >
-      <WorkspaceBreadcrumb ariaLabel="Project boards breadcrumb">
+      <WorkspaceBreadcrumb ariaLabel={gt("Project boards breadcrumb")}>
         <WorkspaceBreadcrumbItem current={data === null}>
-          <h1 className="truncate">Project boards</h1>
+          <h1 className="truncate">
+            <T>Project boards</T>
+          </h1>
         </WorkspaceBreadcrumbItem>
         {data !== null ? (
           <WorkspaceBreadcrumbItem current>
@@ -496,14 +526,19 @@ export function ProjectBoardsPage() {
               <KanbanSquareIcon />
             </EmptyMedia>
             <EmptyHeader>
-              <EmptyTitle>No project boards yet</EmptyTitle>
+              <EmptyTitle>
+                <T>No project boards yet</T>
+              </EmptyTitle>
               <EmptyDescription>
-                Add a GitHub project's URL, like https://github.com/users/you/projects/1, under
-                Settings → Source control → Project boards.
+                <T>
+                  Add a GitHub project's URL, like{" "}
+                  <Var>{"https://github.com/users/you/projects/1"}</Var>, under Settings → Source
+                  control → Project boards.
+                </T>
               </EmptyDescription>
             </EmptyHeader>
             <Button size="sm" variant="outline" render={<Link to="/settings/source-control" />}>
-              Open settings
+              <T>Open settings</T>
             </Button>
           </Empty>
         </WorkspacePageContainer>
@@ -571,29 +606,40 @@ export function ProjectBoardsPage() {
     data === null && query.isPending ? (
       <PullRequestListGhost />
     ) : data === null && query.error !== null ? (
-      boardFailureState(query.failure, query.error, query.refresh, query.isPending)
+      boardFailureState(query.failure, query.error, query.refresh, query.isPending, messages)
     ) : data === null ? null : (
       <div className="flex flex-col gap-4">
         {query.error !== null ? (
           <div className="rounded-lg border border-warning/30 bg-warning-surface px-3 py-2 text-xs">
-            {query.error} Showing the items that loaded.
+            <T>
+              <Var>{query.error}</Var> Showing the items that loaded.
+            </T>
           </div>
         ) : null}
         <p className="px-3 text-xs text-muted-foreground">
           {items.length === data.totalCount
-            ? `${data.totalCount} ${data.totalCount === 1 ? "item" : "items"}`
-            : `${items.length} of ${data.totalCount} items`}
+            ? gt("{count, plural, one {{count} item} other {{count} items}}", {
+                count: data.totalCount,
+              })
+            : gt("{loaded} of {total} items", { loaded: items.length, total: data.totalCount })}
           {filter ? (
             <>
               {" "}
-              matching <code>{filter}</code>
+              <T>
+                matching{" "}
+                <code>
+                  <Var>{filter}</Var>
+                </code>
+              </T>
             </>
           ) : null}
-          {data.closed ? " · this project is closed" : null}
+          {data.closed ? ` · ${gt("this project is closed")}` : null}
         </p>
         {items.length === 0 ? (
           <p className="px-3 text-sm text-muted-foreground">
-            {filter ? "Nothing on the board matches that filter." : "This board has no items."}
+            {filter
+              ? gt("Nothing on the board matches that filter.")
+              : gt("This board has no items.")}
           </p>
         ) : (
           renderSections()
@@ -607,7 +653,7 @@ export function ProjectBoardsPage() {
               disabled={loadingMore}
               onClick={() => void loadMore()}
             >
-              {loadingMore ? "Loading…" : held?.failure ? "Retry" : "Load more"}
+              {loadingMore ? gt("Loading…") : held?.failure ? gt("Retry") : gt("Load more")}
             </Button>
           </div>
         ) : null}
@@ -625,8 +671,10 @@ export function ProjectBoardsPage() {
                 <div className="min-w-0 basis-full @lg/board-list:min-w-48 @lg/board-list:basis-0 @lg/board-list:flex-1">
                   <PullRequestSearchInput
                     value={search.boardFilter ?? ""}
-                    label="Filter board items"
-                    placeholder="Filter items, or status:Todo label:bug assignee:@me"
+                    label={gt("Filter board items")}
+                    placeholder={gt("Filter items, or {example}", {
+                      example: "status:Todo label:bug assignee:@me",
+                    })}
                     busy={
                       (search.boardFilter ?? "") !== debouncedFilter ||
                       (data !== null && query.isPending)
@@ -641,10 +689,11 @@ export function ProjectBoardsPage() {
                 </div>
                 {boardOptions.length > 1 ? (
                   <RadioMenu
-                    label="Board"
+                    label={gt("Board")}
                     icon={<KanbanSquareIcon aria-hidden className="size-4" />}
                     current={
-                      boardOptions.find((option) => option.value === board?.id)?.label ?? "Board"
+                      boardOptions.find((option) => option.value === board?.id)?.label ??
+                      gt("Board")
                     }
                     value={board?.id ?? ""}
                     options={boardOptions}
@@ -660,12 +709,12 @@ export function ProjectBoardsPage() {
                 ) : null}
                 {data !== null && data.views.length > 0 ? (
                   <RadioMenu
-                    label="View"
+                    label={gt("View", { $context: "noun, a saved board view" })}
                     icon={<LayoutListIcon aria-hidden className="size-4" />}
-                    current={chosenView?.name ?? "All items"}
+                    current={chosenView?.name ?? gt("All items")}
                     value={viewNumber === undefined ? "" : String(viewNumber)}
                     options={[
-                      { value: "", label: "All items" },
+                      { value: "", label: gt("All items") },
                       ...data.views.map((view) => ({
                         value: String(view.number),
                         label: view.filter ? `${view.name} · ${view.filter}` : view.name,
@@ -682,13 +731,13 @@ export function ProjectBoardsPage() {
                 ) : null}
                 {data !== null ? (
                   <RadioMenu
-                    label="Group by"
+                    label={gt("Group by")}
                     icon={<ListTreeIcon aria-hidden className="size-4" />}
-                    current={groupField?.name ?? "No grouping"}
+                    current={groupField?.name ?? gt("No grouping")}
                     value={groupField?.id ?? "none"}
                     options={[
                       ...data.fields.map((field) => ({ value: field.id, label: field.name })),
-                      { value: "none", label: "No grouping" },
+                      { value: "none", label: gt("No grouping") },
                     ]}
                     onChange={(groupBy) => updateSearch({ groupBy })}
                   />
@@ -699,7 +748,9 @@ export function ProjectBoardsPage() {
                       <Button
                         size="icon"
                         variant="outline"
-                        aria-label={layout === "columns" ? "Show as a list" : "Show as columns"}
+                        aria-label={
+                          layout === "columns" ? gt("Show as a list") : gt("Show as columns")
+                        }
                         onClick={() =>
                           updateSearch({ boardLayout: layout === "columns" ? "list" : "columns" })
                         }
@@ -713,13 +764,13 @@ export function ProjectBoardsPage() {
                     )}
                   </TooltipTrigger>
                   <TooltipPopup>
-                    {layout === "columns" ? "Show as a list" : "Show as columns"}
+                    {layout === "columns" ? gt("Show as a list") : gt("Show as columns")}
                   </TooltipPopup>
                 </Tooltip>
                 <Button
                   size="icon"
                   variant="outline"
-                  aria-label="Refresh board"
+                  aria-label={gt("Refresh board")}
                   onClick={() => {
                     setMore(null);
                     query.refresh();
@@ -732,7 +783,7 @@ export function ProjectBoardsPage() {
                   <Button
                     size="icon"
                     variant="outline"
-                    aria-label="Open the board on GitHub"
+                    aria-label={gt("Open the board on GitHub")}
                     render={
                       <a
                         href={
@@ -757,7 +808,7 @@ export function ProjectBoardsPage() {
               <Button
                 size="icon-xs"
                 variant="ghost"
-                aria-label="Close item"
+                aria-label={gt("Close item")}
                 onClick={() => updateSearch({ boardItem: undefined })}
               >
                 <XIcon aria-hidden className="size-3.5" />

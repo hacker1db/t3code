@@ -1,5 +1,6 @@
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, IssueDetail, ProjectId } from "@t3tools/contracts";
+import { useGT } from "gt-react";
 import { CheckIcon, CopyIcon, MessageSquarePlusIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -61,10 +62,12 @@ export function IssueDetailActions({
   projectId: ProjectId;
   issue: IssueDetail;
 }) {
+  const gt = useGT();
   const newThread = useNewThreadHandler();
   const [starting, setStarting] = useState(false);
   const { copyToClipboard, isCopied } = useCopyToClipboard({
-    onError: () => toastManager.add({ type: "error", title: "The reference could not be copied" }),
+    onError: () =>
+      toastManager.add({ type: "error", title: gt("The reference could not be copied") }),
   });
   const reference = issueReferenceText(issue);
 
@@ -81,8 +84,8 @@ export function IssueDetailActions({
     if (opened === null) {
       toastManager.add({
         type: "error",
-        title: "Could not open a thread",
-        description: "Try again from the project, or open a thread first.",
+        title: gt("Could not open a thread"),
+        description: gt("Try again from the project, or open a thread first."),
       });
     }
   };
@@ -95,7 +98,7 @@ export function IssueDetailActions({
             <Button
               size="icon-xs"
               variant="ghost"
-              aria-label={`Start a thread from ${reference}`}
+              aria-label={gt("Start a thread from {reference}", { reference })}
               disabled={starting}
               onClick={() => void startThread()}
             />
@@ -103,7 +106,7 @@ export function IssueDetailActions({
         >
           <MessageSquarePlusIcon aria-hidden className="size-3.5" />
         </TooltipTrigger>
-        <TooltipPopup>Start a thread from this issue</TooltipPopup>
+        <TooltipPopup>{gt("Start a thread from this issue")}</TooltipPopup>
       </Tooltip>
       <Tooltip>
         <TooltipTrigger
@@ -111,7 +114,7 @@ export function IssueDetailActions({
             <Button
               size="icon-xs"
               variant="ghost"
-              aria-label={`Copy ${reference}`}
+              aria-label={gt("Copy {reference}", { reference })}
               onClick={() => copyToClipboard(reference, undefined)}
             />
           }
@@ -122,7 +125,9 @@ export function IssueDetailActions({
             <CopyIcon aria-hidden className="size-3.5" />
           )}
         </TooltipTrigger>
-        <TooltipPopup>{isCopied ? "Copied" : `Copy ${reference}`}</TooltipPopup>
+        <TooltipPopup>
+          {isCopied ? gt("Copied") : gt("Copy {reference}", { reference })}
+        </TooltipPopup>
       </Tooltip>
     </>
   );

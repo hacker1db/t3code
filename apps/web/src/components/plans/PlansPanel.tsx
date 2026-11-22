@@ -1,5 +1,6 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { PlanSummary, ScopedThreadRef } from "@t3tools/contracts";
+import { msg, T, useGT, useMessages, Var } from "gt-react";
 import {
   ArrowLeftIcon,
   ExternalLinkIcon,
@@ -38,10 +39,10 @@ import {
 import { usePlansProject } from "./usePlansProject";
 
 const STATUS_LABELS: Record<PlanStatusFilter, string> = {
-  active: "Active",
-  completed: "Completed",
-  archived: "Archived",
-  all: "All",
+  active: msg("Active", { $context: "plan status" }),
+  completed: msg("Completed", { $context: "plan status" }),
+  archived: msg("Archived", { $context: "plan status" }),
+  all: msg("All", { $context: "plan status filter" }),
 };
 
 function PlanStatusBadge({ status }: { status: string }) {
@@ -71,7 +72,7 @@ function PlansEmptyState(props: {
       {props.onRetry ? (
         <Button size="sm" variant="outline" onClick={props.onRetry} disabled={props.refreshing}>
           <RefreshIcon size="sm" refreshing={props.refreshing ?? false} />
-          Retry
+          <T>Retry</T>
         </Button>
       ) : null}
     </Empty>
@@ -84,6 +85,8 @@ export function PlansPanel(props: {
   planId: string | undefined;
   workspaceRoot: string | undefined;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const { threadRef } = props;
   const environmentId = threadRef.environmentId;
   const list = useEnvironmentQuery(plansList({ environmentId, input: {} }));
@@ -98,7 +101,7 @@ export function PlansPanel(props: {
     if (list.error !== null) {
       return (
         <PlansEmptyState
-          title="Could not load plans"
+          title={gt("Could not load plans")}
           description={list.error}
           onRetry={list.refresh}
           refreshing={list.isPending}
@@ -115,8 +118,10 @@ export function PlansPanel(props: {
   if (!list.data.available) {
     return (
       <PlansEmptyState
-        title="Plan Manager not found"
-        description="Install the `plan` CLI on this environment's PATH to browse your plans here."
+        title={gt("Plan Manager not found")}
+        description={gt(
+          "Install the `plan` CLI on this environment's PATH to browse your plans here.",
+        )}
         onRetry={list.refresh}
         refreshing={list.isPending}
       />
@@ -145,14 +150,14 @@ export function PlansPanel(props: {
         <Input
           type="search"
           size="sm"
-          placeholder="Search plans"
-          aria-label="Search plans"
+          placeholder={gt("Search plans")}
+          aria-label={gt("Search plans")}
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
         <div className="flex items-center justify-between gap-2">
           <ToggleGroup
-            aria-label="Plan status"
+            aria-label={gt("Plan status")}
             variant="segmented"
             value={[status]}
             onValueChange={(next) => {
@@ -162,14 +167,14 @@ export function PlansPanel(props: {
           >
             {PLAN_STATUS_FILTERS.map((filter) => (
               <Toggle key={filter} value={filter}>
-                {STATUS_LABELS[filter]}
+                {messages(STATUS_LABELS[filter])}
               </Toggle>
             ))}
           </ToggleGroup>
           <Button
             size="icon-xs"
             variant="ghost"
-            aria-label="Refresh plans"
+            aria-label={gt("Refresh plans")}
             onClick={list.refresh}
             disabled={list.isPending}
           >
@@ -179,7 +184,9 @@ export function PlansPanel(props: {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5">
         {visible.length === 0 ? (
-          <p className="p-4 text-center text-xs text-muted-foreground">No plans match.</p>
+          <p className="p-4 text-center text-xs text-muted-foreground">
+            <T>No plans match.</T>
+          </p>
         ) : (
           visible.map((plan) => (
             <PlanRow key={plan.id} plan={plan} onSelect={() => openPlan(plan.id)} />
@@ -188,12 +195,14 @@ export function PlansPanel(props: {
       </div>
       <footer className="flex items-center justify-between gap-2 border-t border-border/60 px-2 py-1.5 text-2xs text-muted-foreground">
         <span>
-          {visible.length} of {list.data.plans.length} plans
+          <T>
+            <Var>{visible.length}</Var> of <Var>{list.data.plans.length}</Var> plans
+          </T>
         </span>
         {planHome !== null && plansProject === null ? (
           <Button size="xs" variant="ghost" onClick={() => void addPlansProject()}>
             <FolderPlusIcon className="size-3.5" />
-            Add Plans as project
+            <T>Add Plans as project</T>
           </Button>
         ) : null}
       </footer>
@@ -229,6 +238,7 @@ function PlanDetailView(props: {
   workspaceRoot: string | undefined;
   onBack: () => void;
 }) {
+  const gt = useGT();
   const { threadRef } = props;
   const environmentId = threadRef.environmentId;
   const detail = useEnvironmentQuery(planDetail({ environmentId, input: { id: props.planId } }));
@@ -245,8 +255,8 @@ function PlanDetailView(props: {
         const error = squashAtomCommandFailure(served);
         toastManager.add({
           type: "error",
-          title: "Could not start the Plan Manager dashboard",
-          description: error instanceof Error ? error.message : "An error occurred.",
+          title: gt("Could not start the Plan Manager dashboard"),
+          description: error instanceof Error ? error.message : gt("An error occurred."),
         });
         return;
       }
@@ -270,7 +280,7 @@ function PlanDetailView(props: {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-1 border-b border-border/60 p-1.5">
-        <Button size="icon-xs" variant="ghost" aria-label="All plans" onClick={props.onBack}>
+        <Button size="icon-xs" variant="ghost" aria-label={gt("All plans")} onClick={props.onBack}>
           <ArrowLeftIcon />
         </Button>
         <span className="min-w-0 flex-1 truncate text-sm font-medium">
@@ -284,11 +294,11 @@ function PlanDetailView(props: {
           aria-busy={opening}
         >
           <ExternalLinkIcon className="size-3.5" />
-          Open in Plan Manager dashboard
+          <T>Open in Plan Manager dashboard</T>
         </Button>
         <Button size="xs" variant="ghost" onClick={openFile} disabled={!plan}>
           <FileTextIcon className="size-3.5" />
-          Open file
+          <T>Open file</T>
         </Button>
       </div>
       {plan ? (
@@ -297,7 +307,12 @@ function PlanDetailView(props: {
           {plan.stage ? <span>{plan.stage}</span> : null}
           {plan.updated ? (
             <span>
-              Updated <RelativeTime timestamp={plan.updated} />
+              <T>
+                Updated{" "}
+                <Var>
+                  <RelativeTime timestamp={plan.updated} />
+                </Var>
+              </T>
             </span>
           ) : null}
           <span className="font-mono">{plan.id}</span>
@@ -314,7 +329,7 @@ function PlanDetailView(props: {
           />
         ) : detail.error !== null ? (
           <PlansEmptyState
-            title="Could not load this plan"
+            title={gt("Could not load this plan")}
             description={detail.error}
             onRetry={detail.refresh}
             refreshing={detail.isPending}

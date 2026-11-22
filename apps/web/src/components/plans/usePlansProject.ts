@@ -1,8 +1,10 @@
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
+import { msg } from "gt-react";
 
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
+import { m } from "~/i18n/messages";
 import { newProjectId } from "~/lib/utils";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { useProjects, waitForProject } from "~/state/entities";
@@ -54,8 +56,8 @@ export function usePlansProject(environmentId: EnvironmentId, planHome: string |
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: "Could not add the Plans project",
-        description: error instanceof Error ? error.message : "An error occurred.",
+        title: m(msg("Could not add the Plans project")),
+        description: error instanceof Error ? error.message : m(msg("An error occurred.")),
       });
       return;
     }

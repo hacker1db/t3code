@@ -1,11 +1,12 @@
 import { parseProjectBoardUrl } from "@t3tools/contracts";
+import { T, useGT } from "gt-react";
 import { XIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 
@@ -16,6 +17,8 @@ const MAX_BOARDS = 20;
  * to replace the environment's list there. Reading a board needs the `read:project` scope.
  */
 export function ProjectBoardSettings() {
+  const gt = useGT();
+  const searchableSetting = useSearchableSetting();
   const scope = useOptionalSettingsScope();
   const boards = useScopedSettings((settings) => settings.projectBoards);
   const updateScopedSettings = useUpdateScopedSettings();
@@ -30,9 +33,11 @@ export function ProjectBoardSettings() {
     trimmed === ""
       ? null
       : parsed === null
-        ? "Use a GitHub project URL, like https://github.com/users/<owner>/projects/<number>."
+        ? gt("Use a GitHub project URL, like {example}.", {
+            example: "https://github.com/users/<owner>/projects/<number>",
+          })
         : duplicate
-          ? "That board is already listed."
+          ? gt("That board is already listed.")
           : null;
   const add = () => {
     if (!trimmed || error !== null || boards.length >= MAX_BOARDS) return;
@@ -40,16 +45,22 @@ export function ProjectBoardSettings() {
     setDraft("");
   };
   return (
-    <SettingsSection title="Project boards">
+    <SettingsSection title={gt("Project boards")}>
       <SettingsRow
         serverScoped
         settingKeys={["projectBoards"]}
         {...searchableSetting("project-boards")}
-        title="GitHub project boards"
+        title={gt("GitHub project boards")}
         description={
           isProjectScope
-            ? `Boards listed on the Project boards page for ${scope.scope.label}, in place of the environment's.`
-            : "Boards listed on the Project boards page (Command palette → Open project boards). Reading them needs the read:project scope: run gh auth refresh -s read:project."
+            ? gt(
+                "Boards listed on the Project boards page for {project}, in place of the environment's.",
+                { project: scope.scope.label },
+              )
+            : gt(
+                "Boards listed on the Project boards page (Command palette → Open project boards). Reading them needs the read:project scope: run {command}.",
+                { command: "gh auth refresh -s read:project" },
+              )
         }
       >
         <div className="mt-3 flex flex-col gap-2 pb-2">
@@ -70,7 +81,7 @@ export function ProjectBoardSettings() {
                     size="icon-xs"
                     variant="ghost-muted"
                     disabled={disabled}
-                    aria-label={`Remove ${url}`}
+                    aria-label={gt("Remove {url}", { url })}
                     onClick={() =>
                       updateScopedSettings({
                         projectBoards: boards.filter((entry) => entry !== url),
@@ -91,7 +102,7 @@ export function ProjectBoardSettings() {
             }}
           >
             <Input
-              aria-label="Project board URL"
+              aria-label={gt("Project board URL")}
               placeholder="https://github.com/orgs/<owner>/projects/<number>"
               value={draft}
               disabled={disabled || boards.length >= MAX_BOARDS}
@@ -104,7 +115,7 @@ export function ProjectBoardSettings() {
               variant="outline"
               disabled={disabled || trimmed === "" || error !== null}
             >
-              Add
+              <T>Add</T>
             </Button>
           </form>
           {error !== null ? <p className="text-xs text-destructive-foreground">{error}</p> : null}

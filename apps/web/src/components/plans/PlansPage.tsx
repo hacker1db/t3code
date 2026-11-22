@@ -1,5 +1,6 @@
 import type { PlanSummary } from "@t3tools/contracts";
 import { useNavigate, useSearch } from "@tanstack/react-router";
+import { msg, T, useGT, useMessages, Var } from "gt-react";
 import {
   ArrowDownUpIcon,
   CalendarArrowDownIcon,
@@ -23,6 +24,7 @@ import {
   type PullRequestFilterOption,
 } from "~/components/pullRequest/PullRequestListFilters";
 import { PullRequestListGhost } from "~/components/pullRequest/PullRequestGhosts";
+import { resolveFilterOptions } from "~/components/pullRequest/pullRequestListOptions";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "~/components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "~/components/WorkspacePageContainer";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
@@ -67,27 +69,33 @@ import {
 } from "./plansSearch.logic";
 
 const SORT_OPTIONS = [
-  { value: "updated", label: "Recently updated", Icon: ClockIcon },
-  { value: "created", label: "Newest", Icon: CalendarArrowDownIcon },
-  { value: "title", label: "Title", Icon: TypeIcon },
-  { value: "progress", label: "Most progress", Icon: ListTodoIcon },
+  { value: "updated", label: msg("Recently updated"), Icon: ClockIcon },
+  { value: "created", label: msg("Newest"), Icon: CalendarArrowDownIcon },
+  { value: "title", label: msg("Title", { $context: "sort plans by title" }), Icon: TypeIcon },
+  { value: "progress", label: msg("Most progress"), Icon: ListTodoIcon },
 ] as const satisfies ReadonlyArray<PullRequestFilterOption<PlanSortValue>>;
 
 const GROUP_OPTIONS = [
-  { value: "status", label: "Group by status", Icon: CircleDotIcon },
-  { value: "stage", label: "Group by stage", Icon: WorkflowIcon },
-  { value: "none", label: "No grouping", Icon: RowsIcon },
+  { value: "status", label: msg("Group by status"), Icon: CircleDotIcon },
+  { value: "stage", label: msg("Group by stage"), Icon: WorkflowIcon },
+  { value: "none", label: msg("No grouping"), Icon: RowsIcon },
 ] as const satisfies ReadonlyArray<PullRequestFilterOption<PlanGroupValue>>;
 
 const STATUS_OPTIONS = [
-  { value: "active", label: "Active", Icon: CircleDotIcon },
-  { value: "completed", label: "Completed", Icon: CircleCheckIcon },
-  { value: "archived", label: "Archived", Icon: ArchiveIcon },
-  { value: "all", label: "All", Icon: LayersIcon },
+  { value: "active", label: msg("Active", { $context: "plan status" }), Icon: CircleDotIcon },
+  {
+    value: "completed",
+    label: msg("Completed", { $context: "plan status" }),
+    Icon: CircleCheckIcon,
+  },
+  { value: "archived", label: msg("Archived", { $context: "plan status" }), Icon: ArchiveIcon },
+  { value: "all", label: msg("All", { $context: "plan status filter" }), Icon: LayersIcon },
 ] as const satisfies ReadonlyArray<PullRequestFilterOption<PlanStatusValue>>;
 
 /** The Plan Manager library as a full page: search, filter, group, and open one beside it. */
 export function PlansPage() {
+  const gt = useGT();
+  const messages = useMessages();
   const navigate = useNavigate({ from: "/plans" });
   const search = useSearch({ from: "/_chat/plans" });
   const environmentId = usePrimaryEnvironmentId();
@@ -99,7 +107,7 @@ export function PlansPage() {
   const sort = preferences.planSort ?? "updated";
   const group = preferences.planGroup ?? "status";
   const visible = sortPlans(filterPlans(plans, preferences), sort);
-  const groups = groupPlans(visible, group);
+  const groups = groupPlans(visible, group, messages);
   const tags = planTagCounts(plans);
   const selected = search.plan ? (plans.find((plan) => plan.id === search.plan) ?? null) : null;
 
@@ -122,35 +130,42 @@ export function PlansPage() {
 
   const body =
     environmentId === null ? (
-      <PlansEmpty title="No environment" description="Connect to a T3 Code server to see plans." />
+      <PlansEmpty
+        title={gt("No environment")}
+        description={gt("Connect to a T3 Code server to see plans.")}
+      />
     ) : list.data === null && list.error === null ? (
       <PullRequestListGhost />
     ) : list.data === null ? (
       <PlansEmpty
-        title="Could not load plans"
+        title={gt("Could not load plans")}
         description={list.error ?? ""}
         onRetry={list.refresh}
       />
     ) : !list.data.available ? (
       <PlansEmpty
-        title="Plan Manager not found"
-        description="Install the `plan` CLI on this environment's PATH to browse your plans here."
+        title={gt("Plan Manager not found")}
+        description={gt(
+          "Install the `plan` CLI on this environment's PATH to browse your plans here.",
+        )}
         onRetry={list.refresh}
       />
     ) : groups.length === 0 ? (
       <PlansEmpty
-        title="No plans match"
+        title={gt("No plans match")}
         description={
           plans.length === 0
-            ? "The plan library is empty."
-            : "Change the search or filters, or try qualifiers like status:all or tag:name."
+            ? gt("The plan library is empty.")
+            : gt("Change the search or filters, or try qualifiers like status:all or tag:name.")
         }
       />
     ) : (
       <div className="flex flex-col gap-6">
         {list.error ? (
           <p className="rounded-lg border border-warning/30 bg-warning-surface px-3 py-2 text-xs">
-            {list.error} Showing the plans that loaded.
+            <T>
+              <Var>{list.error}</Var> Showing the plans that loaded.
+            </T>
           </p>
         ) : null}
         {groups.map((planGroup) => (
@@ -182,9 +197,11 @@ export function PlansPage() {
       <div className="@container/plans relative flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background">
           <WorkspacePageHeader electron={isElectron} className="relative bg-background">
-            <WorkspaceBreadcrumb ariaLabel="Plans breadcrumb">
+            <WorkspaceBreadcrumb ariaLabel={gt("Plans breadcrumb")}>
               <WorkspaceBreadcrumbItem current>
-                <h1 className="truncate">Plans</h1>
+                <h1 className="truncate">
+                  <T>Plans</T>
+                </h1>
               </WorkspaceBreadcrumbItem>
             </WorkspaceBreadcrumb>
             <div className="min-w-0 flex-1" />
@@ -200,34 +217,39 @@ export function PlansPage() {
                 <div className="min-w-48 flex-1">
                   <PullRequestSearchInput
                     value={search.q ?? ""}
-                    label="Search plans"
-                    placeholder="Search plans  (status:active stage:planning tag:t3)"
+                    label={gt("Search plans")}
+                    placeholder={gt("Search plans  (status:active stage:planning tag:t3)")}
                     onChange={(q) => updatePreferences({ q: q || undefined })}
                     onSubmit={(q) => updatePreferences({ q: q || undefined })}
                   />
                 </div>
                 <PullRequestCompactFilterMenu
-                  label="Sort plans"
+                  label={gt("Sort plans")}
                   triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
-                  triggerLabel="Sort"
+                  triggerLabel={gt("Sort")}
                   outlined
                   value={sort}
-                  options={SORT_OPTIONS}
+                  options={resolveFilterOptions(SORT_OPTIONS, messages)}
                   onChange={(next) =>
                     updatePreferences({ planSort: next === "updated" ? undefined : next })
                   }
                 />
                 <Menu>
-                  <MenuTrigger render={<Button variant="outline" />} aria-label="Filter plans">
+                  <MenuTrigger
+                    render={<Button variant="outline" />}
+                    aria-label={gt("Filter plans")}
+                  >
                     <FilterIcon aria-hidden className="size-4" />
-                    Filters
+                    <T>Filters</T>
                     {filterCount > 0 ? (
                       <span className="tabular-nums text-muted-foreground">{filterCount}</span>
                     ) : null}
                   </MenuTrigger>
                   <MenuPopup align="start" className="max-h-[min(32rem,70vh)]">
                     <MenuGroup>
-                      <MenuGroupLabel>Status</MenuGroupLabel>
+                      <MenuGroupLabel>
+                        <T>Status</T>
+                      </MenuGroupLabel>
                       <MenuRadioGroup
                         value={preferences.planStatus}
                         onValueChange={(next) =>
@@ -236,24 +258,28 @@ export function PlansPage() {
                       >
                         {STATUS_OPTIONS.map((option) => (
                           <MenuRadioItem key={option.value} value={option.value}>
-                            {option.label}
+                            {messages(option.label)}
                           </MenuRadioItem>
                         ))}
                       </MenuRadioGroup>
                     </MenuGroup>
                     <MenuSeparator />
                     <MenuGroup>
-                      <MenuGroupLabel>Stage</MenuGroupLabel>
+                      <MenuGroupLabel>
+                        <T>Stage</T>
+                      </MenuGroupLabel>
                       <MenuRadioGroup
                         value={preferences.planStage ?? ""}
                         onValueChange={(next) =>
                           updatePreferences({ planStage: (next as string) || undefined })
                         }
                       >
-                        <MenuRadioItem value="">Any stage</MenuRadioItem>
+                        <MenuRadioItem value="">
+                          <T>Any stage</T>
+                        </MenuRadioItem>
                         {PLAN_STAGE_ORDER.map((stage) => (
                           <MenuRadioItem key={stage} value={stage}>
-                            {stageLabel(stage)}
+                            {stageLabel(stage, messages)}
                           </MenuRadioItem>
                         ))}
                       </MenuRadioGroup>
@@ -262,7 +288,9 @@ export function PlansPage() {
                       <>
                         <MenuSeparator />
                         <MenuGroup>
-                          <MenuGroupLabel>Tags</MenuGroupLabel>
+                          <MenuGroupLabel>
+                            <T>Tags</T>
+                          </MenuGroupLabel>
                           {tags.map(({ tag, count }) => (
                             <MenuCheckboxItem
                               key={tag}
@@ -286,11 +314,11 @@ export function PlansPage() {
                   </MenuPopup>
                 </Menu>
                 <PullRequestCompactFilterMenu
-                  label="Group plans"
+                  label={gt("Group plans")}
                   outlined
                   iconOnly
                   value={group}
-                  options={GROUP_OPTIONS}
+                  options={resolveFilterOptions(GROUP_OPTIONS, messages)}
                   onChange={(next) =>
                     updatePreferences({ planGroup: next === "status" ? undefined : next })
                   }
@@ -304,7 +332,7 @@ export function PlansPage() {
                 <Button
                   size="icon"
                   variant="outline"
-                  aria-label="Refresh plans"
+                  aria-label={gt("Refresh plans")}
                   onClick={list.refresh}
                   disabled={list.isPending}
                 >
@@ -313,7 +341,9 @@ export function PlansPage() {
               </div>
               {list.data?.available ? (
                 <p className="-mt-2 text-xs text-muted-foreground tabular-nums">
-                  {visible.length} of {plans.length} plans
+                  <T>
+                    <Var>{visible.length}</Var> of <Var>{plans.length}</Var> plans
+                  </T>
                 </p>
               ) : null}
               {body}
@@ -347,7 +377,7 @@ function PlansEmpty(props: { title: string; description: string; onRetry?: () =>
       </EmptyHeader>
       {props.onRetry ? (
         <Button size="sm" variant="outline" onClick={props.onRetry}>
-          Retry
+          <T>Retry</T>
         </Button>
       ) : null}
     </Empty>
