@@ -18,7 +18,7 @@ import {
   makePersistedServerRuntimeState,
   persistServerRuntimeState,
 } from "../serverRuntimeState.ts";
-import { answerFromInput, threadCliCommand } from "./threadOps.ts";
+import { answerFromInput, terminalSafe, threadCliCommand } from "./threadOps.ts";
 
 vi.mock("../auth/EnvironmentAuth.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../auth/EnvironmentAuth.ts")>();
@@ -213,5 +213,14 @@ describe("answerFromInput", () => {
     assert.strictEqual(answerFromInput(question, "3"), "3");
     assert.strictEqual(answerFromInput(question, "1,x"), "1,x");
     assert.strictEqual(answerFromInput(question, "use gamma"), "use gamma");
+  });
+});
+
+describe("terminalSafe", () => {
+  it("drops escape and other control characters but keeps newlines and tabs", () => {
+    assert.strictEqual(
+      terminalSafe("a\u001b]52;c;Zm9v\u0007b\u001b[2Jc\u009bd\n\te"),
+      "a]52;c;Zm9vb[2Jcd\n\te",
+    );
   });
 });

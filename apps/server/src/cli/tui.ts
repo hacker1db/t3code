@@ -31,6 +31,7 @@ import {
   organizeThread,
   readPendingRequests,
   respondPendingRequest,
+  terminalSafe,
 } from "./threadOps.ts";
 
 const REFRESH_MS = 3_000;
@@ -56,8 +57,10 @@ const STATUS_STYLE: Record<string, { glyph: string; code: number }> = {
 const isActive = (thread: OrchestratorMcpThreadListItem) =>
   (ACTIVE_THREAD_STATUSES as ReadonlyArray<string>).includes(thread.status);
 
-const truncate = (text: string, width: number) =>
-  width <= 1 ? "" : text.length <= width ? text : `${text.slice(0, width - 1)}…`;
+const truncate = (raw: string, width: number) => {
+  const text = terminalSafe(raw);
+  return width <= 1 ? "" : text.length <= width ? text : `${text.slice(0, width - 1)}…`;
+};
 
 type Key = { readonly sequence: string; readonly name: string | undefined; readonly ctrl: boolean };
 
@@ -132,16 +135,15 @@ const render = (view: View) => {
     const line = `${color(style.code, style.glyph)} ${color(style.code, status)} ${dim(project)} ${title}`;
     return index === view.selected ? `${ESC}7m${line}${ESC}27m` : line;
   });
-  const help = dim(
-    "j/k move  ⏎ open  m steer  i send  n new  x stop  a answer  s settle  S unsettle  A archive  P pin  t settled  p scope  r refresh  q quit",
-  );
+  const help =
+    "j/k move  ⏎ open  m steer  i send  n new  x stop  a answer  s settle  S unsettle  A archive  P pin  t settled  p scope  r refresh  q quit";
   return [
     `${ESC}H${ESC}2J${header}`,
     "",
     ...(lines.length === 0 ? [dim("  No threads.")] : lines),
     "",
     truncate(view.status, width),
-    truncate(help, width + 40),
+    dim(truncate(help, width)),
   ].join("\n");
 };
 
@@ -150,7 +152,7 @@ const showThread = Effect.fn("cli.tui.showThread")(function* (
   thread: OrchestratorMcpThreadListItem,
 ) {
   yield* write(
-    `${ESC}H${ESC}2J${bold(thread.title)}\n${dim(`${thread.threadId}  ${thread.status}  ${thread.providerInstanceId}/${thread.model}`)}\n`,
+    `${ESC}H${ESC}2J${bold(terminalSafe(thread.title))}\n${dim(terminalSafe(`${thread.threadId}  ${thread.status}  ${thread.providerInstanceId}/${thread.model}`))}\n`,
   );
   const { messages } = yield* readLatestMessages(tools, thread.threadId, 6);
   const width = process.stdout.columns ?? 100;

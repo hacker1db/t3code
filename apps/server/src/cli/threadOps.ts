@@ -230,11 +230,15 @@ export const respondPendingRequest = (
     Schema.Unknown,
   );
 
+/** Agent-written text with terminal control characters removed, keeping newlines and tabs. */
+export const terminalSafe = (text: string) =>
+  text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "");
+
 export const formatQuestion = (question: PendingRequest["questions"][number]) => {
-  const lines = [`[${question.id}] ${question.header}: ${question.question}`];
+  const lines = [terminalSafe(`[${question.id}] ${question.header}: ${question.question}`)];
   question.options.forEach((option, index) => {
     const detail = option.description.length > 0 ? ` - ${option.description}` : "";
-    lines.push(`   ${index + 1}. ${option.label}${detail}`);
+    lines.push(terminalSafe(`   ${index + 1}. ${option.label}${detail}`));
   });
   if (question.multiSelect) lines.push("   (several: 1,3)");
   if (question.allowCustomAnswer !== false) lines.push("   (or type your own answer)");
