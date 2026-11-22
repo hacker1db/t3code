@@ -6,7 +6,10 @@
 # 1. Fetches upstream's main branch (no tags: upstream's release tags are not the fork's).
 # 2. Fast-forwards the local main branch to it. In a bare-repository layout main is checked out
 #    in its own worktree; that worktree is fast-forwarded in place and must be clean.
-# 3. Merges main into the current branch (unless the current branch is main).
+# 3. Merges main into the current branch (unless the current branch is main). If main's worktree has
+#    uncommitted changes, main is left alone and upstream is merged directly.
+# 4. Keeps paths listed in scripts/fork-stripped-paths out of the fork, re-prunes pnpm-lock.yaml
+#    when it conflicts, and stages conflicts git rerere already knows how to resolve.
 #
 # Environment:
 #   UPSTREAM_REMOTE  remote name for upstream (default: upstream; added if missing)
@@ -59,10 +62,11 @@ if git show-ref --verify --quiet "refs/heads/${main_branch}"; then
   fi
 fi
 
-if [[ -n "$main_worktree" ]]; then
-  if [[ -n "$(git -C "$main_worktree" status --porcelain --untracked-files=no)" ]]; then
-    fail "$main_worktree (where $main_branch is checked out) has uncommitted changes."
-  fi
+merge_ref="refs/heads/${main_branch}"
+if [[ -n "$main_worktree" ]] && [[ -n "$(git -C "$main_worktree" status --porcelain --untracked-files=no)" ]]; then
+  echo "Leaving $main_branch alone: $main_worktree has uncommitted changes. Merging $upstream_remote/$main_branch directly."
+  merge_ref="$upstream_ref"
+elif [[ -n "$main_worktree" ]]; then
   echo "Fast-forwarding $main_branch in $main_worktree..."
   git -C "$main_worktree" merge --ff-only "$upstream_ref"
 else
@@ -76,9 +80,41 @@ if [[ "$current_branch" == "$main_branch" ]]; then
   exit 0
 fi
 
-echo "Merging $main_branch into $current_branch..."
-if ! git merge --no-edit "refs/heads/${main_branch}"; then
-  echo "sync-upstream: the merge stopped on conflicts. Resolve them and run 'git merge --continue', or 'git merge --abort'." >&2
+echo "Merging $merge_ref into $current_branch..."
+merge_ok=true
+git -c rerere.autoUpdate=true merge --no-commit --no-ff "$merge_ref" || merge_ok=false
+if [[ "$(git rev-parse -q --verify MERGE_HEAD || true)" == "" ]]; then
+  if [[ "$merge_ok" == true ]]; then
+    echo "$current_branch already has $merge_ref."
+    exit 0
+  fi
+  fail "the merge did not start; see the message above."
+fi
+
+stripped_list="$(git rev-parse --show-toplevel)/scripts/fork-stripped-paths"
+if [[ -f "$stripped_list" ]]; then
+  while IFS= read -r stripped; do
+    [[ -z "$stripped" || "$stripped" == \#* ]] && continue
+    if [[ -n "$(git ls-files -- "$stripped")" ]]; then
+      echo "Keeping $stripped out of the fork."
+      git rm -r -q -f --ignore-unmatch -- "$stripped"
+    fi
+  done <"$stripped_list"
+fi
+
+if git diff --name-only --diff-filter=U | grep -qx "pnpm-lock.yaml"; then
+  echo "Re-pruning pnpm-lock.yaml from upstream's version..."
+  git checkout --theirs -- pnpm-lock.yaml
+  vp_bin="$(command -v vp || echo "$(git rev-parse --show-toplevel)/node_modules/.bin/vp")"
+  "$vp_bin" i
+  git add pnpm-lock.yaml
+fi
+
+unresolved="$(git diff --name-only --diff-filter=U)"
+if [[ -n "$unresolved" ]]; then
+  echo "sync-upstream: these conflicts need you; resolve them, then 'git commit' (or 'git merge --abort'):" >&2
+  echo "$unresolved" | sed 's/^/  /' >&2
   exit 1
 fi
-echo "Merged $main_branch ($(git rev-parse --short "refs/heads/${main_branch}")) into $current_branch."
+git commit -q --no-edit
+echo "Merged $merge_ref ($(git rev-parse --short "$merge_ref")) into $current_branch."

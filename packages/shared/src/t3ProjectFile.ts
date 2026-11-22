@@ -14,6 +14,7 @@ export function parseT3ProjectFile(contents: string): T3ProjectFile | null {
   return Exit.isSuccess(decoded) ? decoded.value : null;
 }
 
+/** @public Upstream's marketing site serves this as t3.json's schema; this fork drops that app. */
 export function buildT3ProjectFileJsonSchema(): Record<string, unknown> {
   const document = Schema.toJsonSchemaDocument(T3ProjectFile, { onExcessProperty: "error" });
   const jsonSchema: Record<string, unknown> = {

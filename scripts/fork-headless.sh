@@ -2,7 +2,7 @@
 # Headless profile for this fork: the server, its web client, the shared packages, and the CLI.
 #
 #   scripts/fork-headless.sh strip     sparse-check-out only what the headless server and CLI need
-#   scripts/fork-headless.sh full      check out everything again (desktop, mobile, marketing, ...)
+#   scripts/fork-headless.sh full      check out everything again (desktop, mobile, ...)
 #   scripts/fork-headless.sh install   install dependencies for the current profile (lockfile untouched)
 #   scripts/fork-headless.sh status    show which profile this worktree uses
 #   scripts/fork-headless.sh link      put a `t3h` command on PATH that runs this checkout's CLI

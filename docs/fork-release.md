@@ -303,7 +303,7 @@ git merge-tree --write-tree --name-only upstream/main HEAD
 
 ## Headless checkout
 
-To work on the server, web client, and CLI without the desktop, mobile, and marketing
+To work on the server, web client, and CLI without the desktop and mobile
 sources, strip a worktree to the headless profile. It is a sparse checkout, so history,
 branches, and upstream merges are unchanged; a conflict in a left-out file still checks
 that file out for you to resolve.

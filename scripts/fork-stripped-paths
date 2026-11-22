@@ -1,0 +1,2 @@
+# Paths this fork removed from upstream. scripts/sync-upstream.sh drops upstream changes under them.
+apps/marketing
