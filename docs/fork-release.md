@@ -300,3 +300,17 @@ touching a worktree:
 git fetch --no-tags upstream main
 git merge-tree --write-tree --name-only upstream/main HEAD
 ```
+
+## Headless checkout
+
+To work on the server, web client, and CLI without the desktop, mobile, and marketing
+sources, strip a worktree to the headless profile. It is a sparse checkout, so history,
+branches, and upstream merges are unchanged; a conflict in a left-out file still checks
+that file out for you to resolve.
+
+```sh
+scripts/fork-headless.sh strip     # keep apps/server, apps/web, packages, and tooling
+scripts/fork-headless.sh install   # dependencies, with the committed lockfile untouched
+scripts/fork-headless.sh link      # `t3h`: this checkout's CLI on PATH, next to the installed `t3`
+scripts/fork-headless.sh full      # back to everything
+```
