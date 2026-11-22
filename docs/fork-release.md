@@ -283,3 +283,20 @@ knows, so restore the backup before opening it.
 
   It refuses to run with uncommitted changes, and stops for you to resolve
   merge conflicts.
+
+### Keeping fork changes easy to merge
+
+Upstream merges stay quiet when fork work lives in files upstream does not
+have. The terminal workflow ([Working from the terminal](user/command-line.md))
+follows that: its commands live in fork-only files (`apps/server/src/cli/threadOps.ts`,
+`projectNew.ts`, `tui.ts`), and upstream files only gain exports and one
+registration line each (`binCli.ts`, `cli/thread.ts`, `cli/project.ts`). Do the
+same for new fork features, and prefer adding to a fork file over editing an
+upstream one. `git config rerere.enabled true` (already set here) replays
+conflict resolutions you made once. Before a sync, preview conflicts without
+touching a worktree:
+
+```sh
+git fetch --no-tags upstream main
+git merge-tree --write-tree --name-only upstream/main HEAD
+```

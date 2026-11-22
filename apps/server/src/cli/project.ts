@@ -51,6 +51,7 @@ import {
 } from "../serverRuntimeState.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import { type CliAuthLocationFlags, projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
+import { projectCloneCommand, projectNewCommand } from "./projectNew.ts";
 
 type ProjectMutationTarget = {
   readonly id: ProjectId;
@@ -871,6 +872,8 @@ export const projectCommand = Command.make("project").pipe(
     projectListCommand,
     projectShowCommand,
     projectAddCommand,
+    projectNewCommand,
+    projectCloneCommand,
     projectRemoveCommand,
     projectRenameCommand,
     projectProvidersCommand,

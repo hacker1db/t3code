@@ -143,7 +143,7 @@ const isThreadCliError = Schema.is(ThreadCliError);
  * These errors are expected outcomes for a script, so they print as one line
  * on stderr instead of the runtime's logged stack trace.
  */
-const reportThreadErrors = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+export const reportThreadErrors = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
     Effect.tapError((error) =>
       isThreadCliError(error) ? Console.error(error.message) : Effect.void,
@@ -152,7 +152,7 @@ const reportThreadErrors = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 
 const decodeFailureText = Schema.decodeUnknownOption(Schema.fromJsonString(OrchestratorMcpFailure));
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
-const printJson = (value: unknown) => Console.log(encodeJson(value));
+export const printJson = (value: unknown) => Console.log(encodeJson(value));
 
 const ToolResult = Schema.Struct({
   isError: Schema.optional(Schema.Boolean),
@@ -216,7 +216,7 @@ export type ThreadTools = ReturnType<typeof makeThreadTools>;
  * Signs in as a short-lived MCP client of the running server, the same way an
  * outside agent does, and revokes that session when the command ends.
  */
-const withThreadTools = Effect.fn("cli.thread.withThreadTools")(function* <A, E, R>(
+export const withThreadTools = Effect.fn("cli.thread.withThreadTools")(function* <A, E, R>(
   flags: { readonly baseDir: Option.Option<string>; readonly json: boolean },
   run: (tools: ThreadTools) => Effect.Effect<A, E, R>,
 ) {
@@ -273,7 +273,9 @@ const readMessageArgument = Effect.fn("cli.thread.readMessage")(function* (argum
   return text;
 });
 
-const listAllProjects = Effect.fn("cli.thread.listAllProjects")(function* (tools: ThreadTools) {
+export const listAllProjects = Effect.fn("cli.thread.listAllProjects")(function* (
+  tools: ThreadTools,
+) {
   const projects: Array<(typeof ProjectListResult.Type)["projects"][number]> = [];
   let cursor: number | null = 0;
   while (cursor !== null) {
@@ -469,7 +471,7 @@ export const readLatestMessages = Effect.fn("cli.thread.readLatestMessages")(fun
 });
 
 /** Item text past the read's per-item cap. */
-const readFullText = Effect.fn("cli.thread.readFullText")(function* (
+export const readFullText = Effect.fn("cli.thread.readFullText")(function* (
   tools: ThreadTools,
   threadId: ThreadId,
   item: OrchestratorMcpThreadTimelineItem,
@@ -757,7 +759,7 @@ export const launchModelSelection = Effect.fn("cli.thread.launchModelSelection")
   };
 });
 
-const jsonFlag = Flag.Boolean("json").pipe(
+export const jsonFlag = Flag.Boolean("json").pipe(
   Flag.withDescription("Print JSON instead of text."),
   Flag.withDefault(false),
 );
@@ -770,14 +772,74 @@ const waitFlag = Flag.Boolean("wait").pipe(
 const messageArgument = Argument.String("message").pipe(
   Argument.withDescription("Message for the agent, or - to read it from stdin."),
 );
-const threadArgument = Argument.String("thread").pipe(Argument.withDescription("Thread id."));
+export const threadArgument = Argument.String("thread").pipe(
+  Argument.withDescription("Thread id."),
+);
 
 const decodeThreadIdValue = Schema.decodeUnknownEffect(ThreadId);
 const decodeTitle = Schema.decodeUnknownEffect(TrimmedNonEmptyString);
-const decodeThreadId = (value: string) =>
+export const decodeThreadId = (value: string) =>
   decodeThreadIdValue(value.trim()).pipe(
     Effect.mapError(() => new ThreadUsageError({ detail: `'${value}' is not a thread id.` })),
   );
+
+const THREAD_LIST_STATUSES = [
+  "idle",
+  "preparing",
+  "queued",
+  "starting",
+  "running",
+  "waiting",
+  "completed",
+  "failed",
+  "cancelled",
+  "interrupted",
+  "rolled_back",
+] as const;
+export type ThreadListFilter = {
+  readonly projectId?: ProjectId;
+  readonly statuses?: ReadonlyArray<OrchestratorMcpThreadStatus>;
+  readonly settled?: boolean;
+};
+
+/** Every thread matching `filter`, newest first, across all projects when it names none. */
+export const listThreads = Effect.fn("cli.thread.listThreads")(function* (
+  tools: ThreadTools,
+  filter: ThreadListFilter,
+) {
+  const threads: Array<OrchestratorMcpThreadListItem> = [];
+  let cursor: number | null = 0;
+  while (cursor !== null) {
+    const page: OrchestratorMcpThreadListResult = yield* tools.call(
+      "t3_thread_list",
+      {
+        ...(filter.projectId === undefined
+          ? { allProjects: true }
+          : { projectId: filter.projectId }),
+        ...(filter.statuses === undefined || filter.statuses.length === 0
+          ? {}
+          : { statuses: filter.statuses }),
+        ...(filter.settled === undefined ? {} : { settled: filter.settled }),
+        includeSubagents: false,
+        limit: 100,
+        cursor,
+      },
+      OrchestratorMcpThreadListResult,
+    );
+    threads.push(...page.threads);
+    cursor = page.nextCursor;
+  }
+  return threads;
+});
+
+/** Statuses of a run that is still doing work. */
+export const ACTIVE_THREAD_STATUSES = [
+  "preparing",
+  "queued",
+  "starting",
+  "running",
+  "waiting",
+] as const satisfies ReadonlyArray<OrchestratorMcpThreadStatus>;
 
 const threadListCommand = Command.make("list", {
   ...projectLocationFlags,
@@ -785,30 +847,59 @@ const threadListCommand = Command.make("list", {
     Flag.withDescription("Project id or a path inside the project. Defaults to this directory."),
     Flag.withDefault("."),
   ),
+  all: Flag.Boolean("all").pipe(
+    Flag.withAlias("a"),
+    Flag.withDescription("List threads in every project instead of one."),
+    Flag.withDefault(false),
+  ),
+  status: Flag.Literals("status", THREAD_LIST_STATUSES).pipe(
+    Flag.withDescription("Only threads with this status. Repeat for more."),
+    Flag.atLeast(0),
+  ),
+  running: Flag.Boolean("running").pipe(
+    Flag.withDescription("Only threads with work in flight (queued, starting, running, waiting)."),
+    Flag.withDefault(false),
+  ),
+  settled: Flag.Boolean("settled").pipe(
+    Flag.withDescription("Only settled threads."),
+    Flag.withDefault(false),
+  ),
+  active: Flag.Boolean("active").pipe(
+    Flag.withDescription("Only threads that are not settled."),
+    Flag.withDefault(false),
+  ),
   json: jsonFlag,
 }).pipe(
-  Command.withDescription("List a project's threads, newest first."),
+  Command.withDescription(
+    "List threads, newest first: one project's by default, or every project's with --all.",
+  ),
   Command.withHandler((flags) =>
     withThreadTools(
       flags,
       Effect.fn("cli.thread.list")(function* (tools) {
-        const project = yield* resolveProject(tools, flags.project);
-        const threads: Array<OrchestratorMcpThreadListItem> = [];
-        let cursor: number | null = 0;
-        while (cursor !== null) {
-          const page: OrchestratorMcpThreadListResult = yield* tools.call(
-            "t3_thread_list",
-            { projectId: project.id, includeSubagents: false, limit: 100, cursor },
-            OrchestratorMcpThreadListResult,
-          );
-          threads.push(...page.threads);
-          cursor = page.nextCursor;
+        if (flags.settled && flags.active) {
+          return yield* new ThreadUsageError({
+            detail: "--settled and --active exclude each other.",
+          });
         }
+        const projects = flags.all ? yield* listAllProjects(tools) : [];
+        const project = flags.all ? undefined : yield* resolveProject(tools, flags.project);
+        const statuses = [...flags.status, ...(flags.running ? ACTIVE_THREAD_STATUSES : [])];
+        const threads = yield* listThreads(tools, {
+          ...(project === undefined ? {} : { projectId: project.id }),
+          statuses,
+          ...(flags.settled ? { settled: true } : flags.active ? { settled: false } : {}),
+        });
         if (flags.json) {
           return yield* printJson(threads);
         }
+        const titles = new Map(projects.map((entry) => [entry.id, entry.title]));
         for (const thread of threads) {
-          yield* Console.log(`${thread.threadId}  ${thread.status.padEnd(11)}  ${thread.title}`);
+          const columns = [thread.threadId, thread.status.padEnd(11)];
+          if (flags.all)
+            columns.push((titles.get(thread.projectId) ?? thread.projectId).padEnd(20));
+          columns.push(`${thread.settled ? "· " : ""}${thread.title}`);
+          yield* Console.log(columns.join("  "));
         }
       }),
     ).pipe(reportThreadErrors),
@@ -1049,14 +1140,18 @@ const threadShowCommand = Command.make("show", {
   ),
 );
 
+export const threadSubcommands = [
+  threadListCommand,
+  threadStartCommand,
+  threadSendCommand,
+  threadSteerCommand,
+  threadStopCommand,
+  threadShowCommand,
+] as const;
+
+export const threadCommandDescription = "Start, message, and read threads on the running server.";
+
 export const threadCommand = Command.make("thread").pipe(
-  Command.withDescription("Start, message, and read threads on the running server."),
-  Command.withSubcommands([
-    threadListCommand,
-    threadStartCommand,
-    threadSendCommand,
-    threadSteerCommand,
-    threadStopCommand,
-    threadShowCommand,
-  ]),
+  Command.withDescription(threadCommandDescription),
+  Command.withSubcommands(threadSubcommands),
 );
