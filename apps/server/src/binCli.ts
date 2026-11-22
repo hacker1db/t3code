@@ -20,7 +20,8 @@ import { hasCloudPublicConfig } from "./cloud/publicConfig.ts";
 import { extendConnectionAttemptTimeout, keepOutboundFetchOnHttp1 } from "./outboundHttp.ts";
 import { sharedServerCommandFlags } from "./cli/config.ts";
 import { projectCommand } from "./cli/project.ts";
-import { threadCommand } from "./cli/thread.ts";
+import { threadCliCommand } from "./cli/threadOps.ts";
+import { tuiCommand } from "./cli/tui.ts";
 import { runDefaultServerCommand, serveCommand, startCommand } from "./cli/server.ts";
 import { updateCommand } from "./cli/update.ts";
 import {
@@ -90,7 +91,8 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
       environmentCommand,
       browserCommand,
       projectCommand,
-      threadCommand,
+      threadCliCommand,
+      tuiCommand,
       upCommand,
       statusCommand,
       serviceCommand,
