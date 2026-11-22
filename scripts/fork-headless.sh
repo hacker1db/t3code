@@ -3,6 +3,7 @@
 #
 #   scripts/fork-headless.sh strip     sparse-check-out only what the headless server and CLI need
 #   scripts/fork-headless.sh full      check out everything again (desktop, mobile, marketing, ...)
+#   scripts/fork-headless.sh install   install dependencies for the current profile (lockfile untouched)
 #   scripts/fork-headless.sh status    show which profile this worktree uses
 #   scripts/fork-headless.sh link      put a `t3h` command on PATH that runs this checkout's CLI
 #
@@ -28,6 +29,7 @@ keep=(
   scripts
   docs
   patches
+  infra
   assets
   oxlint-plugin-t3code
   third-party-licenses
@@ -42,11 +44,19 @@ case "${1:-status}" in
     git sparse-checkout init --cone
     git sparse-checkout set "${keep[@]}"
     echo "Headless profile on. Kept: ${keep[*]}"
-    echo "Run 'vp i' to refresh dependencies for the smaller workspace."
+    echo "Run 'scripts/fork-headless.sh install' to install its dependencies."
     ;;
   full)
     git sparse-checkout disable
     echo "Full checkout restored. Run 'vp i' to install the other apps' dependencies."
+    ;;
+  install)
+    vp_bin="$(command -v vp || true)"
+    [[ -n "$vp_bin" ]] || vp_bin="$root/node_modules/.bin/vp"
+    [[ -x "$vp_bin" ]] || fail "vp not found; install Vite+ or run 'pnpm install' once."
+    # The lockfile and patch list name the apps a stripped checkout leaves out: keep the lockfile
+    # as committed and let the patches for absent packages go unused.
+    pnpm_config_allow_unused_patches=true "$vp_bin" i --frozen-lockfile
     ;;
   status)
     if [[ "$(git config --get core.sparseCheckout || echo false)" == "true" ]]; then
@@ -72,6 +82,6 @@ EOF
     echo "Linked $target -> $root/apps/server/src/bin.ts"
     ;;
   *)
-    fail "unknown command '$1'. Use strip, full, status, or link."
+    fail "unknown command '$1'. Use strip, full, install, status, or link."
     ;;
 esac
