@@ -351,22 +351,22 @@ const runProjectMutation = Effect.fn("runProjectMutation")(function* (
             >[0]),
           // The running server watches settings.json, so a write here reaches it.
           withSettings: (use) =>
-                ServerSettings.ServerSettingsService.pipe(
-                  Effect.flatMap(use),
-                  Effect.provide(
-                    ServerSettings.layer.pipe(
-                      Layer.provide(
-                        Layer.mergeAll(
-                          ServerSecretStore.layer,
-                          SqlitePersistence.layerCliConfig,
-                          ManagedPolicy.layer,
-                        ),
-                      ),
-                      Layer.provide(ServerConfig.layer(config)),
-                      Layer.provide(Layer.succeed(References.MinimumLogLevel, minimumLogLevel)),
+            ServerSettings.ServerSettingsService.pipe(
+              Effect.flatMap(use),
+              Effect.provide(
+                ServerSettings.layer.pipe(
+                  Layer.provide(
+                    Layer.mergeAll(
+                      ServerSecretStore.layer,
+                      SqlitePersistence.layerCliConfig,
+                      ManagedPolicy.layer,
                     ),
                   ),
+                  Layer.provide(ServerConfig.layer(config)),
+                  Layer.provide(Layer.succeed(References.MinimumLogLevel, minimumLogLevel)),
                 ),
+              ),
+            ),
         });
       }, Effect.mapError(projectCommandErrorFromServerAnswer)),
       locally: Effect.promise(() => import("../orchestration-v2/runtimeLayer.ts")).pipe(
