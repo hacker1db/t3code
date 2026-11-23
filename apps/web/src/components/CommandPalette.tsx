@@ -65,16 +65,21 @@ import {
   ChartNoAxesColumnIcon,
   CheckIcon,
   ChevronRightIcon,
+  CompassIcon,
   CornerLeftUpIcon,
+  FileDiffIcon,
   FileSearchIcon,
   FolderGit2Icon,
   FolderIcon,
   FolderPlusIcon,
+  GlobeIcon,
+  KeyboardIcon,
   MessageSquareDashedIcon,
   LinkIcon,
   ListChecks,
   MessageSquareIcon,
   PaletteIcon,
+  PanelLeftIcon,
   RotateCcwIcon,
   SettingsIcon,
   MonitorIcon,
@@ -82,6 +87,8 @@ import {
   PinOffIcon,
   PlugIcon,
   SquarePenIcon,
+  SquareTerminalIcon,
+  TextCursorInputIcon,
   TextSearchIcon,
   UserPlusIcon,
   KanbanSquareIcon,
@@ -108,9 +115,16 @@ import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useOpenPanelPullRequestUrl } from "../hooks/useOpenPanelPullRequestUrl";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import {
+  type PaletteFocusDestination,
   queueWorkspaceFocusFromPalette,
+  REVEAL_SIDEBAR_ACTION,
+  requestWorkspaceFocus,
   restoreWorkspaceFocusFromPalette,
 } from "../lib/workspaceFocus";
+import { focusActiveDrawerTerminal } from "../lib/terminalFocus";
+import { dispatchMenuAction } from "../shortcuts/dispatcher";
+import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
+import { runChatShortcutCommand } from "./chat/useChatShortcuts";
 import {
   composerPromptLink,
   copyPromptLink,
@@ -180,6 +194,7 @@ import {
 import {
   PULL_REQUESTS_PANEL_REF,
   selectActiveRightPanel,
+  selectThreadRightPanelState,
   useRightPanelStore,
 } from "../rightPanelStore";
 import { getLatestThreadForProject, sortThreads } from "@t3tools/client-runtime/state/thread-sort";
@@ -299,6 +314,7 @@ import { threadRecentUse } from "@t3tools/shared/paletteSearch";
 const EMPTY_BROWSE_ENTRIES: FilesystemBrowseResult["entries"] = [];
 const ADD_PROJECT_ENTRY_GROUP = "add-project";
 const NEW_THREAD_IN_GROUP = "projects";
+const GO_TO_GROUP = "go-to-surfaces";
 
 /** The submenu an open intent starts in; its groups resolve while rendering. */
 function openIntentView(
@@ -1338,6 +1354,224 @@ function OpenCommandPaletteDialog(props: {
     if (firstOption) startNewProject(firstOption.environmentId, null);
   };
 
+  const hasServerEnvironment = environments.some(
+    (environment) => environment.serverConfig !== null,
+  );
+  const issuesAvailable = environments.some(
+    (environment) => environment.serverConfig?.environment.capabilities.issues === true,
+  );
+  const projectBoardsAvailable =
+    environments.some(
+      (environment) => (environment.serverConfig?.settings.projectBoards.length ?? 0) > 0,
+    ) ||
+    environments.some((environment) =>
+      Object.values(environment.serverConfig?.settings.projectSettingsOverrides ?? {}).some(
+        (overrides) => (overrides?.projectBoards?.length ?? 0) > 0,
+      ),
+    );
+
+  // Go To reveals a closed destination, then focuses it once the palette has closed, so the
+  // destination wins over the palette's return to the control that opened it.
+  const goToItem = (
+    target: string,
+    title: string,
+    searchTerms: ReadonlyArray<string>,
+    icon: ReactNode,
+    destination: PaletteFocusDestination,
+    reveal: () => void | Promise<unknown>,
+  ): CommandPaletteActionItem => ({
+    kind: "action",
+    value: `go-to:${target}`,
+    title,
+    searchTerms: [title, ...searchTerms],
+    icon,
+    run: async () => {
+      queueWorkspaceFocusFromPalette(destination);
+      await reveal();
+    },
+  });
+  const goToThreadRef = activeThread
+    ? scopeThreadRef(activeThread.environmentId, activeThread.id)
+    : null;
+  // A maximized right panel hides the conversation and its composer.
+  const showChatColumn = () => {
+    if (
+      previewPanelThreadRef &&
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, previewPanelThreadRef)
+        .maximized
+    )
+      useRightPanelStore.getState().setMaximized(previewPanelThreadRef, false);
+  };
+  const activePanelOf = (threadRef: typeof previewPanelThreadRef) =>
+    selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef);
+  const panelDestination = { area: "panel", cue: true } as const;
+  const goToSurfaceItems: CommandPaletteActionItem[] = [
+    goToItem(
+      "sidebar",
+      gt("Sidebar"),
+      ["threads", "projects", "navigation"],
+      <PanelLeftIcon className={ITEM_ICON_CLASS} />,
+      { area: "sidebar", cue: true },
+      () => dispatchMenuAction(REVEAL_SIDEBAR_ACTION),
+    ),
+  ];
+  if (goToThreadRef !== null) {
+    goToSurfaceItems.push(
+      goToItem(
+        "timeline",
+        gt("Timeline"),
+        ["conversation", "messages", "chat", "scroll"],
+        <MessageSquareIcon className={ITEM_ICON_CLASS} />,
+        { area: "conversation", cue: true },
+        showChatColumn,
+      ),
+    );
+  }
+  if (previewPanelThreadRef !== null) {
+    goToSurfaceItems.push(
+      goToItem(
+        "composer",
+        gt("Composer"),
+        ["prompt", "message", "input", "draft", "type"],
+        <TextCursorInputIcon className={ITEM_ICON_CLASS} />,
+        { area: "composer", cue: true },
+        showChatColumn,
+      ),
+    );
+  }
+  if (goToThreadRef !== null) {
+    goToSurfaceItems.push(
+      goToItem(
+        "diff",
+        gt("Diff"),
+        ["changes", "review", "right panel"],
+        <FileDiffIcon className={ITEM_ICON_CLASS} />,
+        panelDestination,
+        () => {
+          if (activePanelOf(goToThreadRef) !== "diff") runChatShortcutCommand("diff.toggle");
+        },
+      ),
+    );
+    if (previewBridge) {
+      goToSurfaceItems.push(
+        goToItem(
+          "preview",
+          gt("Browser preview"),
+          ["browser", "preview", "web", "right panel"],
+          <GlobeIcon className={ITEM_ICON_CLASS} />,
+          panelDestination,
+          () => {
+            if (activePanelOf(goToThreadRef) !== "preview") dispatchPreviewAction("toggle-panel");
+          },
+        ),
+      );
+    }
+  }
+  if (previewPanelThreadRef !== null) {
+    const plansThreadRef = previewPanelThreadRef;
+    goToSurfaceItems.push(
+      goToItem(
+        "plans-viewer",
+        gt("Plans viewer"),
+        ["plans", "plan manager", "right panel"],
+        <ListChecks className={ITEM_ICON_CLASS} />,
+        panelDestination,
+        () => {
+          if (activePanelOf(plansThreadRef) !== "plans")
+            useRightPanelStore.getState().open(plansThreadRef, "plans");
+        },
+      ),
+    );
+  }
+  if (goToThreadRef !== null) {
+    goToSurfaceItems.push(
+      goToItem(
+        "terminal",
+        gt("Terminal"),
+        ["shell", "console", "drawer"],
+        <SquareTerminalIcon className={ITEM_ICON_CLASS} />,
+        // The terminal's own focus path reaches the active terminal once it mounts.
+        () => {
+          focusActiveDrawerTerminal(goToThreadRef);
+          requestWorkspaceFocus({ area: "terminal", cue: true, keepFocusWithin: true });
+        },
+        () => {
+          const { terminalOpen } = selectThreadTerminalUiState(
+            useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
+            goToThreadRef,
+          );
+          if (!terminalOpen) runChatShortcutCommand("terminal.toggle");
+        },
+      ),
+    );
+  }
+  const goToPageItems: CommandPaletteActionItem[] = [];
+  if (hasServerEnvironment) {
+    goToPageItems.push(
+      goToItem(
+        "pull-requests",
+        gt("Pull requests"),
+        ["prs", "review", "page"],
+        <PullRequestGlyph.pullRequest className={ITEM_ICON_CLASS} />,
+        { area: "pull-requests", cue: true },
+        () => navigate({ to: "/pull-requests", search: readPullRequestListPreferences() }),
+      ),
+    );
+  }
+  if (issuesAvailable) {
+    goToPageItems.push(
+      goToItem(
+        "issues",
+        gt("Issues"),
+        ["bugs", "tracker", "page"],
+        <IssueGlyph.issue className={ITEM_ICON_CLASS} />,
+        { area: "issues", cue: true },
+        () => navigate({ to: "/issues", search: readIssueListPreferences() }),
+      ),
+    );
+  }
+  if (hasServerEnvironment) {
+    goToPageItems.push(
+      goToItem(
+        "plans",
+        gt("Plans"),
+        ["plan library", "roadmap", "page"],
+        <ListChecks className={ITEM_ICON_CLASS} />,
+        { area: "plans", cue: true },
+        () => navigate({ to: "/plans", search: readPlanListPreferences() }),
+      ),
+    );
+  }
+  if (projectBoardsAvailable) {
+    goToPageItems.push(
+      goToItem(
+        "project-boards",
+        gt("Project boards"),
+        ["board", "kanban", "page"],
+        <KanbanSquareIcon className={ITEM_ICON_CLASS} />,
+        { area: "project-boards", cue: true },
+        () => navigate({ to: "/project-boards", search: {} }),
+      ),
+    );
+  }
+  goToPageItems.push(
+    goToItem(
+      "settings",
+      gt("Settings"),
+      ["preferences", "configuration", "page"],
+      <SettingsIcon className={ITEM_ICON_CLASS} />,
+      { area: "settings-nav", cue: true },
+      () => navigate({ to: "/settings" }),
+    ),
+  );
+  const goToGroups = (): CommandPaletteGroup[] =>
+    [
+      { value: GO_TO_GROUP, label: gt("Workspace"), items: goToSurfaceItems },
+      { value: "go-to-pages", label: gt("Pages"), items: goToPageItems },
+      { value: "go-to-projects", label: gt("Projects"), items: projectSearchItems },
+      { value: "go-to-threads", label: gt("Threads"), items: allThreadItems },
+    ].filter((group) => group.items.length > 0);
+
   const actionItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
 
   if (projects.length > 0) {
@@ -1383,6 +1617,18 @@ function OpenCommandPaletteDialog(props: {
       groups: [{ value: NEW_THREAD_IN_GROUP, label: gt("Projects"), items: projectThreadItems }],
     });
   }
+
+  // Only the workspace surfaces go in the submenu's own groups: they also join the root
+  // search as suggestions, where every thread and project is already listed.
+  actionItems.push({
+    kind: "submenu",
+    value: "action:go-to",
+    searchTerms: ["go to", "jump", "navigate", "switch", "focus", "surface", "page"],
+    title: gt("Go to..."),
+    icon: <CompassIcon className={ITEM_ICON_CLASS} />,
+    addonIcon: <CompassIcon className={ADDON_ICON_CLASS} />,
+    groups: [{ value: GO_TO_GROUP, label: gt("Workspace"), items: goToSurfaceItems }],
+  });
 
   if (scratchTargetEnvironmentId !== null) {
     actionItems.push({
@@ -1694,7 +1940,7 @@ function OpenCommandPaletteDialog(props: {
 
   actionItems.push(themeEditorItem);
 
-  if (environments.some((environment) => environment.serverConfig !== null)) {
+  if (hasServerEnvironment) {
     actionItems.push({
       kind: "action",
       value: "action:pull-requests",
@@ -1722,7 +1968,7 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  if (environments.some((environment) => environment.serverConfig !== null)) {
+  if (hasServerEnvironment) {
     actionItems.push({
       kind: "action",
       value: "action:plans",
@@ -1736,11 +1982,7 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  if (
-    environments.some(
-      (environment) => environment.serverConfig?.environment.capabilities.issues === true,
-    )
-  ) {
+  if (issuesAvailable) {
     actionItems.push({
       kind: "action",
       value: "action:issues",
@@ -1754,16 +1996,7 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  if (
-    environments.some(
-      (environment) => (environment.serverConfig?.settings.projectBoards.length ?? 0) > 0,
-    ) ||
-    environments.some((environment) =>
-      Object.values(environment.serverConfig?.settings.projectSettingsOverrides ?? {}).some(
-        (overrides) => (overrides?.projectBoards?.length ?? 0) > 0,
-      ),
-    )
-  ) {
+  if (projectBoardsAvailable) {
     actionItems.push({
       kind: "action",
       value: "action:project-boards",
@@ -1841,6 +2074,27 @@ function OpenCommandPaletteDialog(props: {
     icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/settings" });
+    },
+  });
+
+  // The keybindings settings list every effective binding with the context it applies in.
+  actionItems.push({
+    kind: "action",
+    value: "action:keyboard-shortcuts",
+    searchTerms: [
+      "keyboard shortcuts",
+      "shortcuts",
+      "keybindings",
+      "hotkeys",
+      "keys",
+      "cheat sheet",
+      "help",
+    ],
+    title: gt("Keyboard shortcuts"),
+    icon: <KeyboardIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      queueWorkspaceFocusFromPalette({ area: "settings", cue: true });
+      await navigate({ to: "/settings/keybindings" });
     },
   });
 
@@ -1941,22 +2195,24 @@ function OpenCommandPaletteDialog(props: {
         )
       : currentView?.groups[0]?.value === ADD_PROJECT_ENTRY_GROUP
         ? addProjectEntryGroups()
-        : currentView?.groups[0]?.value === NEW_THREAD_IN_GROUP
-          ? [
-              {
-                value: NEW_THREAD_IN_GROUP,
-                label: gt("Projects"),
-                // Every project archived and no "No project" home leaves only adding one.
-                items: projectThreadItems.length > 0 ? projectThreadItems : [addProjectAction],
-              },
-            ]
-          : currentView?.groups[0]?.value.startsWith(PORT_FORWARD_GROUP_PREFIX) && portForwardItem
-            ? portForwardItem.groups
-            : currentView?.groups[0]?.value === "themes"
-              ? changeThemeItem.groups
-              : currentView?.groups[0]?.value === "appearance"
-                ? changeAppearanceItem.groups
-                : (currentView?.groups ?? rootGroups);
+        : currentView?.groups[0]?.value === GO_TO_GROUP
+          ? goToGroups()
+          : currentView?.groups[0]?.value === NEW_THREAD_IN_GROUP
+            ? [
+                {
+                  value: NEW_THREAD_IN_GROUP,
+                  label: gt("Projects"),
+                  // Every project archived and no "No project" home leaves only adding one.
+                  items: projectThreadItems.length > 0 ? projectThreadItems : [addProjectAction],
+                },
+              ]
+            : currentView?.groups[0]?.value.startsWith(PORT_FORWARD_GROUP_PREFIX) && portForwardItem
+              ? portForwardItem.groups
+              : currentView?.groups[0]?.value === "themes"
+                ? changeThemeItem.groups
+                : currentView?.groups[0]?.value === "appearance"
+                  ? changeAppearanceItem.groups
+                  : (currentView?.groups ?? rootGroups);
 
   const isLinkedThreadSearch =
     linkedThreadSearch?.linkedThreads !== undefined && deferredQuery === linkedThreadSearch.query;

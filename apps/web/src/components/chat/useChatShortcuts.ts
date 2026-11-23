@@ -29,6 +29,16 @@ const SIDE_CHAT_PANE_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
   "rightPanel.toggleMaximized",
 ]);
 
+let runMainChatCommand: ((command: KeybindingCommand) => boolean) | null = null;
+
+/**
+ * Runs a command of the main chat's shortcuts, as its key would, for callers with no key event
+ * such as the command palette's Go To. Returns false when no chat is showing or it declined.
+ */
+export function runChatShortcutCommand(command: KeybindingCommand): boolean {
+  return runMainChatCommand?.(command) ?? false;
+}
+
 interface ChatShortcutsInput {
   readonly enabled: boolean;
   /**
@@ -132,6 +142,24 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     event.preventDefault();
     event.stopPropagation();
   });
+  const enabled = input.enabled;
+  const runCommand = useEffectEvent((command: KeybindingCommand) => {
+    const run = input.commands[command];
+    return (
+      run !== undefined &&
+      run({ event: new KeyboardEvent("keydown"), terminalFocusOwner: null }) !== false
+    );
+  });
+  // Only the chat in front answers; a background chat view keeps its own shortcuts off too.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds the module's command runner entry for palette Go To while this chat is the enabled main chat
+  useEffect(() => {
+    if (embedded || !enabled) return;
+    const runner = (command: KeybindingCommand) => runCommand(command);
+    runMainChatCommand = runner;
+    return () => {
+      if (runMainChatCommand === runner) runMainChatCommand = null;
+    };
+  }, [embedded, enabled]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- attaches keydown listeners for chat shortcuts and find dismissal: on the window, or on an embedded chat's composer
   useEffect(() => {
     if (embedded) {

@@ -1,6 +1,7 @@
 import type { PlanSummary } from "@t3tools/contracts";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import {
   ArrowDownUpIcon,
   CalendarArrowDownIcon,
@@ -195,7 +196,10 @@ export function PlansPage() {
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <div className="@container/plans relative flex min-h-0 flex-1">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background">
+        <div
+          {...workspaceAreaProps("plans", 1, gt("Plans"))}
+          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background"
+        >
           <WorkspacePageHeader electron={isElectron} className="relative bg-background">
             <WorkspaceBreadcrumb ariaLabel={gt("Plans breadcrumb")}>
               <WorkspaceBreadcrumbItem current>

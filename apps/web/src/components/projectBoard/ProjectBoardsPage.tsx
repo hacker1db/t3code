@@ -9,6 +9,7 @@ import {
 } from "@t3tools/contracts";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import {
   CircleDotIcon,
   CircleCheckIcon,
@@ -663,7 +664,10 @@ export function ProjectBoardsPage() {
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <div className="relative flex min-h-0 flex-1">
-        <div className="@container/board-list flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background">
+        <div
+          {...workspaceAreaProps("project-boards", 1, gt("Project boards"))}
+          className="@container/board-list flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background"
+        >
           {header}
           <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
             <WorkspacePageContainer width="expanded" className="min-h-full gap-4">

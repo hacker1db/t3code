@@ -24,6 +24,8 @@ interface PreviewPanelShellProps {
   workspaceArea?: boolean;
   workspaceFocusKey?: string;
   workspaceLabel?: string;
+  /** Names the active surface in the brief label a keyboard focus move shows. */
+  workspaceCueLabel?: string | undefined;
   mode: PreviewPanelMode;
   maximized?: boolean;
   inlineSize?: PreviewPanelInlineSize;
@@ -157,6 +159,7 @@ function PreviewPanelShellFrame(
       }}
       {...(props.workspaceArea ? panelArea : {})}
       data-workspace-focus-key={props.workspaceFocusKey}
+      data-workspace-cue-label={props.workspaceCueLabel}
       data-workspace-unavailable={collapsible && !open ? "true" : undefined}
       onMouseDown={props.onMouseDown}
       onMouseUp={props.onMouseUp}
