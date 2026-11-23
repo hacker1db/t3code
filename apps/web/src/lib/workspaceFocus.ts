@@ -1,6 +1,9 @@
 import type { AnyRouter } from "@tanstack/react-router";
+import { msg } from "gt-react";
 import { dismissContextMenu } from "../contextMenuFallback";
+import { m } from "../i18n/messages";
 import { useRightPanelStore } from "../rightPanelStore";
+import { announce, cancelAnnouncement } from "./announce";
 
 const AREA_SELECTOR = "[data-workspace-area]";
 const FOCUS_BOUNDARY_SELECTOR =
@@ -22,6 +25,44 @@ export interface WorkspaceFocusTarget {
   area: string;
   selector?: string;
   restore?: boolean;
+  /** Names the destination with a brief label once focus lands, as an F6 move does. */
+  cue?: boolean;
+  /** Focus already inside the area stays where it is, such as a terminal another path focused. */
+  keepFocusWithin?: boolean;
+}
+
+/** In-app menu action that opens a collapsed main sidebar, for the palette's Go To. */
+export const REVEAL_SIDEBAR_ACTION = "workspace.revealSidebar";
+
+/** Full-screen pages that stand in for the conversation as a route's main content. */
+const PAGE_AREAS = new Set(["pull-requests", "issues", "plans", "project-boards"]);
+
+const AREA_CUE_LABELS: Record<string, string> = {
+  sidebar: msg("Sidebar"),
+  conversation: msg("Timeline"),
+  composer: msg("Composer"),
+  details: msg("Thread details"),
+  panel: msg("Workspace panel"),
+  terminal: msg("Terminal"),
+  home: msg("Home"),
+  "settings-nav": msg("Settings sections"),
+  settings: msg("Settings"),
+  "pull-requests": msg("Pull requests"),
+  issues: msg("Issues"),
+  plans: msg("Plans"),
+  "project-boards": msg("Project boards"),
+};
+
+/** How long the destination label stays after a keyboard focus move, before it fades. */
+const FOCUS_CUE_VISIBLE_MS = 1000;
+const FOCUS_CUE_FADE_MS = 200;
+const FOCUS_CUE_ANNOUNCEMENT = "workspace-focus-cue";
+
+function areaCueLabel(area: HTMLElement): string | null {
+  const named = area.dataset.workspaceCueLabel;
+  if (named) return named;
+  const known = area.dataset.workspaceArea ? AREA_CUE_LABELS[area.dataset.workspaceArea] : null;
+  return known ? m(known) : area.getAttribute("aria-label");
 }
 
 function workspaceArea(element: Element): HTMLElement | null {
@@ -101,7 +142,8 @@ export function createWorkspaceFocusController(doc: Document) {
   let lastArea: string | undefined;
   // An area that took focus itself from the keyboard, or the non-tabbable default (the
   // conversation's scroller) standing in for it. Chromium's :focus-visible also matches a
-  // clicked area after any later key press, so the ring and window return read this mark.
+  // clicked area after any later key press, so keyboard scrolling and window return read
+  // this mark. It draws nothing; a keyboard move names its destination with a brief cue.
   let keyboardArea: HTMLElement | undefined;
   let previousTarget: EventTarget | null = null;
   const unmarkKeyboardArea = () => {
@@ -116,8 +158,51 @@ export function createWorkspaceFocusController(doc: Document) {
     keyboardArea = target;
     target.setAttribute("data-workspace-keyboard-focus", "");
   };
+  // A short label near the destination of a keyboard focus move, in place of a lasting ring.
+  let cue: { element: HTMLElement; area: HTMLElement; timers: number[] } | undefined;
+  const clearCue = () => {
+    if (!cue) return;
+    for (const timer of cue.timers) clearTimeout(timer);
+    cue.element.remove();
+    cue = undefined;
+  };
+  const dismissCue = () => {
+    if (cue) cancelAnnouncement(FOCUS_CUE_ANNOUNCEMENT);
+    clearCue();
+  };
+  const showCue = (area: HTMLElement) => {
+    clearCue();
+    const label = areaCueLabel(area);
+    const view = doc.defaultView;
+    if (!label || !view) return;
+    const element = doc.createElement("div");
+    element.className = "workspace-focus-cue";
+    element.dataset.workspaceFocusCue = area.dataset.workspaceArea;
+    // The live announcement speaks the label, so the visual copy stays out of the tree.
+    element.setAttribute("aria-hidden", "true");
+    element.textContent = label;
+    doc.body.append(element);
+    const rect = area.getBoundingClientRect();
+    const margin = 8;
+    const left = rect.left + rect.width / 2 - element.offsetWidth / 2;
+    const top = rect.top + Math.min(12, Math.max(0, rect.height - element.offsetHeight) / 2);
+    element.style.left = `${Math.max(margin, Math.min(left, view.innerWidth - element.offsetWidth - margin))}px`;
+    element.style.top = `${Math.max(margin, Math.min(top, view.innerHeight - element.offsetHeight - margin))}px`;
+    const current: NonNullable<typeof cue> = { element, area, timers: [] };
+    current.timers.push(
+      view.setTimeout(() => {
+        element.dataset.ending = "";
+        current.timers.push(view.setTimeout(clearCue, FOCUS_CUE_FADE_MS));
+      }, FOCUS_CUE_VISIBLE_MS),
+    );
+    cue = current;
+    announce(label, FOCUS_CUE_ANNOUNCEMENT);
+  };
   const remember = (event: FocusEvent) => {
     if (event.target !== keyboardArea) unmarkKeyboardArea();
+    // Focus leaving the named area makes its label stale.
+    if (cue && event.target instanceof Element && workspaceArea(event.target) !== cue.area)
+      clearCue();
     // Window activation refocuses the same element; only focus arriving from elsewhere counts.
     const arrived = event.target !== previousTarget;
     previousTarget = event.target;
@@ -208,7 +293,18 @@ export function createWorkspaceFocusController(doc: Document) {
     }
     return false;
   };
-  const focus = (name: string, restore = true, selector?: string) => {
+  /** Focuses the named area and returns it, or null while it cannot take focus yet. */
+  const focusNamed = (
+    name: string,
+    restore = true,
+    selector?: string,
+    keepFocusWithin = false,
+  ): HTMLElement | null => {
+    // Another focus path (the terminal's) may already have reached an area of this name.
+    const active = doc.activeElement;
+    const activeArea = active ? workspaceArea(active) : null;
+    if (keepFocusWithin && activeArea?.dataset.workspaceArea === name && active !== activeArea)
+      return activeArea;
     const areas = Array.from(doc.querySelectorAll<HTMLElement>(AREA_SELECTOR)).filter(
       isWorkspaceElementVisible,
     );
@@ -217,25 +313,27 @@ export function createWorkspaceFocusController(doc: Document) {
         ? (areas.find((element) => element.dataset.workspaceArea === "composer") ??
           areas.find(
             (element) =>
-              element.dataset.workspaceArea === "pull-requests" || element.matches("main"),
+              PAGE_AREAS.has(element.dataset.workspaceArea ?? "") || element.matches("main"),
           ) ??
           areas.find((element) => element.dataset.workspaceArea === "conversation") ??
           areas.find((element) => element.dataset.workspaceArea === "panel"))
         : areas.find((element) => element.dataset.workspaceArea === name);
-    if (!area) return false;
+    if (!area) return null;
     const surface = area.querySelector("[data-right-panel-surface-content]");
     // A lazy surface's Suspense fallback is empty. Wait for its content instead
     // of claiming focus on the tab strip before the useful controls mount.
-    if (surface && !surface.hasChildNodes()) return false;
-    if (!selector && surface?.contains(doc.activeElement)) return true;
+    if (surface && !surface.hasChildNodes()) return null;
+    if (!selector && surface?.contains(doc.activeElement)) return area;
     if (selector) {
       const target = area.querySelector<HTMLElement>(selector);
-      if (!target || !isWorkspaceElementVisible(target)) return false;
+      if (!target || !isWorkspaceElementVisible(target)) return null;
       target.focus({ preventScroll: true });
-      return doc.activeElement === target;
+      return doc.activeElement === target ? area : null;
     }
-    return focusArea(area, restore);
+    return focusArea(area, restore) ? area : null;
   };
+  const focus = (name: string, restore = true, selector?: string) =>
+    focusNamed(name, restore, selector) !== null;
   const move = (direction: 1 | -1, fromArea?: string, closingPalette = false) => {
     // HTML context menus close on blur, unlike modal dialogs and Base UI popups.
     dismissContextMenu(false);
@@ -283,7 +381,9 @@ export function createWorkspaceFocusController(doc: Document) {
           : areas.length - 1
         : (current + direction + areas.length) % areas.length;
     const area = areas[index]!;
-    return focusArea(area, true, false);
+    if (!focusArea(area, true, false)) return false;
+    showCue(area);
+    return true;
   };
 
   // Focus that drops to the body because its element was hidden, made inert, disabled, or removed
@@ -334,7 +434,12 @@ export function createWorkspaceFocusController(doc: Document) {
   const schedule = () => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
-      if (pending && focus(pending.area, pending.restore, pending.selector)) cancelRequest();
+      if (!pending) return;
+      const target = pending;
+      const area = focusNamed(target.area, target.restore, target.selector, target.keepFocusWithin);
+      if (!area) return;
+      cancelRequest();
+      if (target.cue) showCue(area);
     });
   };
   const request = (target: WorkspaceFocusTarget) => {
@@ -356,12 +461,17 @@ export function createWorkspaceFocusController(doc: Document) {
   const onUserInput = () => {
     if (cancelOnInput) cancelRequest();
   };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape") dismissCue();
+    onUserInput();
+  };
   const onPointerDown = () => {
     unmarkKeyboardArea();
+    dismissCue();
     onUserInput();
   };
   doc.addEventListener("pointerdown", onPointerDown, true);
-  doc.addEventListener("keydown", onUserInput, true);
+  doc.addEventListener("keydown", onKeyDown, true);
 
   return {
     move: (direction: 1 | -1, fromArea?: string, closingPalette = false) => {
@@ -370,13 +480,16 @@ export function createWorkspaceFocusController(doc: Document) {
     },
     focus,
     request,
+    /** Whether a request for this area is still waiting for it to mount. */
+    isRequested: (area: string) => pending?.area === area,
     dispose: () => {
       cancelRequest();
       unmarkKeyboardArea();
+      clearCue();
       doc.removeEventListener("focusin", remember);
       doc.removeEventListener("focusout", recover);
       doc.removeEventListener("pointerdown", onPointerDown, true);
-      doc.removeEventListener("keydown", onUserInput, true);
+      doc.removeEventListener("keydown", onKeyDown, true);
     },
   };
 }
@@ -403,7 +516,12 @@ export function startWorkspaceFocus(router: AnyRouter): () => void {
     }
   });
   const stopRoute = router.subscribe("onResolved", ({ fromLocation, toLocation }) => {
-    if (toLocation.pathname === "/pull-requests" && fromLocation?.pathname !== "/pull-requests")
+    if (
+      toLocation.pathname === "/pull-requests" &&
+      fromLocation?.pathname !== "/pull-requests" &&
+      // A Go To request for the page already waits for it, and names it when it lands.
+      !active.isRequested("pull-requests")
+    )
       requestWorkspaceFocus({ area: "pull-requests" });
   });
   return () => {
@@ -431,16 +549,24 @@ export function requestWorkspaceContentFocus() {
   requestWorkspaceFocus({ area: "content" });
 }
 
-let pendingPaletteDirection: 1 | -1 | undefined;
-export function queueWorkspaceFocusFromPalette(direction: 1 | -1) {
-  pendingPaletteDirection = direction;
+/**
+ * Where focus goes once the palette closes: an F6 move, a named destination, or a focus path of
+ * its own (the terminal's). It replaces the palette's return to the control that opened it.
+ */
+export type PaletteFocusDestination = 1 | -1 | WorkspaceFocusTarget | (() => void);
+
+let pendingPaletteDestination: PaletteFocusDestination | undefined;
+export function queueWorkspaceFocusFromPalette(destination: PaletteFocusDestination) {
+  pendingPaletteDestination = destination;
 }
 
 /** Runs at the palette's normal focus restoration milestone, after its focus trap closes. */
 export function restoreWorkspaceFocusFromPalette(): boolean {
-  if (pendingPaletteDirection === undefined) return false;
-  const direction = pendingPaletteDirection;
-  pendingPaletteDirection = undefined;
-  window.requestAnimationFrame(() => controller?.move(direction, undefined, true));
+  if (pendingPaletteDestination === undefined) return false;
+  const destination = pendingPaletteDestination;
+  pendingPaletteDestination = undefined;
+  if (typeof destination === "function") destination();
+  else if (typeof destination === "object") requestWorkspaceFocus(destination);
+  else window.requestAnimationFrame(() => controller?.move(destination, undefined, true));
   return true;
 }

@@ -365,7 +365,7 @@ describe("workspace area focus", () => {
     expect(document.activeElement).toBe(terminal.button);
   });
 
-  it("rings an area reached with F6, but not a clicked one after a bare key press", async () => {
+  it("marks an area reached with F6 and names it briefly, but never rings it", async () => {
     using fixture = setup();
     const style = document.createElement("style");
     style.textContent = appCss;
@@ -376,41 +376,52 @@ describe("workspace area focus", () => {
       '<main data-workspace-area="home" data-workspace-order="1" tabindex="-1" style="height: 200px"></main>',
     );
     const outline = () => getComputedStyle(home).outlineStyle;
+    const marked = () => home.hasAttribute("data-workspace-keyboard-focus");
+    const cue = () => document.querySelector<HTMLElement>("[data-workspace-focus-cue]");
 
     await userEvent.click(home);
     expect(document.activeElement).toBe(home);
-    expect(outline()).toBe("none");
+    expect(marked()).toBe(false);
     // A window switch can deliver a lone modifier key without moving focus.
     await userEvent.keyboard("{Shift}");
-    expect(outline(), "a clicked area shows the focus ring after a bare key press").toBe("none");
+    expect(marked(), "a clicked area is not keyboard focus after a bare key press").toBe(false);
     // Window activation refocuses the element that had focus, with nothing focused in between.
     home.blur();
     home.focus();
-    expect(outline(), "a clicked area rings when the window regains focus").toBe("none");
+    expect(marked(), "a clicked area stays unmarked when the window regains focus").toBe(false);
 
     await userEvent.keyboard("{F6}");
     fixture.controller.move(-1);
     expect(document.activeElement).toBe(sidebar.button);
+    expect(cue()?.dataset.workspaceFocusCue).toBe("sidebar");
     await userEvent.keyboard("{F6}");
     fixture.controller.move(1);
     expect(document.activeElement).toBe(home);
-    expect(outline()).toBe("solid");
+    expect(marked()).toBe(true);
+    expect(outline(), "keyboard focus draws no region outline").toBe("none");
+    expect(cue()?.dataset.workspaceFocusCue, "the next hop replaces the label").toBe("home");
+    expect(document.querySelectorAll("[data-workspace-focus-cue]")).toHaveLength(1);
 
     // A dialog opened from the keyboard returns focus to the area when it closes.
     await userEvent.keyboard("{Enter}");
     sidebar.button.focus();
+    expect(cue(), "focus leaving the named area clears its label").toBeNull();
     await userEvent.keyboard("{Escape}");
     home.focus();
-    expect(outline(), "an area loses its ring when keyboard focus returns to it").toBe("solid");
+    expect(marked(), "an area keeps its mark when keyboard focus returns to it").toBe(true);
+    expect(outline()).toBe("none");
 
     await userEvent.click(home);
-    expect(outline(), "clicking the ringed area removes its ring").toBe("none");
+    expect(marked(), "clicking the area removes its mark").toBe(false);
 
     // With no other area visible, F6 lands on the area that already has focus.
     sidebar.element.hidden = true;
     await userEvent.keyboard("{F6}");
     fixture.controller.move(1);
     expect(document.activeElement).toBe(home);
-    expect(outline(), "F6 onto the only, already focused area shows no ring").toBe("solid");
+    expect(marked(), "F6 onto the only, already focused area marks it").toBe(true);
+    expect(cue()?.dataset.workspaceFocusCue).toBe("home");
+    await userEvent.click(home);
+    expect(cue(), "a pointer press dismisses the label").toBeNull();
   });
 });

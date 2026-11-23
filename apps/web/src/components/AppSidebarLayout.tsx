@@ -10,7 +10,11 @@ import {
 } from "react";
 import { useLocation, useRouter, type AnyRouter } from "@tanstack/react-router";
 
-import { moveWorkspaceFocus, workspaceAreaProps } from "../lib/workspaceFocus";
+import {
+  moveWorkspaceFocus,
+  REVEAL_SIDEBAR_ACTION,
+  workspaceAreaProps,
+} from "../lib/workspaceFocus";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { isElectron } from "../env";
 import {
@@ -319,7 +323,7 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
   const router = useRouter();
   const usagePageOpen = useLocation({ select: (location) => location.pathname === "/usage" });
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const { toggleSidebar } = useSidebar();
+  const { isMobile, setOpen, setOpenMobile, toggleSidebar } = useSidebar();
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
   const isSidebarVisible = useSidebarVisibility();
   const environmentIdentificationMode = useEnvironmentIdentificationMode();
@@ -375,6 +379,14 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
       unsubscribe?.();
     };
   }, [keybindings, router, showSidebar, toggleSidebar, usagePageOpen]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the command palette's Go To sidebar reveal while this shell has a sidebar
+  useEffect(() => {
+    if (!showSidebar) return;
+    return registerMenuAction(REVEAL_SIDEBAR_ACTION, () =>
+      isMobile ? setOpenMobile(true) : setOpen(true),
+    );
+  }, [isMobile, setOpen, setOpenMobile, showSidebar]);
 
   // The control lives as long as the shell, so it carries the shell's commands. Created
   // once so re-renders never re-register them.

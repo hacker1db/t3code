@@ -1497,6 +1497,11 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
             })
           : gt("Workspace panel")
       }
+      workspaceCueLabel={
+        focusedSurface
+          ? surfaceTitle(focusedSurface, props.previewSessions, props.terminalLabelsById, messages)
+          : undefined
+      }
       mode={props.mode}
       {...(props.maximized !== undefined ? { maximized: props.maximized } : {})}
       {...(props.open !== undefined ? { open: props.open } : {})}

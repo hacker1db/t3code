@@ -2636,18 +2636,41 @@ code {
   }
 }
 
-/* A workspace area with no control of its own takes F6 focus itself; keep that visible.
-   workspaceFocus.ts marks those, since :focus-visible also matches a clicked area after a key press.
-   The conversation's timeline takes it instead, and its top fade mask would hide its own ring. */
+/* A workspace area that takes F6 focus itself draws no ring around the region. workspaceFocus.ts
+   names the destination with a brief label instead; controls keep their own :focus-visible ring. */
 [data-workspace-area]:focus-visible {
   outline: none;
 }
-[data-workspace-keyboard-focus]:focus,
-[data-workspace-area="conversation"]:has(
-  .messages-timeline-scroll[data-workspace-keyboard-focus]:focus
-) {
-  outline: 2px solid var(--ring);
-  outline-offset: -2px;
+
+.workspace-focus-cue {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  max-width: min(20rem, calc(100vw - 1rem));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 0.375rem);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
+  opacity: 1;
+}
+.workspace-focus-cue[data-ending] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-focus-cue {
+    transition: opacity 200ms ease-out;
+    @starting-style {
+      opacity: 0;
+    }
+  }
 }
 
 .messages-timeline-scroll:focus-visible {

@@ -34,6 +34,7 @@ import {
   UsersIcon,
 } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { Fragment, useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { Separator } from "~/components/ui/separator";
 
@@ -694,7 +695,10 @@ export function IssuesPage() {
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <div className="relative flex min-h-0 flex-1">
-        <div className="@container/issue-list flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background">
+        <div
+          {...workspaceAreaProps("issues", 1, gt("Issues"))}
+          className="@container/issue-list flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background"
+        >
           <WorkspacePageHeader
             electron={isElectron}
             reserveNativeControls={!rightPanelState.isOpen}
