@@ -1,5 +1,7 @@
-import type { Blockquote, Paragraph, PhrasingContent, Root, RootContent, Text } from "mdast";
-import type { Plugin } from "unified";
+import type { Element, ElementContent, Root, Text } from "hast";
+import { sanitize, type Schema } from "hast-util-sanitize";
+
+import { CHAT_MARKDOWN_SANITIZE_SCHEMA } from "./markdownHast.ts";
 
 /** Workspace-relative paths that a wikilink can name, as the vault's file list gives them. */
 export interface ObsidianVaultIndex {
@@ -157,22 +159,16 @@ export function maskObsidianComments(markdown: string): string {
   return output;
 }
 
-interface ObsidianHastData {
-  hName?: string;
-  hProperties?: Record<string, unknown>;
-}
-
-type ObsidianNode = { type: string; data?: ObsidianHastData; children?: ObsidianNode[] };
-
-const SKIPPED_PARENTS = new Set([
+// Elements whose text is not prose: Obsidian syntax inside them stays as written.
+const SKIPPED_ELEMENTS = new Set([
   "code",
-  "inlineCode",
+  "pre",
+  "a",
+  "svg",
   "math",
-  "inlineMath",
-  "html",
-  "link",
-  "linkReference",
-  "definition",
+  "script",
+  "style",
+  "textarea",
 ]);
 
 const INLINE_SYNTAX =
@@ -180,6 +176,9 @@ const INLINE_SYNTAX =
 
 const EMBEDDED_IMAGE = /\.(?:avif|bmp|gif|jpe?g|png|svg|webp)$/i;
 const EMBEDDED_MEDIA = /\.(?:mp3|m4a|ogg|wav|flac|mp4|webm|mov|mkv|ogv|pdf)$/i;
+
+// Characters a Markdown image destination percent-encodes.
+const UNSAFE_URL_CHARACTERS = /[\\[\]`{}|^"<> ]/g;
 
 function obsidianHeadingSlug(text: string): string {
   return text
@@ -203,96 +202,85 @@ function encodePath(path: string): string {
   return path.split("/").map(encodeURIComponent).join("/");
 }
 
-interface InlineContext {
-  readonly index: ObsidianVaultIndex;
-  readonly cwd: string;
-  readonly sourceDirectory?: string | undefined;
-}
+const textNode = (value: string): Text => ({ type: "text", value });
 
-function wikilinkNode(inner: string, context: InlineContext): ObsidianNode {
+const element = (
+  tagName: string,
+  properties: Element["properties"],
+  children: ElementContent[] = [],
+): Element => ({ type: "element", tagName, properties, children });
+
+const isElement = (node: unknown, tagName?: string): node is Element =>
+  (node as Element | undefined)?.type === "element" &&
+  (tagName === undefined || (node as Element).tagName === tagName);
+
+function wikilinkNode(inner: string, options: ObsidianMarkdownOptions): Element {
   const { target, subpath, alias } = splitLinkText(inner);
   const label =
     alias || (target && subpath ? `${target} > ${subpath}` : target || subpath.replace(/^\^/, ""));
-  const text: ObsidianNode = { type: "text", value: label } as ObsidianNode;
   if (target === "") {
-    return {
-      type: "link",
-      url: `#${obsidianHeadingSlug(subpath)}`,
-      children: [text],
-    } as ObsidianNode;
+    return element("a", { href: `#${obsidianHeadingSlug(subpath)}` }, [textNode(label)]);
   }
-  const resolved = context.index.resolve(target, context.sourceDirectory);
-  return {
-    type: "obsidianLink",
-    data: {
-      hName: "a",
-      hProperties: {
-        dataWikilink: resolved ?? "",
-        dataWikilinkTarget: target,
-        ...(subpath ? { dataWikilinkSubpath: subpath } : {}),
-        ...(resolved === null ? { dataWikilinkUnresolved: true } : {}),
-      },
+  const resolved = options.index.resolve(target, options.sourceDirectory);
+  return element(
+    "a",
+    {
+      dataWikilink: resolved ?? "",
+      dataWikilinkTarget: target,
+      ...(subpath ? { dataWikilinkSubpath: subpath } : {}),
+      ...(resolved === null ? { dataWikilinkUnresolved: true } : {}),
     },
-    children: [text],
-  };
+    [textNode(label)],
+  );
 }
 
-function embedNode(inner: string, context: InlineContext): ObsidianNode {
+function embedNode(inner: string, options: ObsidianMarkdownOptions): Element {
   const { target, subpath, alias } = splitLinkText(inner);
-  const resolved = target ? context.index.resolve(target, context.sourceDirectory) : null;
+  const resolved = target ? options.index.resolve(target, options.sourceDirectory) : null;
   if (resolved !== null && (EMBEDDED_IMAGE.test(resolved) || EMBEDDED_MEDIA.test(resolved))) {
     // `![[image.png|300]]` sizes the image; any other alias is its alt text.
     const size = /^(\d+)(?:x(\d+))?$/.exec(alias);
-    return {
-      type: "image",
-      url: `${context.cwd.replace(/\/+$/, "")}/${encodePath(resolved)}`,
+    const src = `${options.cwd.replace(/\/+$/, "")}/${encodePath(resolved)}`;
+    return element("img", {
+      src: src.replace(UNSAFE_URL_CHARACTERS, (character) => encodeURIComponent(character)),
       alt: size ? resolved.slice(resolved.lastIndexOf("/") + 1) : alias || target,
-      ...(size ? { data: { hProperties: { width: size[1], height: size[2] } } } : {}),
-    } as unknown as ObsidianNode;
+      ...(size ? { width: size[1], ...(size[2] ? { height: size[2] } : {}) } : {}),
+    });
   }
-  return {
-    type: "obsidianEmbed",
-    data: {
-      hName: "span",
-      hProperties: {
-        dataObsidianEmbed: resolved ?? "",
-        dataObsidianEmbedTarget: target || subpath,
-        ...(subpath ? { dataObsidianEmbedSubpath: subpath } : {}),
-        ...(resolved === null ? { dataObsidianEmbedUnresolved: true } : {}),
-      },
+  return element(
+    "span",
+    {
+      dataObsidianEmbed: resolved ?? "",
+      dataObsidianEmbedTarget: target || subpath,
+      ...(subpath ? { dataObsidianEmbedSubpath: subpath } : {}),
+      ...(resolved === null ? { dataObsidianEmbedUnresolved: true } : {}),
     },
-    children: [{ type: "text", value: alias || target } as ObsidianNode],
-  };
+    [textNode(alias || target)],
+  );
 }
 
-function splitInlineSyntax(node: Text, context: InlineContext): ObsidianNode[] | null {
-  const value = node.value;
+function splitInlineSyntax(
+  value: string,
+  options: ObsidianMarkdownOptions,
+): ElementContent[] | null {
   if (!value.includes("[[") && !value.includes("==") && !value.includes("#")) return null;
-  const parts: ObsidianNode[] = [];
+  const parts: ElementContent[] = [];
   let offset = 0;
   const pushText = (text: string) => {
-    if (text) parts.push({ type: "text", value: text } as ObsidianNode);
+    if (text) parts.push(textNode(text));
   };
   for (const match of value.matchAll(INLINE_SYNTAX)) {
     const [whole, bang, linkInner, highlight, tagLead, tag] = match;
     const start = match.index;
     if (linkInner !== undefined) {
       pushText(value.slice(offset, start));
-      parts.push(bang ? embedNode(linkInner, context) : wikilinkNode(linkInner, context));
+      parts.push(bang ? embedNode(linkInner, options) : wikilinkNode(linkInner, options));
     } else if (highlight !== undefined) {
       pushText(value.slice(offset, start));
-      parts.push({
-        type: "obsidianHighlight",
-        data: { hName: "mark" },
-        children: [{ type: "text", value: highlight } as ObsidianNode],
-      });
+      parts.push(element("mark", {}, [textNode(highlight)]));
     } else if (tag !== undefined && !/^\d+$/.test(tag)) {
       pushText(value.slice(offset, start) + (tagLead ?? ""));
-      parts.push({
-        type: "obsidianTag",
-        data: { hName: "span", hProperties: { dataObsidianTag: tag } },
-        children: [{ type: "text", value: `#${tag}` } as ObsidianNode],
-      });
+      parts.push(element("span", { dataObsidianTag: tag }, [textNode(`#${tag}`)]));
     } else {
       continue;
     }
@@ -303,35 +291,38 @@ function splitInlineSyntax(node: Text, context: InlineContext): ObsidianNode[] |
   return parts;
 }
 
-function rewriteInline(parent: ObsidianNode, context: InlineContext) {
-  const children = parent.children;
-  if (!children) return;
+function rewriteInline(parent: Root | Element, options: ObsidianMarkdownOptions) {
+  const children = parent.children as ElementContent[];
   for (let index = 0; index < children.length; index++) {
     const child = children[index]!;
     if (child.type === "text") {
-      const parts = splitInlineSyntax(child as unknown as Text, context);
+      const parts = splitInlineSyntax(child.value, options);
       if (parts) {
         children.splice(index, 1, ...parts);
         index += parts.length - 1;
       }
       continue;
     }
-    if (!SKIPPED_PARENTS.has(child.type) && !child.type.startsWith("obsidian")) {
-      rewriteInline(child, context);
-    }
+    if (child.type !== "element" || SKIPPED_ELEMENTS.has(child.tagName)) continue;
+    // Math waits under an empty placeholder; Obsidian's own elements are already built.
+    if (Object.keys(child.properties).some((key) => key.startsWith("dataObsidian"))) continue;
+    rewriteInline(child, options);
   }
 }
 
 const CALLOUT_MARKER = /^\[!([\w-]+)\]([+-]?)[ \t]*/;
 
-function readCallout(blockquote: Blockquote) {
-  const alert = (blockquote.data as ObsidianHastData | undefined)?.hProperties?.dataAlert;
-  const first = blockquote.children[0];
+function readCallout(blockquote: Element) {
+  const alert = blockquote.properties.dataAlert;
+  // Assistant insights use the quote syntax too, and keep their own presentation.
+  if (alert === "insight") return;
+  const paragraphAt = blockquote.children.findIndex((child) => child.type === "element");
+  const first = blockquote.children[paragraphAt];
   let type: string | null = typeof alert === "string" ? alert : null;
   let fold = "";
-  let title: PhrasingContent[] = [];
+  let title: ElementContent[] = [];
   if (type === null) {
-    if (first?.type !== "paragraph") return;
+    if (!isElement(first, "p")) return;
     const head = first.children[0];
     if (head?.type !== "text") return;
     const marker = CALLOUT_MARKER.exec(head.value);
@@ -344,9 +335,11 @@ function readCallout(blockquote: Blockquote) {
     let split = children.length;
     for (let index = 0; index < children.length; index++) {
       const child = children[index]!;
-      if (child.type === "break") {
+      if (isElement(child, "br")) {
         split = index;
         children.splice(index, 1);
+        const next = children[index];
+        if (next?.type === "text") next.value = next.value.replace(/^\r?\n/, "");
         break;
       }
       if (child.type !== "text") continue;
@@ -355,69 +348,81 @@ function readCallout(blockquote: Blockquote) {
       const rest = child.value.slice(newline + 1);
       child.value = child.value.slice(0, newline);
       split = index + 1;
-      if (rest) children.splice(index + 1, 0, { type: "text", value: rest });
+      if (rest) children.splice(index + 1, 0, textNode(rest));
       break;
     }
-    title = children.splice(0, split).filter((child) => child.type !== "text" || child.value);
-    if (children.length === 0) blockquote.children.shift();
+    title = children
+      .splice(0, split)
+      .filter((child) => child.type !== "text" || child.value !== "");
+    if (children.every((child) => child.type === "text" && child.value.trim() === "")) {
+      blockquote.children.splice(paragraphAt, 1);
+    }
   }
   const label = type.charAt(0).toUpperCase() + type.slice(1).replaceAll("-", " ");
-  const titleNode: Paragraph = {
-    type: "paragraph",
-    children: title.length > 0 ? title : [{ type: "text", value: label }],
-    data: {
-      hName: fold ? "summary" : "p",
-      hProperties: { dataCalloutTitle: type },
-    } as Paragraph["data"],
+  const titleNode = element(fold ? "summary" : "p", { dataCalloutTitle: type }, [
+    ...(title.length > 0 ? title : [textNode(label)]),
+  ]);
+  blockquote.children.splice(Math.max(paragraphAt, 0), 0, titleNode);
+  const { dataAlert: _alert, ...properties } = blockquote.properties;
+  blockquote.properties = {
+    ...properties,
+    dataCallout: type,
+    ...(fold ? { dataCalloutFold: fold } : {}),
   };
-  blockquote.children.unshift(titleNode);
-  const data = (blockquote.data ?? {}) as ObsidianHastData;
-  const { dataAlert: _alert, ...properties } = data.hProperties ?? {};
-  blockquote.data = {
-    ...data,
-    hProperties: { ...properties, dataCallout: type, ...(fold ? { dataCalloutFold: fold } : {}) },
-  } as Blockquote["data"];
 }
 
-function visitBlocks(node: Root | RootContent) {
-  if (!("children" in node)) return;
-  for (const child of node.children) visitBlocks(child as RootContent);
-  if (node.type === "blockquote") readCallout(node);
+function visitBlocks(node: Root | Element) {
+  for (const child of node.children) {
+    if (child.type === "element") visitBlocks(child);
+  }
+  if (isElement(node, "blockquote")) readCallout(node);
 }
 
 /** A paragraph holding only a note embed renders as a block, so the note never nests in a `<p>`. */
-function liftBlockEmbeds(node: ObsidianNode) {
-  for (const child of node.children ?? []) {
-    if (child.type !== "paragraph") {
+function liftBlockEmbeds(node: Root | Element) {
+  for (const child of node.children) {
+    if (child.type !== "element") continue;
+    if (child.tagName !== "p") {
       liftBlockEmbeds(child);
       continue;
     }
-    const meaningful = (child.children ?? []).filter(
-      (inline) => !(inline.type === "text" && !(inline as unknown as Text).value.trim()),
+    const meaningful = child.children.filter(
+      (inline) => !(inline.type === "text" && !inline.value.trim()),
     );
-    if (meaningful.length === 1 && meaningful[0]!.type === "obsidianEmbed") {
-      const embed = meaningful[0]!;
-      child.data = { hName: "div", hProperties: { ...embed.data?.hProperties } };
-      child.children = embed.children ?? [];
+    const embed = meaningful[0];
+    if (
+      meaningful.length === 1 &&
+      isElement(embed, "span") &&
+      "dataObsidianEmbed" in embed.properties
+    ) {
+      child.tagName = "div";
+      child.properties = { ...embed.properties };
+      child.children = embed.children;
     }
   }
 }
 
-const BLOCK_ID = /[ \t]+\^[\w-]+[ \t]*$/;
+const BLOCK_ID = /[ \t]+\^[\w-]+[ \t]*(\r?\n)?$/;
+const BLOCK_ELEMENTS = new Set(["p", "ul", "ol", "pre", "blockquote", "div", "table"]);
 
 /** Obsidian hides the `^block-id` that ends a paragraph or list item. */
-function hideBlockIds(node: ObsidianNode) {
-  for (const child of node.children ?? []) {
-    if (child.type === "paragraph") {
-      const last = child.children?.at(-1) as Text | undefined;
-      if (last?.type === "text") last.value = last.value.replace(BLOCK_ID, "");
-    } else {
-      hideBlockIds(child);
+function hideBlockIds(node: Root | Element) {
+  for (const child of node.children) {
+    if (child.type !== "element") continue;
+    if (child.tagName === "p" || child.tagName === "li") {
+      // A tight list item's text sits in the item itself, before any nested block.
+      const blockAt = child.children.findIndex(
+        (inline) => inline.type === "element" && BLOCK_ELEMENTS.has(inline.tagName),
+      );
+      const inline = blockAt < 0 ? child.children : child.children.slice(0, blockAt);
+      const last = inline.findLast((item) => item.type !== "text" || item.value.trim() !== "");
+      if (last?.type === "text") last.value = last.value.replace(BLOCK_ID, "$1");
     }
+    if (child.tagName !== "p") hideBlockIds(child);
   }
 }
 
-export interface ObsidianRemarkOptions {
+export interface ObsidianMarkdownOptions {
   readonly index: ObsidianVaultIndex;
   /** Absolute vault root, so embedded media resolves the same from any note. */
   readonly cwd: string;
@@ -425,16 +430,19 @@ export interface ObsidianRemarkOptions {
   readonly sourceDirectory?: string | undefined;
 }
 
-/** Obsidian syntax on top of the chat pipeline. Runs after GitHub alerts so `[!note]` becomes a callout. */
-export const remarkObsidian: Plugin<[ObsidianRemarkOptions], Root> = (options) => (tree) => {
+/**
+ * Obsidian syntax on chat Markdown's hast, before it is sanitized. Runs after GitHub alerts are
+ * read, so `[!note]` becomes a callout too.
+ */
+export function obsidianHast(tree: Root, options: ObsidianMarkdownOptions): void {
   visitBlocks(tree);
-  rewriteInline(tree as unknown as ObsidianNode, options);
-  liftBlockEmbeds(tree as unknown as ObsidianNode);
-  hideBlockIds(tree as unknown as ObsidianNode);
-};
+  rewriteInline(tree, options);
+  liftBlockEmbeds(tree);
+  hideBlockIds(tree);
+}
 
-/** Attributes the Obsidian nodes carry through the chat sanitizer. */
-export const OBSIDIAN_SANITIZE_ATTRIBUTES = {
+/** Attributes the Obsidian elements carry through the chat sanitizer. */
+const OBSIDIAN_SANITIZE_ATTRIBUTES: Record<string, ReadonlyArray<string>> = {
   a: ["dataWikilink", "dataWikilinkTarget", "dataWikilinkSubpath", "dataWikilinkUnresolved"],
   span: [
     "dataObsidianTag",
@@ -452,9 +460,30 @@ export const OBSIDIAN_SANITIZE_ATTRIBUTES = {
   blockquote: ["dataCallout", "dataCalloutFold"],
   p: ["dataCalloutTitle"],
   summary: ["dataCalloutTitle"],
-} as const;
+};
 
-export const OBSIDIAN_SANITIZE_TAG_NAMES = ["mark"] as const;
+const baseAttributes = (CHAT_MARKDOWN_SANITIZE_SCHEMA.attributes ?? {}) as Record<
+  string,
+  ReadonlyArray<unknown>
+>;
+
+const OBSIDIAN_SANITIZE_SCHEMA: Schema = {
+  ...CHAT_MARKDOWN_SANITIZE_SCHEMA,
+  tagNames: [...(CHAT_MARKDOWN_SANITIZE_SCHEMA.tagNames ?? []), "mark"],
+  attributes: {
+    ...baseAttributes,
+    ...Object.fromEntries(
+      Object.entries(OBSIDIAN_SANITIZE_ATTRIBUTES).map(([tag, names]) => [
+        tag,
+        [...(baseAttributes[tag] ?? []), ...names],
+      ]),
+    ),
+  } as Schema["attributes"],
+};
+
+/** Sanitizes chat hast that `obsidianHast` changed, keeping the elements it added. */
+export const sanitizeObsidianChatHast = (tree: Root): Root =>
+  sanitize(tree, OBSIDIAN_SANITIZE_SCHEMA) as Root;
 
 const HEADING_LINE = /^ {0,3}(#{1,6})[ \t]+(.*?)[ \t#]*$/;
 

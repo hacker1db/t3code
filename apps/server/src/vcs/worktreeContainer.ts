@@ -162,7 +162,11 @@ export const makeResolveWorktreeContainer = Effect.fn("makeResolveWorktreeContai
       if (hasIndex) return null;
     }
 
-    const worktreeList = yield* git(["worktree", "list", "--porcelain", "-z"]);
+    // Pre-2.36 Git rejects worktree list -z; normalize its line output to NUL records.
+    const worktreeList =
+      (yield* git(["worktree", "list", "--porcelain", "-z"])) ??
+      (yield* git(["worktree", "list", "--porcelain"]))?.replaceAll("\n", "\0") ??
+      null;
     if (worktreeList === null) return null;
     const worktrees: Array<ContainerWorktree> = [];
     // The first record is the main worktree: the metadata directory, or the folder itself.
