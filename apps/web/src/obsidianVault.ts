@@ -9,14 +9,14 @@ import {
 import {
   createObsidianVaultIndex,
   parseObsidianAppConfig,
-  remarkObsidian,
   type ObsidianAppConfig,
   type ObsidianVaultIndex,
 } from "@t3tools/shared/obsidianMarkdown";
 import { resolveWorkspaceFilePath } from "@t3tools/shared/path";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { Atom } from "effect/reactivity";
-import type { PluggableList } from "unified";
+
+import type { MarkdownExtensions } from "./markdown/wordsHast";
 
 import { filesystemEnvironment } from "./state/filesystem";
 import { projectEnvironment } from "./state/projects";
@@ -31,8 +31,14 @@ export interface ObsidianVault {
   readonly cwd: string;
   readonly index: ObsidianVaultIndex;
   readonly config: ObsidianAppConfig;
-  /** One stable list per note folder, so each shares a renderer and its parse cache. */
-  readonly remarkPlugins: (sourceDirectory?: string) => PluggableList;
+  /**
+   * `extensions` with this vault's syntax for a note in `sourceDirectory`. Stable per pair, so
+   * each shares a renderer and its parse cache.
+   */
+  readonly markdownExtensions: (
+    extensions: MarkdownExtensions,
+    sourceDirectory?: string,
+  ) => MarkdownExtensions;
 }
 
 const NO_MODE_ATOM = Atom.make<ObsidianVaultMode>("off").pipe(
@@ -65,18 +71,20 @@ function vaultFor(
     entries.flatMap((entry) => (entry.kind === "file" ? [entry.path] : [])),
     config,
   );
-  const plugins = new Map<string, PluggableList>();
+  const withVault = new WeakMap<MarkdownExtensions, Map<string, MarkdownExtensions>>();
   const vault: ObsidianVault = {
     cwd,
     index,
     config,
-    remarkPlugins: (sourceDirectory = "") => {
-      let list = plugins.get(sourceDirectory);
-      if (!list) {
-        list = [[remarkObsidian, { index, cwd, sourceDirectory }]];
-        plugins.set(sourceDirectory, list);
+    markdownExtensions: (extensions, sourceDirectory = "") => {
+      let byDirectory = withVault.get(extensions);
+      if (!byDirectory) withVault.set(extensions, (byDirectory = new Map()));
+      let result = byDirectory.get(sourceDirectory);
+      if (!result) {
+        result = { ...extensions, obsidian: { index, cwd, sourceDirectory } };
+        byDirectory.set(sourceDirectory, result);
       }
-      return list;
+      return result;
     },
   };
   byConfig.set(key, vault);
