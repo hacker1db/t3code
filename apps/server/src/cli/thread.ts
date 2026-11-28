@@ -168,6 +168,10 @@ const decodeFailureText = Schema.decodeUnknownOption(Schema.fromJsonString(Orche
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 export const printJson = (value: unknown) => Console.log(encodeJson(value));
 
+/** Agent-written text with terminal control characters removed, keeping newlines and tabs. */
+export const terminalSafe = (text: string) =>
+  text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "");
+
 const ToolResult = Schema.Struct({
   isError: Schema.optional(Schema.Boolean),
   structuredContent: Schema.optional(Schema.Unknown),
@@ -724,7 +728,7 @@ export const waitForRun = Effect.fn("cli.thread.waitForRun")(function* (
  * With --json the result always reaches stdout, so a script keeps the thread
  * id even when the run fails.
  */
-const finishRun = Effect.fn("cli.thread.finishRun")(function* (
+export const finishRun = Effect.fn("cli.thread.finishRun")(function* (
   tools: ThreadTools,
   input: {
     readonly threadId: ThreadId;
@@ -899,6 +903,7 @@ export type ThreadListFilter = {
   readonly projectId?: ProjectId;
   readonly statuses?: ReadonlyArray<OrchestratorMcpThreadStatus>;
   readonly settled?: boolean;
+  readonly snoozed?: boolean;
 };
 
 /** Every thread matching `filter`, newest first, across all projects when it names none. */
@@ -919,6 +924,7 @@ export const listThreads = Effect.fn("cli.thread.listThreads")(function* (
           ? {}
           : { statuses: filter.statuses }),
         ...(filter.settled === undefined ? {} : { settled: filter.settled }),
+        ...(filter.snoozed === undefined ? {} : { snoozed: filter.snoozed }),
         // Delegated threads are listed; only subagent runs stay hidden.
         includeSubagents: true,
         limit: 100,
@@ -968,6 +974,10 @@ const threadListCommand = Command.make("list", {
     Flag.withDescription("Only threads that are not settled."),
     Flag.withDefault(false),
   ),
+  snoozed: Flag.Boolean("snoozed").pipe(
+    Flag.withDescription("Only snoozed threads."),
+    Flag.withDefault(false),
+  ),
   json: jsonFlag,
 }).pipe(
   Command.withDescription(
@@ -989,6 +999,7 @@ const threadListCommand = Command.make("list", {
           ...(project === undefined ? {} : { projectId: project.id }),
           statuses,
           ...(flags.settled ? { settled: true } : flags.active ? { settled: false } : {}),
+          ...(flags.snoozed ? { snoozed: true } : {}),
         });
         if (flags.json) {
           return yield* printJson(threads);
