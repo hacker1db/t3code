@@ -7,6 +7,7 @@ import {
   type ProjectMutation,
   type ProjectSnapshot,
   ProjectId,
+  ProjectScript,
   ProviderInstanceId,
   isUnconfiguredDefaultInstanceEnabled,
   resolveProjectProviderInstanceEnabled,
@@ -49,6 +50,7 @@ import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import { type CliAuthLocationFlags, projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import { projectCloneCommand, projectNewCommand } from "./projectNew.ts";
 import * as RunningServer from "./runningServer.ts";
+import { launchModelSelection, terminalSafe } from "./thread.ts";
 
 type ProjectMutationTarget = {
   readonly id: ProjectId;
@@ -601,6 +603,141 @@ const projectRenameCommand = Command.make("rename", {
   ),
 );
 
+class ProjectSettingsUsageError extends Schema.TaggedError<ProjectSettingsUsageError>()(
+  "ProjectSettingsUsageError",
+  { detail: Schema.String },
+) {
+  override get message() {
+    return this.detail;
+  }
+}
+
+const booleanChoice = (name: string, description: string) =>
+  Flag.Literals(name, ["true", "false"]).pipe(Flag.withDescription(description), Flag.optional);
+
+const projectSetCommand = Command.make("set", {
+  ...projectLocationFlags,
+  project: Argument.String("project").pipe(
+    Argument.withDescription("Project id or workspace root, such as ."),
+  ),
+  autoPull: booleanChoice("auto-pull", "Pull the default branch before new threads start."),
+  envMode: Flag.Literals("env-mode", ["local", "worktree", "default"]).pipe(
+    Flag.withDescription(
+      "Where new threads run: the project checkout, a new worktree, or the global default.",
+    ),
+    Flag.optional,
+  ),
+  pinned: booleanChoice("pinned", "Pin the project in the sidebar."),
+  archived: booleanChoice("archived", "Archive the project. Threads and files are kept."),
+  provider: Flag.String("default-provider").pipe(
+    Flag.withDescription("Default provider instance for new threads. Pass with --default-model."),
+    Flag.optional,
+  ),
+  model: Flag.String("default-model").pipe(
+    Flag.withDescription("Default model slug for new threads. Pass with --default-provider."),
+    Flag.optional,
+  ),
+  option: Flag.String("option").pipe(
+    Flag.withDescription("Default model option as id=value. Repeat for more."),
+    Flag.atLeast(0),
+  ),
+  clearDefaultModel: Flag.Boolean("clear-default-model").pipe(
+    Flag.withDescription("Drop the project's default model so new threads use the global one."),
+    Flag.withDefault(false),
+  ),
+}).pipe(
+  Command.withDescription(
+    "Change a project's settings: auto-pull, thread environment, pin, archive, and default model.",
+  ),
+  Command.withHandler((flags) =>
+    runProjectMutation(
+      flags,
+      Effect.fn("projectSetMutation")(function* ({ snapshot, dispatch }) {
+        const project = yield* findActiveProjectTarget({ snapshot, identifier: flags.project });
+        const selection = yield* launchModelSelection(flags).pipe(
+          Effect.mapError((error) => new ProjectSettingsUsageError({ detail: error.detail })),
+        );
+        if (selection !== undefined && flags.clearDefaultModel) {
+          return yield* new ProjectSettingsUsageError({
+            detail: "--clear-default-model excludes --default-provider and --default-model.",
+          });
+        }
+        const flag = (value: Option.Option<"true" | "false">) =>
+          Option.match(value, { onNone: () => undefined, onSome: (choice) => choice === "true" });
+        const autoPull = flag(flags.autoPull);
+        const pinned = flag(flags.pinned);
+        const archived = flag(flags.archived);
+        const changes = {
+          ...(autoPull === undefined ? {} : { autoPull }),
+          ...(pinned === undefined ? {} : { pinned }),
+          ...(archived === undefined ? {} : { archived }),
+          ...Option.match(flags.envMode, {
+            onNone: () => ({}),
+            onSome: (mode) => ({ defaultThreadEnvMode: mode === "default" ? null : mode }),
+          }),
+          ...(selection === undefined
+            ? flags.clearDefaultModel
+              ? { defaultModelSelection: null }
+              : {}
+            : {
+                defaultModelSelection: {
+                  instanceId: ProviderInstanceId.make(selection.instanceId),
+                  model: selection.model,
+                  ...(selection.options === undefined ? {} : { options: selection.options }),
+                },
+              }),
+        };
+        if (Object.keys(changes).length === 0) {
+          return yield* new ProjectSettingsUsageError({ detail: "Pass a setting to change." });
+        }
+        yield* dispatch({
+          type: "project.update",
+          commandId: CommandId.make(yield* projectCommandUuid),
+          projectId: project.id,
+          ...changes,
+        });
+        return `Updated project ${project.id} (${project.title}): ${Object.keys(changes).join(", ")}.`;
+      }),
+    ),
+  ),
+);
+
+const encodeScriptsJson = Schema.encodeSync(Schema.fromJsonString(Schema.Array(ProjectScript)));
+
+const projectScriptsCommand = Command.make("scripts", {
+  ...projectLocationFlags,
+  project: Argument.String("project").pipe(
+    Argument.withDescription("Project id or workspace root, such as ."),
+  ),
+  json: Flag.Boolean("json").pipe(
+    Flag.withDescription("Print JSON instead of text."),
+    Flag.withDefault(false),
+  ),
+}).pipe(
+  Command.withDescription("List a project's saved scripts."),
+  Command.withHandler((flags) =>
+    runProjectMutation(
+      flags,
+      Effect.fn("projectScripts")(function* ({ snapshot }: { readonly snapshot: ProjectSnapshot }) {
+        const target = yield* findActiveProjectTarget({ snapshot, identifier: flags.project });
+        const project = snapshot.projects.find((entry) => entry.id === target.id)!;
+        if (flags.json) return encodeScriptsJson(project.scripts);
+        if (project.scripts.length === 0) return "No scripts.";
+        return project.scripts
+          .map((script) => {
+            const hooks = [
+              script.runOnWorktreeCreate ? "on worktree create" : "",
+              script.runOnSettle ? "on settle" : "",
+            ].filter((hook) => hook.length > 0);
+            const suffix = hooks.length === 0 ? "" : `  (${hooks.join(", ")})`;
+            return `${terminalSafe(script.id)}  ${terminalSafe(script.name)}  ${terminalSafe(script.command)}${suffix}`;
+          })
+          .join("\n");
+      }),
+    ),
+  ),
+);
+
 const encodeProjectsJson = Schema.encodeSync(Schema.fromJsonString(Schema.Array(Project)));
 const encodeProjectJson = Schema.encodeSync(Schema.fromJsonString(Project));
 
@@ -829,6 +966,8 @@ export const projectCommand = Command.make("project").pipe(
     projectCloneCommand,
     projectRemoveCommand,
     projectRenameCommand,
+    projectSetCommand,
+    projectScriptsCommand,
     projectProvidersCommand,
   ]),
 );

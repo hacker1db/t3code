@@ -34,6 +34,13 @@ t3 project new "Scratch idea"                # new git repo with a README and fi
 t3 project new "API" --path ~/src/api        # register (and create) a folder
 t3 project clone owner/name ~/src/name       # clone, then add as a project
 t3 project add ~/src/existing                # register an existing folder
+t3 project rename . "API service"
+t3 project scripts .                         # saved scripts
+t3 project set . --auto-pull true --env-mode worktree
+t3 project set . --default-provider claudeAgent --default-model claude-opus-5-5 --option effort=high
+t3 project set . --pinned true               # or --archived true
+t3 project providers . --deny codex          # which provider instances may run here
+t3 project remove . [--force]
 ```
 
 A bare repository or a worktree container folder (for example a Worktrunk
@@ -51,6 +58,14 @@ t3 thread show <id>
 t3 thread steer <id> "use the existing helper"   # into the running turn
 t3 thread send <id> "next, update the docs"      # queued as the next turn
 t3 thread stop <id>
+t3 thread wait <id>                              # wait for the latest run, print its reply
+t3 thread search "flaky test" [--project .]
+t3 thread rename <id> "New title"                # or --generate
+t3 thread config <id>                            # provider, model, options, modes
+t3 thread config <id> --provider <instance> --model <slug> --option effort=high
+t3 thread fork <id> [--title "Try another way"]  # prints the new thread id
+t3 thread branches <id> [--worktrees]            # branches and their worktrees
+t3 thread prs <id>                               # linked pull requests
 ```
 
 When `list` shows a thread as `waiting`, the agent asked you something:
@@ -73,6 +88,9 @@ t3 thread settle --done --all
 t3 thread unsettle <id>
 t3 thread archive <id>     # and unarchive
 t3 thread pin <id>         # and unpin
+t3 thread snooze <id> --until 2h   # 30m, 1d, 1w, or an ISO date-time; unsnooze wakes it
+t3 thread mark-unread <id>
+t3 thread list --settled   # or --active, --snoozed, --running, --status <s>
 ```
 
 A running thread you settle settles when its turn ends. Add `--json` to any of

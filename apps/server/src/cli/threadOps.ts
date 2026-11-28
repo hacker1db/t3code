@@ -1,5 +1,6 @@
 import { ThreadId, type OrchestratorMcpThreadListItem } from "@t3tools/contracts";
 import * as Console from "effect/Console";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -16,12 +17,16 @@ import {
   printJson,
   reportThreadErrors,
   resolveProject,
+  terminalSafe,
   threadArgument,
   threadCommandDescription,
   threadSubcommands,
   withThreadTools,
   type ThreadTools,
 } from "./thread.ts";
+import { threadExtraSubcommands } from "./threadExtra.ts";
+
+export { terminalSafe };
 
 export type OrganizeAction =
   | "settle"
@@ -30,6 +35,8 @@ export type OrganizeAction =
   | "unarchive"
   | "pin"
   | "unpin"
+  | "snooze"
+  | "unsnooze"
   | "mark_unread";
 
 const OrganizeResult = Schema.Unknown;
@@ -38,8 +45,13 @@ export const organizeThread = Effect.fn("cli.thread.organize")(function* (
   tools: ThreadTools,
   threadId: ThreadId,
   action: OrganizeAction,
+  extra: { readonly snoozedUntil?: string } = {},
 ) {
-  const result = yield* tools.call("t3_thread_organize", { threadId, action }, OrganizeResult);
+  const result = yield* tools.call(
+    "t3_thread_organize",
+    { threadId, action, ...extra },
+    OrganizeResult,
+  );
   const deferred =
     typeof result === "object" &&
     result !== null &&
@@ -55,6 +67,8 @@ const ORGANIZE_LABEL: Record<OrganizeAction, string> = {
   unarchive: "Unarchived",
   pin: "Pinned",
   unpin: "Unpinned",
+  snooze: "Snoozed",
+  unsnooze: "Unsnoozed",
   mark_unread: "Marked unread",
 };
 
@@ -182,6 +196,73 @@ const threadUnarchiveCommand = makeOrganizeCommand(
 );
 const threadPinCommand = makeOrganizeCommand("pin", "pin", "Pin threads.", false);
 const threadUnpinCommand = makeOrganizeCommand("unpin", "unpin", "Unpin threads.", false);
+const threadMarkUnreadCommand = makeOrganizeCommand(
+  "mark-unread",
+  "mark_unread",
+  "Mark threads unread, so they show as new in the app.",
+  false,
+);
+const threadUnsnoozeCommand = makeOrganizeCommand(
+  "unsnooze",
+  "unsnooze",
+  "Wake snoozed threads now.",
+  false,
+);
+
+const SNOOZE_UNIT_MINUTES = { m: 1, h: 60, d: 1_440, w: 10_080 } as const;
+
+/** `30m`, `2h`, `1d`, `1w` after `now`, or an ISO date-time, as an ISO string. */
+const snoozeUntil = (value: string, now: DateTime.Utc) => {
+  const trimmed = value.trim();
+  const relative = /^(\d+)\s*([mhdw])$/i.exec(trimmed);
+  if (relative !== null) {
+    const unit = relative[2]!.toLowerCase() as keyof typeof SNOOZE_UNIT_MINUTES;
+    return DateTime.formatIso(
+      DateTime.add(now, { minutes: Number(relative[1]) * SNOOZE_UNIT_MINUTES[unit] }),
+    );
+  }
+  return Option.match(DateTime.make(trimmed), {
+    onNone: () => undefined,
+    onSome: (date) => DateTime.formatIso(DateTime.toUtc(date)),
+  });
+};
+
+const threadSnoozeCommand = Command.make("snooze", {
+  ...projectLocationFlags,
+  threads: Argument.String("thread").pipe(
+    Argument.withDescription("Thread ids."),
+    Argument.atLeast(1),
+  ),
+  until: Flag.String("until").pipe(
+    Flag.withDescription("When it wakes: 30m, 2h, 1d, 1w from now, or an ISO date-time."),
+  ),
+  json: jsonFlag,
+}).pipe(
+  Command.withDescription("Snooze threads out of the active list until a time."),
+  Command.withHandler((flags) =>
+    Effect.gen(function* () {
+      const targets = yield* Effect.forEach(flags.threads, decodeThreadId);
+      const snoozedUntil = snoozeUntil(flags.until, yield* DateTime.now);
+      if (snoozedUntil === undefined) {
+        return yield* new ThreadUsageError({
+          detail: `--until '${flags.until}' is not a duration such as 2h or an ISO date-time.`,
+        });
+      }
+      yield* withThreadTools(
+        flags,
+        Effect.fn("cli.thread.snooze")(function* (tools) {
+          const results = yield* Effect.forEach(targets, (threadId) =>
+            organizeThread(tools, threadId, "snooze", { snoozedUntil }),
+          );
+          if (flags.json) return yield* printJson(results.map((r) => ({ ...r, snoozedUntil })));
+          for (const result of results) {
+            yield* Console.log(`Snoozed until ${snoozedUntil}  ${result.threadId}`);
+          }
+        }),
+      );
+    }).pipe(reportThreadErrors),
+  ),
+);
 
 const PendingIds = Schema.Struct({ requestIds: Schema.Array(Schema.String) });
 const PendingQuestion = Schema.Struct({
@@ -229,10 +310,6 @@ export const respondPendingRequest = (
     { action: "respond", threadId, requestId, answers },
     Schema.Unknown,
   );
-
-/** Agent-written text with terminal control characters removed, keeping newlines and tabs. */
-export const terminalSafe = (text: string) =>
-  text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "");
 
 export const formatQuestion = (question: PendingRequest["questions"][number]) => {
   const lines = [terminalSafe(`[${question.id}] ${question.header}: ${question.question}`)];
@@ -374,7 +451,11 @@ export const threadCliCommand = Command.make("thread").pipe(
     threadUnarchiveCommand,
     threadPinCommand,
     threadUnpinCommand,
+    threadSnoozeCommand,
+    threadUnsnoozeCommand,
+    threadMarkUnreadCommand,
     threadQuestionsCommand,
     threadAnswerCommand,
+    ...threadExtraSubcommands,
   ]),
 );
