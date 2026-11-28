@@ -15,7 +15,7 @@ type EditorDefinition = {
 };
 
 export const EDITORS = [
-  { id: "nvimtmux", label: "NvimTmux", commands: ["nvim-tmux"], launchStyle: "direct-path" },
+  { id: "nvimtmux", label: "Neovim (tmux)", commands: ["nvim-tmux"], launchStyle: "direct-path" },
   {
     id: "cursor",
     label: "Cursor",
