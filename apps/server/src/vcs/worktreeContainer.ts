@@ -53,6 +53,12 @@ export interface WorktreeContainer {
   readonly defaultBranch: string | null;
   readonly worktrees: ReadonlyArray<ContainerWorktree>;
   readonly checkout: string;
+  /**
+   * True when the folder asked about was the container's metadata directory (such as `.bare`)
+   * rather than its root. Git refuses that directory under `safe.bareRepository=explicit`, so
+   * commands that keep the container's own path run from `root` instead.
+   */
+  readonly fromMetadataDir: boolean;
 }
 
 const parseGitfileTarget = (contents: string): string | undefined => {
@@ -136,12 +142,15 @@ export const makeResolveWorktreeContainer = Effect.fn("makeResolveWorktreeContai
     );
   };
 
-  return Effect.fn("WorktreeContainer.resolve")(function* (workspaceRoot: string) {
-    // A `.git` directory is an ordinary checkout, so only a gitfile costs any Git process.
-    const gitfileTarget = yield* fileSystem.readFileString(path.join(workspaceRoot, ".git")).pipe(
+  const readGitfileTarget = (folder: string) =>
+    fileSystem.readFileString(path.join(folder, ".git")).pipe(
       Effect.map(parseGitfileTarget),
       Effect.orElseSucceed(() => undefined),
     );
+
+  const resolveRoot = Effect.fn("WorktreeContainer.resolveRoot")(function* (workspaceRoot: string) {
+    // A `.git` directory is an ordinary checkout, so only a gitfile costs any Git process.
+    const gitfileTarget = yield* readGitfileTarget(workspaceRoot);
     if (gitfileTarget === undefined) return null;
     const root = yield* realPath(workspaceRoot);
     const gitDir = yield* realPath(path.resolve(workspaceRoot, gitfileTarget));
@@ -191,7 +200,39 @@ export const makeResolveWorktreeContainer = Effect.fn("makeResolveWorktreeContai
       defaultBranch,
       worktrees,
       checkout: checkout.path,
+      fromMetadataDir: false,
     } satisfies WorktreeContainer;
+  });
+
+  // The metadata directory itself (such as `.bare`) is the repository a container's gitfile names,
+  // and repository identity reports it as the root. Server Git runs with
+  // `safe.bareRepository=explicit`, which refuses it, so it resolves to the container around it.
+  const resolveMetadataDir = Effect.fn("WorktreeContainer.resolveMetadataDir")(function* (
+    folder: string,
+  ) {
+    // Only a folder shaped like a Git directory is looked at; checkouts and plain folders stop here.
+    const looksLikeGitDir = yield* fileSystem
+      .exists(path.join(folder, "HEAD"))
+      .pipe(Effect.orElseSucceed(() => false));
+    if (!looksLikeGitDir) return null;
+    const parent = path.dirname(folder);
+    if (parent === folder) return null;
+    const parentTarget = yield* readGitfileTarget(parent);
+    if (parentTarget === undefined) return null;
+    const [named, self] = yield* Effect.all([
+      realPath(path.resolve(parent, parentTarget)),
+      realPath(folder),
+    ]);
+    if (named._tag === "None" || self._tag === "None" || named.value !== self.value) return null;
+    const container = yield* resolveRoot(parent);
+    return container === null ? null : { ...container, fromMetadataDir: true };
+  });
+
+  return Effect.fn("WorktreeContainer.resolve")(function* (workspaceRoot: string) {
+    return (
+      (yield* resolveRoot(workspaceRoot)) ??
+      (yield* resolveMetadataDir(path.resolve(workspaceRoot)))
+    );
   });
 });
 
@@ -218,6 +259,11 @@ export const makeContainerCheckouts = Effect.fn("makeContainerCheckouts")(functi
   const container = (cwd: string) => Cache.get(cache, path.normalize(path.resolve(cwd)));
   const checkout = (cwd: string) =>
     container(cwd).pipe(Effect.map((resolved) => resolved?.checkout ?? cwd));
+  // Worktree management keeps the container's own path, except from its metadata directory.
+  const root = (cwd: string) =>
+    container(cwd).pipe(
+      Effect.map((resolved) => (resolved?.fromMetadataDir === true ? resolved.root : cwd)),
+    );
   return {
     container,
     checkout,
@@ -235,6 +281,15 @@ export const makeContainerCheckouts = Effect.fn("makeContainerCheckouts")(functi
       ) =>
       (input: I, ...rest: Args) =>
         Effect.flatMap(checkout(input.cwd), (cwd) =>
+          f(cwd === input.cwd ? input : { ...input, cwd }, ...rest),
+        ),
+    /** Runs `f` from the container's root in place of its metadata directory. */
+    inputViaRoot:
+      <I extends { readonly cwd: string }, Args extends ReadonlyArray<unknown>, A, E, R>(
+        f: (input: I, ...rest: Args) => Effect.Effect<A, E, R>,
+      ) =>
+      (input: I, ...rest: Args) =>
+        Effect.flatMap(root(input.cwd), (cwd) =>
           f(cwd === input.cwd ? input : { ...input, cwd }, ...rest),
         ),
   };

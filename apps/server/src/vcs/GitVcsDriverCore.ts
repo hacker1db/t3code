@@ -1688,7 +1688,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       Effect.orElseSucceed(() => null),
     ),
   );
-  const { viaCheckout, inputViaCheckout } = containerCheckouts;
+  const { viaCheckout, inputViaCheckout, inputViaRoot } = containerCheckouts;
 
   // Pre-2.36 Git rejects worktree list -z; normalize its line fallback to NUL records.
   const executeWorktreeList = Effect.fn("executeWorktreeList")(function* (
@@ -7973,12 +7973,21 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   };
   // A worktree container answers work-tree commands through its checkout. Worktree management
   // and init keep the container's own path: Git manages worktrees from the bare repository too.
+  // Its metadata directory (such as `.bare`) stands for the container, as Git refuses it here.
   return GitVcsDriver.GitVcsDriver.of({
     ...service,
     statusDetails: viaCheckout(service.statusDetails),
     statusDetailsLocal: viaCheckout(service.statusDetailsLocal),
     statusDetailsRemote: viaCheckout(service.statusDetailsRemote),
+    // The status poll and refresh digest must read the checkout's HEAD, not the bare repository's.
+    readStatusPoll: viaCheckout(service.readStatusPoll),
+    readStatusRefreshRefs: viaCheckout(service.readStatusRefreshRefs),
     readRefSnapshot: viaCheckout(service.readRefSnapshot),
+    pushHooks: viaCheckout(service.pushHooks),
+    listWorktreePaths: viaCheckout(service.listWorktreePaths),
+    createWorktree: inputViaRoot(service.createWorktree),
+    removeWorktree: inputViaRoot(service.removeWorktree),
+    pruneWorktrees: inputViaRoot(service.pruneWorktrees),
     prepareCommitContext: viaCheckout(service.prepareCommitContext),
     commit: viaCheckout(service.commit),
     resolvePushTarget: viaCheckout(service.resolvePushTarget),

@@ -122,8 +122,14 @@ it.layer(ProcessRunner.layer.pipe(Layer.provideMerge(NodeServices.layer)))(
             { path: path.join(physicalBare, "feature"), branch: "feature" },
           ],
           checkout: path.join(physicalBare, "develop"),
+          fromMetadataDir: false,
         });
         assert.isFalse(yield* isWorktreeContainer(path.join(bare, "develop")), "its worktree");
+        // Repository identity names the metadata directory as the root; it stands for the container.
+        assert.deepStrictEqual(yield* resolve(path.join(bare, ".bare")), {
+          ...resolved,
+          fromMetadataDir: true,
+        });
 
         const container = yield* makeContainer("container", false);
         assert.isFalse((yield* resolve(container))?.isBare ?? true, "core.bare cleared");
@@ -143,6 +149,10 @@ it.layer(ProcessRunner.layer.pipe(Layer.provideMerge(NodeServices.layer)))(
         yield* git(checkout, "commit", "-m", "init");
         yield* git(checkout, "worktree", "add", "worktrees/feature", "-b", "feature");
         assert.isFalse(yield* isWorktreeContainer(checkout), "checkout with a nested worktree");
+        assert.isFalse(
+          yield* isWorktreeContainer(path.join(checkout, ".metadata")),
+          "a checkout's separate Git directory",
+        );
 
         const outside = path.join(fixture, "outside");
         yield* git(
