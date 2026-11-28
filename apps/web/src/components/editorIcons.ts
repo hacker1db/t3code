@@ -1,5 +1,5 @@
 import type { EditorId } from "@t3tools/contracts";
-import { FolderClosedIcon } from "lucide-react";
+import { FolderClosedIcon, SquareTerminalIcon } from "lucide-react";
 
 import { isMacPlatform, isWindowsPlatform } from "~/lib/utils";
 import {
@@ -39,6 +39,12 @@ export interface EditorIconOption {
 /** Editor logos in picker order. */
 export function editorIconOptions(platform: string): ReadonlyArray<EditorIconOption> {
   return [
+    // The server reports NvimTmux only on macOS when NvimTmux.app is installed.
+    {
+      Icon: SquareTerminalIcon,
+      value: "nvimtmux",
+      kind: "generic",
+    },
     {
       Icon: CursorIcon,
       value: "cursor",

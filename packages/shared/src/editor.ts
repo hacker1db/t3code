@@ -75,16 +75,11 @@ export const resolveEditorCommand = Effect.fn("editor.resolveEditorCommand")(fun
     const path = yield* Path.Path;
     const roots = [...(env.HOME ? [path.join(env.HOME, "Applications")] : []), "/Applications"];
     for (const root of roots) {
-      const bundle = path.join(root, "NvimTmux.app");
-      if (
-        yield* fs
-          .exists(path.join(bundle, "Contents/MacOS/nvim-tmux"))
-          .pipe(Effect.orElseSucceed(() => false))
-      ) {
-        return Option.some({
-          command: "/usr/bin/open",
-          baseArgs: ["-a", bundle] as ReadonlyArray<string>,
-        });
+      // The app's document handler runs this script; calling it directly passes `FILE [LINE [COL]]`,
+      // which `open -a` cannot.
+      const script = path.join(root, "NvimTmux.app", "Contents/Resources/open-file.sh");
+      if (yield* fs.exists(script).pipe(Effect.orElseSucceed(() => false))) {
+        return Option.some({ command: script, baseArgs: [] as ReadonlyArray<string> });
       }
     }
     return Option.none();

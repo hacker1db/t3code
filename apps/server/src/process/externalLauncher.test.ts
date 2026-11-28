@@ -1603,14 +1603,17 @@ it.effect("starts a Windows command shim for unicode paths with cmd metacharacte
 );
 
 it.effect(
-  "opens NvimTmux files through the installed app without treating positions as filenames",
+  "opens NvimTmux files through the installed app's script with positions as arguments",
   () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-nvimtmux-" });
-      const bundle = `${home}/Applications/NvimTmux.app`;
-      yield* fs.makeDirectory(`${bundle}/Contents/MacOS`, { recursive: true });
-      yield* fs.writeFileString(`${bundle}/Contents/MacOS/nvim-tmux`, "");
+      const script = `${home}/Applications/NvimTmux.app/Contents/Resources/open-file.sh`;
+      yield* fs.makeDirectory(`${home}/Applications/NvimTmux.app/Contents/Resources`, {
+        recursive: true,
+      });
+      yield* fs.writeFileString(script, "#!/bin/sh\n");
+      yield* fs.chmod(script, 0o755);
       const spawned: ChildProcess.StandardCommand[] = [];
       yield* Effect.gen(function* () {
         const launcher = yield* ExternalLauncher.ExternalLauncher;
@@ -1628,8 +1631,8 @@ it.effect(
       assert.deepEqual(
         spawned.map((command) => [command.command, command.args]),
         [
-          ["/usr/bin/open", ["-a", bundle, "/workspace/a file.ts"]],
-          ["/usr/bin/open", ["-a", bundle, "/workspace/plain.ts"]],
+          [script, ["/workspace/a file.ts", "12", "3"]],
+          [script, ["/workspace/plain.ts"]],
         ],
       );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),

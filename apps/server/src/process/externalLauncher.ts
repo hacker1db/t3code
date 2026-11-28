@@ -160,7 +160,11 @@ function resolveCommandEditorArgs(
   });
 
   if (editor.id === "nvimtmux") {
-    return [Option.isSome(parsedTarget) ? parsedTarget.value.path : target];
+    // open-file.sh takes the position as separate arguments: FILE [LINE [COL]].
+    return Option.match(parsedTarget, {
+      onNone: () => [target],
+      onSome: ({ path, line, column }) => [path, line, ...Option.toArray(column)],
+    });
   }
 
   switch (editor.launchStyle) {
