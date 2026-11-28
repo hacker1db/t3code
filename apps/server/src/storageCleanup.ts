@@ -46,7 +46,7 @@ import * as ServerConfig from "./config.ts";
 import * as GitManager from "./git/GitManager.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
-import { scratchFolderRoot } from "./project/ManagedProjectFolders.ts";
+import { resolveScratchDirectory, scratchFolderRoot } from "./scratchDirectory.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "./orchestration-v2/ProjectionStore.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
@@ -1239,7 +1239,14 @@ const make = Effect.gen(function* () {
       if (root !== null && !isFilesystemRoot(root, path)) roots.push(root);
     }
     const scratchRoot = yield* fs
-      .realPath(scratchFolderRoot(config.baseDir, path))
+      .realPath(
+        resolveScratchDirectory(
+          serverSettings.scratchDirectory,
+          config.baseDir,
+          path,
+          yield* HostProcess.HomeDirectory,
+        ) ?? scratchFolderRoot(config.baseDir, path),
+      )
       .pipe(Effect.orElseSucceed(() => null));
     // Nothing can bring a scratch folder's files back, so these hold whatever the retention says.
     const scratchKeepReason = Effect.fn("StorageCleanup.scratchKeepReason")(function* (

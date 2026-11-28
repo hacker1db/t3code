@@ -5,6 +5,7 @@ import {
   type ProjectId,
   type TerminalCwdNotFoundError,
 } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -15,8 +16,9 @@ import * as Schema from "effect/Schema";
 
 import * as ServerConfig from "../config.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
-import { scratchFolderRoot } from "../project/ManagedProjectFolders.ts";
+import { readScratchSettings, scratchDirectories } from "../scratchDirectory.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import { makeIsManagedWorktreePath } from "../worktreesDirectory.ts";
 import { isWithinRoot } from "./KnownWorkspaces.ts";
 import { withWorkspaceLease } from "./workspaceLease.ts";
@@ -68,6 +70,7 @@ export const makeRestoreMissingWorktree = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const isManagedWorktreePath = yield* makeIsManagedWorktreePath;
   const serverConfig = yield* ServerConfig.ServerConfig;
+  const serverSettings = yield* ServerSettings.ServerSettingsService;
 
   // Storage cleanup prunes idle No project folders, which have no branch to restore from.
   // An empty folder, only directly inside the No project's own root, lets the thread run again.
@@ -77,9 +80,18 @@ export const makeRestoreMissingWorktree = Effect.gen(function* () {
       const project = Option.getOrUndefined(yield* projects.getById(thread.projectId));
       if (project === undefined || path.dirname(folder) !== path.resolve(project.workspaceRoot))
         return;
-      const root = scratchFolderRoot(serverConfig.baseDir, path);
-      const realRoot = yield* fileSystem.realPath(root).pipe(Effect.orElseSucceed(() => root));
-      if (path.dirname(folder) !== root && path.dirname(folder) !== realRoot) return;
+      const roots = scratchDirectories(
+        yield* readScratchSettings.pipe(
+          Effect.provideService(ServerSettings.ServerSettingsService, serverSettings),
+        ),
+        serverConfig.baseDir,
+        path,
+        yield* HostProcess.HomeDirectory,
+      );
+      const realRoots = yield* Effect.forEach(roots, (root) =>
+        fileSystem.realPath(root).pipe(Effect.orElseSucceed(() => root)),
+      );
+      if (![...roots, ...realRoots].includes(path.dirname(folder))) return;
       yield* Effect.logWarning("recreating missing scratch folder", {
         threadId: thread.id,
         folder,

@@ -1213,6 +1213,10 @@ export const WorktreeCleanup = Schema.NullOr(
 );
 export type WorktreeCleanup = typeof WorktreeCleanup.Type;
 
+/** Who creates new worktrees: T3 itself, or Worktrunk (`wt`) with its path template and hooks. */
+export const WorktreeManager = Schema.Literals(["t3", "worktrunk"]);
+export type WorktreeManager = typeof WorktreeManager.Type;
+
 export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "worktreeCleanup",
   "defaultModelSelection",
@@ -1220,6 +1224,7 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "defaultThreadEnvMode",
   "newWorktreesStartFromOrigin",
   "worktreeSubmodules",
+  "worktreeManager",
   "defaultAutoPull",
   "defaultProjectScripts",
   "enableAgentBrowserAccess",
@@ -1270,6 +1275,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
   defaultThreadEnvMode: Schema.optionalKey(ThreadEnvMode),
   newWorktreesStartFromOrigin: Schema.optionalKey(Schema.Boolean),
   worktreeSubmodules: ForwardCompatibleOptional(WorktreeSubmodules),
+  worktreeManager: Schema.optionalKey(WorktreeManager),
   defaultAutoPull: Schema.optionalKey(Schema.Boolean),
   defaultProjectScripts: Schema.optionalKey(Schema.Array(ProjectScript)),
   enableAgentBrowserAccess: Schema.optionalKey(Schema.Boolean),
@@ -1441,11 +1447,15 @@ export const ServerSettings = Schema.Struct({
   /** macOS only, Labs beta: clone new worktrees from a cached checkout instead of writing every file. */
   fastWorktreeCheckout: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Who creates new worktrees: T3 itself, or Worktrunk (`wt`) with its path template and hooks. */
-  worktreeManager: Schema.Literals(["t3", "worktrunk"]).pipe(
-    Schema.withDecodingDefault(Effect.succeed("t3" as const)),
-  ),
+  worktreeManager: WorktreeManager.pipe(Schema.withDecodingDefault(Effect.succeed("t3" as const))),
   /** Server-maintained history keeps old worktrees eligible for cleanup and review diffs. */
   previousWorktreesDirectories: Schema.Array(TrimmedString).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
+  /** Where No project threads get their folders. Empty uses `scratch` in the T3 home. */
+  scratchDirectory: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  /** Server-maintained history, so the No project and its older folders follow a changed location. */
+  previousScratchDirectories: Schema.Array(TrimmedString).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
   responseStreamingMode: ResponseStreamingMode.pipe(
@@ -1934,7 +1944,8 @@ export const ServerSettingsPatch = Schema.Struct({
   ),
   worktreesDirectory: Schema.optionalKey(TrimmedString),
   fastWorktreeCheckout: Schema.optionalKey(Schema.Boolean),
-  worktreeManager: Schema.optionalKey(Schema.Literals(["t3", "worktrunk"])),
+  worktreeManager: Schema.optionalKey(WorktreeManager),
+  scratchDirectory: Schema.optionalKey(TrimmedString),
   responseStreamingMode: Schema.optionalKey(ResponseStreamingMode),
   obsidianVault: Schema.optionalKey(ObsidianVaultMode),
   agentFeedback: Schema.optionalKey(Schema.Struct({ mode: AgentFeedbackMode })),

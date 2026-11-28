@@ -287,15 +287,24 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "worktree-manager",
     title: msg("Worktree manager"),
     to: "/settings/worktrees",
-    scope: "environment-defaults",
-    searchTerms: [msg("worktrunk wt worktree manager hooks path template create")],
+    scope: "project-defaults",
+    searchTerms: [msg("worktrunk wt git worktree add tool manager hooks path template create")],
   },
   {
     id: "storage-worktrees-location",
     title: msg("Worktree location"),
     to: "/settings/worktrees",
     scope: "environment-defaults",
-    searchTerms: [msg("worktree location folder directory path drive external disk")],
+    searchTerms: [
+      msg("worktree location folder directory path drive external disk bare container"),
+    ],
+  },
+  {
+    id: "scratch-folder-location",
+    title: msg("No project folder location"),
+    to: "/settings/worktrees",
+    scope: "environment-defaults",
+    searchTerms: [msg("scratch no project folder location directory path threads without project")],
   },
   {
     id: "storage-artifacts",

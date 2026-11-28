@@ -14,6 +14,7 @@ import {
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import {
+  ScratchDirectoryRow,
   WorktreeCleanupSection,
   WorktreeManagerRow,
   WorktreesDirectoryRow,
@@ -72,8 +73,9 @@ export function WorktreesSettingsPanel() {
         id="worktree-creation"
         title={gt("Creation", { $context: "settings section about creating worktrees" })}
       >
-        {!isProjectScope && <WorktreeManagerRow />}
+        <WorktreeManagerRow />
         {!isProjectScope && <WorktreesDirectoryRow />}
+        {!isProjectScope && <ScratchDirectoryRow />}
         <StartFromRemoteRow />
         <AdvancedSettings targetIds={[searchableSetting("worktree-submodules").id]}>
           <WorktreeSubmodulesRow />
