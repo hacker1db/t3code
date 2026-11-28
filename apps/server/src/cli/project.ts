@@ -50,7 +50,7 @@ import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import { type CliAuthLocationFlags, projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import { projectCloneCommand, projectNewCommand } from "./projectNew.ts";
 import * as RunningServer from "./runningServer.ts";
-import { launchModelSelection } from "./thread.ts";
+import { launchModelSelection, terminalSafe } from "./thread.ts";
 
 type ProjectMutationTarget = {
   readonly id: ProjectId;
@@ -730,7 +730,7 @@ const projectScriptsCommand = Command.make("scripts", {
               script.runOnSettle ? "on settle" : "",
             ].filter((hook) => hook.length > 0);
             const suffix = hooks.length === 0 ? "" : `  (${hooks.join(", ")})`;
-            return `${script.id}  ${script.name}  ${script.command}${suffix}`;
+            return `${terminalSafe(script.id)}  ${terminalSafe(script.name)}  ${terminalSafe(script.command)}${suffix}`;
           })
           .join("\n");
       }),

@@ -348,7 +348,7 @@ const threadBranchesCommand = Command.make("branches", {
               .filter((tag) => tag.length > 0)
               .join(",");
             yield* Console.log(
-              [`${marker} ${ref.name}`, tags, ref.worktreePath ?? ""]
+              [`${marker} ${terminalSafe(ref.name)}`, tags, terminalSafe(ref.worktreePath ?? "")]
                 .filter((column) => column.length > 0)
                 .join("  "),
             );
@@ -401,11 +401,11 @@ const threadPullRequestsCommand = Command.make("prs", {
             yield* Console.log(
               [
                 `#${pr.number}`,
-                (pr.state ?? "unknown").padEnd(7),
+                terminalSafe(pr.state ?? "unknown").padEnd(7),
                 terminalSafe(pr.title ?? ""),
-                pr.headBranch ?? "",
+                terminalSafe(pr.headBranch ?? ""),
                 pr.watching ? "(watching)" : "",
-                pr.url,
+                terminalSafe(pr.url),
               ]
                 .filter((column) => column.length > 0)
                 .join("  "),
