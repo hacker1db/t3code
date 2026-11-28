@@ -7513,6 +7513,18 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           refs.refs.map((ref) => ref.name),
           [initialBranch, "feature"],
         );
+        const poll = yield* driver.readStatusPoll(root, initialBranch, false);
+        assert.equal(poll?.details.branch, initialBranch);
+
+        // Repository identity names `.bare` as the root, so it answers like the container.
+        const metadataDir = NodePath.join(root, ".bare");
+        const metadataStatus = yield* driver.status({ cwd: metadataDir });
+        assert.isTrue(metadataStatus.isRepo);
+        assert.equal(metadataStatus.workingTree.rootPath, checkout);
+        assert.includeMembers(
+          (yield* driver.listRefs({ cwd: metadataDir })).refs.map((ref) => ref.name),
+          [initialBranch, "feature"],
+        );
 
         const created = yield* driver.createWorktree({
           cwd: root,
