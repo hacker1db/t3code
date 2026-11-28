@@ -211,6 +211,11 @@ export interface SourceControlHostCredentials {
   readonly newTokenUrl: (host: string) => string;
   /** Signing in through the forge's own app instead of a token or CLI login. */
   readonly appSignIn?: SourceControlAppSignIn;
+  /**
+   * The server routes each repository to one of the CLI's logins, through the settings in
+   * `hostAccountRoutingSettingsFields`.
+   */
+  readonly accountRouting?: boolean;
 }
 
 /**
@@ -259,6 +264,97 @@ export const hostCredentialSettingsFields = {
 
 export const HostCredentialSettings = Schema.Struct(hostCredentialSettingsFields);
 export type HostCredentialSettings = typeof HostCredentialSettings.Type;
+
+const accountsByKey = Schema.Record(SourceControlHostName, TrimmedNonEmptyString);
+
+/**
+ * Which of a CLI's several logins a repository's requests use, keyed by lower-case hostname, then
+ * by lower-case owner or `owner/name`. A host whose CLI keeps one login per host leaves these out.
+ */
+export const hostAccountRoutingSettingsFields = {
+  ownerAccounts: Schema.Record(SourceControlHostName, accountsByKey).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+    Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
+  ),
+  /** A project's own choice, by the repository its remote names. */
+  repositoryAccounts: Schema.Record(SourceControlHostName, accountsByKey).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+    Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
+  ),
+  /** The login pages that span projects read as, such as the Pull requests page. */
+  activeAccounts: accountsByKey.pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+    Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
+  ),
+};
+
+export const HostAccountRoutingSettings = Schema.Struct({
+  ...hostCredentialSettingsFields,
+  ...hostAccountRoutingSettingsFields,
+});
+export type HostAccountRoutingSettings = typeof HostAccountRoutingSettings.Type;
+
+/** A repository as account routing names it; `name` is absent for an owner-wide target. */
+export interface AccountRoutingTarget {
+  readonly owner: string;
+  readonly name?: string;
+}
+
+/** The `owner/name` (or bare owner) a caller names, as routing keys spell it. */
+export function accountRoutingTarget(repository: string): AccountRoutingTarget | null {
+  const [owner, name, ...rest] = repository
+    .trim()
+    .replace(/\.git\/?$/iu, "")
+    .split("/");
+  if (!owner || rest.length > 0) return null;
+  return name ? { owner, name } : { owner };
+}
+
+/**
+ * Logins to try for `target` on `host`, most preferred first: the project's own choice, the
+ * owner's mapping, a login named like the owner, then the host's default. With no target (a
+ * page spanning projects) it is the active account, then the default. Logins are matched
+ * against the CLI's case-insensitively by the caller.
+ */
+export function accountRoutingPreferences(
+  settings: Pick<
+    HostAccountRoutingSettings,
+    "hosts" | "ownerAccounts" | "repositoryAccounts" | "activeAccounts"
+  >,
+  rawHost: string,
+  target: AccountRoutingTarget | null,
+): ReadonlyArray<string> {
+  const host = rawHost.toLowerCase();
+  const owner = target?.owner.toLowerCase();
+  const candidates =
+    target === null || owner === undefined
+      ? [settings.activeAccounts[host]]
+      : [
+          target.name === undefined
+            ? undefined
+            : settings.repositoryAccounts[host]?.[`${owner}/${target.name.toLowerCase()}`],
+          settings.ownerAccounts[host]?.[owner],
+          target.owner,
+        ];
+  const seen = new Set<string>();
+  return [...candidates, settings.hosts[host]?.account].filter((login): login is string => {
+    if (login === undefined || seen.has(login.toLowerCase())) return false;
+    seen.add(login.toLowerCase());
+    return true;
+  });
+}
+
+/** The first preference the CLI holds a login for, spelled as the CLI spells it. */
+export function pickRoutedAccount(
+  preferences: ReadonlyArray<string>,
+  logins: ReadonlyArray<string>,
+): string | undefined {
+  for (const preference of preferences) {
+    const login = logins.find((candidate) => candidate.toLowerCase() === preference.toLowerCase());
+    if (login !== undefined) return login;
+  }
+  return undefined;
+}
 
 /**
  * What the server and every client know about a forge. It is plain data and pure functions so

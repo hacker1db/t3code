@@ -282,6 +282,10 @@ import {
 import { useCommandPaletteSettingsItems } from "./CommandPaletteSettingsItems";
 import { useCommandPaletteThemeItems } from "./CommandPaletteThemeItems";
 import {
+  ACCOUNT_SWITCH_GROUP_PREFIX,
+  useCommandPaletteAccountItems,
+} from "./CommandPaletteAccountItems";
+import {
   PORT_FORWARD_GROUP_PREFIX,
   useCommandPalettePortForwardItem,
 } from "./CommandPalettePortForwardItems";
@@ -739,6 +743,7 @@ function OpenCommandPaletteDialog(props: {
           input: {},
         }),
   );
+  const accountSwitchItems = useCommandPaletteAccountItems(browseEnvironmentId);
   const browseEnvironmentPlatform = getEnvironmentBrowsePlatform(
     browseEnvironment?.serverConfig?.environment.platform.os,
   );
@@ -1975,6 +1980,7 @@ function OpenCommandPaletteDialog(props: {
   actionItems.push(changeAppearanceItem);
 
   actionItems.push(themeEditorItem);
+  actionItems.push(...accountSwitchItems);
 
   if (hasServerEnvironment) {
     actionItems.push({
@@ -2233,7 +2239,11 @@ function OpenCommandPaletteDialog(props: {
                 ? changeThemeItem.groups
                 : currentView?.groups[0]?.value === "appearance"
                   ? changeAppearanceItem.groups
-                  : (currentView?.groups ?? rootGroups);
+                  : currentView?.groups[0]?.value.startsWith(ACCOUNT_SWITCH_GROUP_PREFIX)
+                    ? (accountSwitchItems.find(
+                        (item) => item.groups[0]?.value === currentView.groups[0]?.value,
+                      )?.groups ?? currentView.groups)
+                    : (currentView?.groups ?? rootGroups);
 
   const isLinkedThreadSearch =
     linkedThreadSearch?.linkedThreads !== undefined && deferredQuery === linkedThreadSearch.query;

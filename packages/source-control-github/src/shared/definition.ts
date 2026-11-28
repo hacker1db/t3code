@@ -3,6 +3,7 @@ import {
   buildCommitUrl,
   changeRequestUrlBelow,
   defineSourceControl,
+  hostAccountRoutingSettingsFields,
   hostCredentialSettingsFields,
   isChangeRequestInProjectRepository,
   isChangeRequestOnProjectHost,
@@ -55,7 +56,10 @@ export const APP_SIGN_IN: SourceControlAppSignIn = {
   revokeUrl: "https://github.com/settings/apps/authorizations",
 };
 
-export const settings = makeProviderSettingsSchema(hostCredentialSettingsFields);
+export const settings = makeProviderSettingsSchema({
+  ...hostCredentialSettingsFields,
+  ...hostAccountRoutingSettingsFields,
+});
 export type GitHubSettings = typeof settings.Type;
 
 export const definition = defineSourceControl({
@@ -72,6 +76,7 @@ export const definition = defineSourceControl({
     tokenAccess: "read and write access to pull requests and contents",
     newTokenUrl: (host) => `https://${host}/settings/personal-access-tokens/new`,
     appSignIn: APP_SIGN_IN,
+    accountRouting: true,
   },
   changeRequest: {
     shortLabel: "PR",

@@ -62,6 +62,7 @@ function harness(respond: (request: HttpClientRequest.HttpClientRequest) => Resp
         }),
       saved: () => Effect.succeedNone,
       fingerprint: (host, token) => Effect.succeed(`${host}:${token}`),
+      resolveAccount: () => Effect.undefined,
       invalidate: () =>
         Effect.sync(() => {
           invalidations++;
@@ -251,6 +252,10 @@ describe("GitHubRest", () => {
             if (input.args[0] === "config") {
               expect(input.args).toEqual(["config", "get", "http_unix_socket"]);
               return Effect.succeed(TestSourceControlHost.processOutput(`${socketPath}\n`));
+            }
+            // Account routing lists gh's logins for a repository's owner; none keeps the default.
+            if (input.args[1] === "status") {
+              return Effect.succeed(TestSourceControlHost.processOutput(""));
             }
             expect(input.args.slice(0, 2)).toEqual(["auth", "token"]);
             return Effect.succeed(TestSourceControlHost.processOutput("placeholder\n"));

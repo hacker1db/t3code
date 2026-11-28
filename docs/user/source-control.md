@@ -19,6 +19,10 @@ Install Git and authenticate on the machine running your T3 Code server (for rem
 
 > Note: Git `push` and `clone` still require Git SSH/HTTPS credentials on the server, separate from API tokens.
 
+### Work and personal GitHub accounts
+
+When `gh` is signed in to several accounts on one host (`gh auth login` once per account), each project's pull requests, issues, checks and boards use the account that fits its repository: the project's own choice (**Settings → Source control & issues** with the project selected), else the account mapped to the repository's owner under **GitHub → Owner accounts**, else a login named like the owner, else the default account. The **Pull requests** and **Issues** pages read as the **Active account**; switch it from the account menu in their header, or with **Switch GitHub account** in the command palette. A saved token, the T3 Code for GitHub sign-in, or `GH_TOKEN` still takes precedence over `gh` logins, and Git pushes keep using your Git credentials.
+
 ## Start, clone, or publish a project
 
 - **New project**: Run **New project** from the command palette (`Cmd/Ctrl+K`) or **Add Project** to initialize a new Git repo in `~/.t3/projects/<slug>` with a README, icon, and first commit (optionally creating a private GitHub repo).

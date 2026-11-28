@@ -38,6 +38,21 @@ function harness(
   const run: SourceControlHost.SourceControlHost["Service"]["process"]["run"] = (input) =>
     Effect.sync(() => {
       calls.push(input.args);
+      if (input.args[1] === "status") {
+        const login = (name: string) => ({
+          state: "success",
+          active: false,
+          host: "github.com",
+          login: name,
+        });
+        return {
+          exitCode: ChildProcessSpawner.ExitCode(0),
+          stdout: JSON.stringify({ hosts: { "github.com": [login("Personal"), login("work")] } }),
+          stderr: "",
+          stdoutTruncated: false,
+          stderrTruncated: false,
+        };
+      }
       const user = input.args[input.args.indexOf("--user") + 1];
       if (input.args.includes("--user") && user !== undefined && signedOut.includes(user)) {
         return {
@@ -149,6 +164,42 @@ describe("GitHubCredentials", () => {
         ["auth", "token", "--hostname", "github.com", "--user", "gone"],
         ["auth", "token", "--hostname", "github.com"],
       ]);
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("routes each repository to the gh login its project, owner or name picks", () => {
+    const { layer } = harness({ "github.com": { account: "work" } });
+    return Effect.gen(function* () {
+      const credentials = yield* GitHubCredentials.GitHubCredentials;
+      const settings = yield* TestSourceControlHost.TestSourceControlHostSettings;
+      yield* settings.update({
+        sourceControlHosts: {
+          github: {
+            ownerAccounts: { "github.com": { "personal-org": "personal" } },
+            repositoryAccounts: { "github.com": { "acme/side-project": "Personal" } },
+            activeAccounts: { "github.com": "Personal" },
+          },
+        },
+      });
+      const route = (owner: string, name?: string) =>
+        credentials.resolveAccount("github.com", name === undefined ? { owner } : { owner, name });
+      // A login named like the owner matches whatever case the remote spells it in.
+      expect(yield* route("PERSONAL", "dotfiles")).toBe("Personal");
+      expect(yield* route("personal-org", "site")).toBe("Personal");
+      expect(yield* route("acme", "side-project")).toBe("Personal");
+      expect(yield* route("acme", "api")).toBe("work");
+      expect(yield* credentials.resolveAccount("github.com", null)).toBe("Personal");
+
+      const scoped = yield* credentials.get("github.com").pipe(
+        Effect.provideService(GitHubCredentials.GitHubAccountScope, {
+          host: "github.com",
+          account: "work",
+        }),
+      );
+      expect(Redacted.value(scoped.token)).toBe("token-for-work");
+      expect(Redacted.value((yield* credentials.get("github.com")).token)).toBe(
+        "token-for-Personal",
+      );
     }).pipe(Effect.provide(layer));
   });
 

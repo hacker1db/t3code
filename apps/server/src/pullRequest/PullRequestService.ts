@@ -38,6 +38,7 @@ import {
   type PullRequestDiffResult,
   type PullRequestInvalidateInput,
   type PullRequestReportStateInput,
+  type ServerSettings as ServerSettingsValue,
   type PullRequestListEntry,
   type PullRequestListFilters,
   type PullRequestListInput,
@@ -4197,6 +4198,29 @@ export const make = Effect.gen(function* () {
         ),
       ),
     );
+
+  // Choosing another host account changes whose pull requests "mine" means and which token reads
+  // each repository, so held viewers and listings would show the previous account's.
+  const accountRouting = (settings: ServerSettingsValue) =>
+    JSON.stringify(
+      Object.entries(settings.sourceControlHosts).map(([kind, fields]) => [
+        kind,
+        fields.hosts,
+        fields.ownerAccounts,
+        fields.repositoryAccounts,
+        fields.activeAccounts,
+      ]),
+    );
+  let lastAccountRouting = yield* serverSettings.getSettings.pipe(
+    Effect.map(accountRouting),
+    Effect.orElseSucceed(() => undefined),
+  );
+  yield* Stream.runForEach(yield* serverSettings.subscribeChanges, (settings) => {
+    const next = accountRouting(settings);
+    if (next === lastAccountRouting) return Effect.void;
+    lastAccountRouting = next;
+    return invalidate({}, { notifyReaders: true });
+  }).pipe(Effect.forkScoped);
 
   return PullRequestService.of({
     withSharedProjectReads,

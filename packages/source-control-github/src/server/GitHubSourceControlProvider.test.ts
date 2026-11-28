@@ -233,6 +233,7 @@ function harness(input: {
               })),
           saved: () => Effect.succeedNone,
           fingerprint: (host, token) => Effect.succeed(`${host}:${token}`),
+          resolveAccount: () => Effect.undefined,
           invalidate: () => Effect.void,
         }),
         GitHubQuota.layer,
