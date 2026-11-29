@@ -3,7 +3,7 @@ import { GitCommandError, OrchestrationDispatchCommandError } from "@t3tools/con
 import * as NodeCrypto from "node:crypto";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { readMachineFingerprint } from "@t3tools/shared/machineFingerprint";
+import { readSameMachineKey, sameMachineProof } from "@t3tools/shared/sameMachineKey";
 import * as Context from "effect/Context";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -1906,8 +1906,6 @@ export const layerWsRpc = (
         const auth = yield* serverAuth.getDescriptor();
         const scratchWorkspaceRoot = yield* managedFolders.scratchRoot;
         const lastEventLoopStall = yield* eventLoopMonitor.latestNoticeableStall;
-        // Only this authenticated config carries it, never the public environment descriptor.
-        const machineFingerprint = yield* readMachineFingerprint;
         const discovery = yield* resolveOpenDiscoveryForConfig({
           editors: externalLauncher.resolveAvailableEditors(),
           fileManagerRevealKind: externalLauncher.resolveFileManagerRevealKind(),
@@ -1924,7 +1922,6 @@ export const layerWsRpc = (
           auth,
           cwd: config.cwd,
           hostname: yield* HostProcess.Hostname,
-          ...(machineFingerprint === null ? {} : { machineFingerprint }),
           keybindingsConfigPath: config.keybindingsConfigPath,
           keybindings: keybindingsConfig.keybindings,
           issues: keybindingsConfig.issues,
@@ -2491,6 +2488,19 @@ export const layerWsRpc = (
           ),
         [WS_METHODS.serverProbe]: (_input) =>
           Effect.map(DateTime.now, (now) => ({ serverTime: DateTime.formatIso(now) })),
+        // Proves this server shares the caller's machine and OS user without revealing anything
+        // stable: an HMAC of the caller's nonce, bound to this environment, under the local key.
+        [WS_METHODS.serverProveSameMachine]: Effect.fn("ws.server.proveSameMachine")(function* ({
+          nonce,
+        }) {
+          const key = yield* readSameMachineKey;
+          if (key === null) return { _tag: "SameMachineUnavailable" as const };
+          const environmentId = yield* serverEnvironment.getEnvironmentId;
+          return {
+            _tag: "SameMachineProof" as const,
+            proof: sameMachineProof(key, nonce, environmentId),
+          };
+        }),
         [WS_METHODS.serverGetConfig]: (_input) =>
           loadServerConfig({
             usageLimitsCommand: false,

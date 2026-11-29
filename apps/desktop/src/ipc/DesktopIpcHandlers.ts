@@ -12,11 +12,11 @@ import { installNotificationBadge } from "./methods/notificationBadge.ts";
 import { getClientSettings, setClientSettings } from "./methods/clientSettings.ts";
 import { getConnectionCatalog, setConnectionCatalog } from "./methods/connectionCatalog.ts";
 import {
+  createSameMachineChallenge,
   getHostEnvironmentId,
   getLocalEnvironmentEnabled,
-  getMachineFingerprint,
   setLocalEnvironmentEnabled,
-  setSameMachineEnvironmentIds,
+  verifySameMachineProof,
 } from "./methods/localEnvironment.ts";
 import {
   getAdvertisedEndpoints,
@@ -118,8 +118,8 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handleSync(getLocalEnvironmentEnabled);
   yield* ipc.handle(setLocalEnvironmentEnabled);
   yield* ipc.handle(getHostEnvironmentId);
-  yield* ipc.handle(getMachineFingerprint);
-  yield* ipc.handle(setSameMachineEnvironmentIds);
+  yield* ipc.handle(createSameMachineChallenge);
+  yield* ipc.handle(verifySameMachineProof);
   yield* ipc.handle(getLocalEnvironmentBearerToken);
 
   yield* ipc.handle(startFileDrag);

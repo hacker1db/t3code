@@ -13,32 +13,41 @@ export const primaryEnvironmentIdAtom = Atom.make((get) => {
   return null;
 }).pipe(Atom.withLabel("web-primary-environment-id"));
 
-export const hostEnvironmentIdAtom = Atom.make<string | null>(null).pipe(
+/**
+ * The environment ID recorded in the desktop app's T3 home, as its main process read it. Any
+ * server can report that ID, so it is not proof on its own: see `hostEnvironmentIdAtom`.
+ */
+export const recordedHostEnvironmentIdAtom = Atom.make<string | null>(null).pipe(
   Atom.keepAlive,
-  Atom.withLabel("web-host-environment-id"),
-);
-
-/** The desktop's salted machine fingerprint; null outside the desktop app. */
-export const machineFingerprintAtom = Atom.make<string | null>(null).pipe(
-  Atom.keepAlive,
-  Atom.withLabel("web-machine-fingerprint"),
+  Atom.withLabel("web-recorded-host-environment-id"),
 );
 
 const NO_SAME_MACHINE_ENVIRONMENTS: ReadonlySet<string> = new Set();
 
 /**
- * Connected environments, other than the primary and WSL backends, whose server runs on this
- * machine: the service sharing the app's T3 home, or any server reporting this machine's
- * fingerprint, over whatever route. Kept by `startSameMachineEnvironmentSync`, which reads
- * server configs this module cannot import.
+ * Connected environments, other than the primary and WSL backends, whose server proved to the
+ * desktop main process that it runs on this machine as this OS user, over whatever route. Kept by
+ * `startSameMachineEnvironmentSync`, which reads connections this module cannot import.
  */
 export const sameMachineEnvironmentIdsAtom = Atom.make(NO_SAME_MACHINE_ENVIRONMENTS).pipe(
   Atom.keepAlive,
   Atom.withLabel("web-same-machine-environment-ids"),
 );
 
+/**
+ * The environment of the app's own T3 home: the primary backend, or the service sharing that home
+ * once it proved it runs on this machine. Null until then, so a remote reporting the same ID gets
+ * no local-only actions.
+ */
+export const hostEnvironmentIdAtom = Atom.make((get): string | null => {
+  const recorded = get(recordedHostEnvironmentIdAtom);
+  if (recorded === null) return null;
+  if (recorded === get(primaryEnvironmentIdAtom)) return recorded;
+  return get(sameMachineEnvironmentIdsAtom).has(recorded) ? recorded : null;
+}).pipe(Atom.withLabel("web-host-environment-id"));
+
 // This computer's environment: the primary, else a connection to the service sharing the app's
-// T3 home, else another connected server on this machine.
+// T3 home, else another connected server that proved it runs on this machine.
 export function createLocalEnvironmentIdAtom(input: {
   readonly primaryEnvironmentIdAtom: Atom.Atom<EnvironmentId | null>;
   readonly hostEnvironmentIdAtom: Atom.Atom<string | null>;
@@ -70,10 +79,6 @@ export const localEnvironmentIdAtom = createLocalEnvironmentIdAtom({
 export function startHostEnvironmentLookup(): void {
   void window.desktopBridge
     ?.getHostEnvironmentId?.()
-    .then((environmentId) => appAtomRegistry.set(hostEnvironmentIdAtom, environmentId))
-    .catch(() => {});
-  void window.desktopBridge
-    ?.getMachineFingerprint?.()
-    .then((fingerprint) => appAtomRegistry.set(machineFingerprintAtom, fingerprint))
+    .then((environmentId) => appAtomRegistry.set(recordedHostEnvironmentIdAtom, environmentId))
     .catch(() => {});
 }

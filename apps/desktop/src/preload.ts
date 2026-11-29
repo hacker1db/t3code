@@ -163,9 +163,10 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   setLocalEnvironmentEnabled: (enabled) =>
     ipcRenderer.invoke(IpcChannels.SET_LOCAL_ENVIRONMENT_ENABLED_CHANNEL, enabled),
   getHostEnvironmentId: () => ipcRenderer.invoke(IpcChannels.GET_HOST_ENVIRONMENT_ID_CHANNEL),
-  getMachineFingerprint: () => ipcRenderer.invoke(IpcChannels.GET_MACHINE_FINGERPRINT_CHANNEL),
-  setSameMachineEnvironmentIds: (environmentIds) =>
-    ipcRenderer.invoke(IpcChannels.SET_SAME_MACHINE_ENVIRONMENT_IDS_CHANNEL, environmentIds),
+  createSameMachineChallenge: () =>
+    ipcRenderer.invoke(IpcChannels.CREATE_SAME_MACHINE_CHALLENGE_CHANNEL),
+  verifySameMachineProof: (input) =>
+    ipcRenderer.invoke(IpcChannels.VERIFY_SAME_MACHINE_PROOF_CHANNEL, input),
   getClientSettings: () => ipcRenderer.invoke(IpcChannels.GET_CLIENT_SETTINGS_CHANNEL),
   setClientSettings: (settings) =>
     ipcRenderer.invoke(IpcChannels.SET_CLIENT_SETTINGS_CHANNEL, settings),

@@ -740,17 +740,28 @@ export const ServerFeatureFlags = Schema.Struct({
 });
 export type ServerFeatureFlags = typeof ServerFeatureFlags.Type;
 
+/** A desktop's single-use nonce: 16–64 bytes as lowercase hex or unpadded base64url. */
+export const ServerProveSameMachineInput = Schema.Struct({
+  nonce: Schema.String.check(Schema.isPattern(/^(?:(?:[0-9a-f]{2}){16,64}|[A-Za-z0-9_-]{22,86})$/)),
+});
+export type ServerProveSameMachineInput = typeof ServerProveSameMachineInput.Type;
+
+/**
+ * The server's HMAC of the nonce and its environment ID under this OS user's local same-machine
+ * key, which only processes on this machine can read. Unavailable when the key cannot be read.
+ */
+export const ServerProveSameMachineResult = Schema.Union([
+  Schema.TaggedStruct("SameMachineProof", { proof: TrimmedNonEmptyString }),
+  Schema.TaggedStruct("SameMachineUnavailable", {}),
+]);
+export type ServerProveSameMachineResult = typeof ServerProveSameMachineResult.Type;
+
 export const ServerConfig = Schema.Struct({
   environment: ExecutionEnvironmentDescriptor,
   auth: ServerAuthDescriptor,
   cwd: TrimmedNonEmptyString,
   /** The machine's own name, which file URIs from its shells may carry. Older servers omit it. */
   hostname: Schema.optionalKey(Schema.String),
-  /**
-   * A salted hash of the machine's OS ID (never the raw ID). A desktop app that derives the same
-   * value runs on this machine and treats the environment as local. Older servers omit it.
-   */
-  machineFingerprint: Schema.optionalKey(TrimmedNonEmptyString),
   keybindingsConfigPath: TrimmedNonEmptyString,
   keybindings: ResolvedKeybindingsConfig,
   issues: ServerConfigIssues,
