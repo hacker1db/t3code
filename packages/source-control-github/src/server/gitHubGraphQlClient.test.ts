@@ -114,6 +114,31 @@ describe("GitHubGraphQlAuth", () => {
     }).pipe(Effect.provide(layer));
   });
 
+  it.effect("asks again with the user's own credential when the app token lacks a scope", () => {
+    const { layer, requests } = harness(
+      (request) =>
+        request.headers["authorization"] === "Bearer app-token"
+          ? json({
+              data: { _0_repository: null },
+              errors: [
+                {
+                  type: "INSUFFICIENT_SCOPES",
+                  message: "Your token has not been granted the required scopes.",
+                },
+              ],
+            })
+          : json({ data: { _0_repository: { pullRequest: stats } } }),
+      { appToken: "app-token" },
+    );
+    return Effect.gen(function* () {
+      expect(yield* readStats("github.com")).toEqual({ repository: { pullRequest: stats } });
+      expect(requests.map((request) => request.headers["authorization"])).toEqual([
+        "Bearer app-token",
+        "Bearer secret",
+      ]);
+    }).pipe(Effect.provide(layer));
+  });
+
   it.effect(
     "sends each host's lookups to its own endpoint with its token, never in one batch",
     () => {

@@ -15,6 +15,7 @@ import {
 } from "@t3tools/contracts";
 import type { HostProjectBoard, ProjectBoardApi } from "@t3tools/source-control-core/server/driver";
 
+import * as GitHubCredentials from "./GitHubCredentials.ts";
 import * as GitHubGraphQlClient from "./gitHubGraphQlClient.ts";
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import {
@@ -274,6 +275,12 @@ const group = ProjectBoardsGraphQLGroup.middleware(GitHubGraphQlClient.GitHubGra
 
 export const make = Effect.gen(function* () {
   const client = yield* GraphQLClient.make(group).pipe(Effect.provide(GitHubGraphQlClient.layer));
+  const credentials = yield* GitHubCredentials.GitHubCredentials;
+
+  // gh's token is cached for minutes, so after `gh auth refresh -s read:project` a Refresh would
+  // still send the old one. Drop it on a scope refusal so the next read asks gh again.
+  const forgetUnscopedToken = (host: string) => (error: ProjectBoardError) =>
+    error.reason === "missing-scope" ? credentials.invalidate(host) : Effect.void;
 
   const read: ProjectBoardApi["read"] = Effect.fn("GitHubProjectBoards.read")(function* (input) {
     const { ref } = input;
@@ -301,10 +308,18 @@ export const make = Effect.gen(function* () {
         ref.ownerKind === "user"
           ? (yield* client
               .UserProjectBoard(variables)
-              .pipe(call, Effect.mapError(toProjectBoardError))).user?.projectV2
+              .pipe(
+                call,
+                Effect.mapError(toProjectBoardError),
+                Effect.tapError(forgetUnscopedToken(ref.host)),
+              )).user?.projectV2
           : (yield* client
               .OrganizationProjectBoard(variables)
-              .pipe(call, Effect.mapError(toProjectBoardError))).organization?.projectV2;
+              .pipe(
+                call,
+                Effect.mapError(toProjectBoardError),
+                Effect.tapError(forgetUnscopedToken(ref.host)),
+              )).organization?.projectV2;
       if (project == null) return yield* notFound();
       header ??= project;
       totalCount = project.items.totalCount;

@@ -106,8 +106,13 @@ export class GitHubGraphQlAuth extends GraphQLMiddleware.Service<
                     headers: responseHeaders,
                     ...(answer.errors === undefined ? {} : { graphqlErrors: answer.errors }),
                   });
+                  // A GitHub App token cannot hold OAuth scopes (Projects on a user account, for
+                  // one), so INSUFFICIENT_SCOPES to it is a refusal the user's credential may pass.
                   const withheld = (answer.errors ?? []).some(
-                    (error) => error["type"] === "NOT_FOUND" || error["type"] === "FORBIDDEN",
+                    (error) =>
+                      error["type"] === "NOT_FOUND" ||
+                      error["type"] === "FORBIDDEN" ||
+                      error["type"] === "INSUFFICIENT_SCOPES",
                   );
                   return rateLimited
                     ? { _tag: "RateLimited" as const, status, headers: responseHeaders }
