@@ -550,6 +550,20 @@ const LATE_COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "plans.open": msg("Plans: Open Plans Page"),
   "preview.focusUrl": msg("Preview: Focus URL"),
   "preview.find": msg("Preview: Find on Page"),
+  "issues.open": msg("Issues: Open"),
+  "projectBoards.open": msg("Project Boards: Open"),
+  "thread.scrollUp": msg("Thread: Scroll Up"),
+  "thread.scrollDown": msg("Thread: Scroll Down"),
+  "thread.scrollHalfPageUp": msg("Thread: Scroll Half Page Up"),
+  "thread.scrollHalfPageDown": msg("Thread: Scroll Half Page Down"),
+  "thread.scrollToTop": msg("Thread: Scroll to Top"),
+  "thread.scrollToBottom": msg("Thread: Scroll to Bottom"),
+  "thread.openSubagent": msg("Thread: Open Subagent"),
+  "thread.openParent": msg("Thread: Open Parent"),
+  "thread.nextInProject": msg("Thread: Next in Project"),
+  "thread.previousInProject": msg("Thread: Previous in Project"),
+  "project.next": msg("Project: Next"),
+  "project.previous": msg("Project: Previous"),
 };
 
 export function commandLabel(command: KeybindingCommand, resolve: MessageResolver = m): string {
