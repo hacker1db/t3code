@@ -14715,7 +14715,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               Effect.provideService(Path.Path, path),
             );
             const promptText = applyClaudePromptEffortPrefix(
-              `${globalInstructions}\n\n${turnInput.message.text}`,
+              globalInstructions === ""
+                ? turnInput.message.text
+                : `${globalInstructions}\n\n${turnInput.message.text}`,
               compileClaudeModelSelection(turnInput.modelSelection, modelCatalog).promptEffort,
             );
             const appContext = turnInput.appContext ?? [];

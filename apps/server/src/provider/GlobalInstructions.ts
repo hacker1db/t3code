@@ -9,10 +9,17 @@ const decodeInstructionsConfig = Schema.decodeEffect(
     Schema.Struct({
       agentsFile: Schema.optionalKey(Schema.String),
       claudeFile: Schema.optionalKey(Schema.String),
+      extraInstructions: Schema.optionalKey(Schema.String),
     }),
   ),
 );
 
+/**
+ * Personal instructions injected into each turn, read from
+ * `~/.config/t3code-fork/instructions.json`:
+ * `{ "agentsFile": "~/…/AGENTS.md", "claudeFile": "~/…", "extraInstructions": "…" }`.
+ * Nothing is injected unless that file names something; there are no built-in paths.
+ */
 export const readGlobalInstructions = Effect.fn("readGlobalInstructions")(function* (
   provider: "codex" | "claude",
 ) {
@@ -22,25 +29,28 @@ export const readGlobalInstructions = Effect.fn("readGlobalInstructions")(functi
   const configPath = path.join(home, ".config/t3code-fork/instructions.json");
   const configText = yield* fs.readFileString(configPath).pipe(Effect.orElseSucceed(() => "{}"));
   const config = yield* decodeInstructionsConfig(configText).pipe(
-    Effect.orElseSucceed(() => ({ agentsFile: undefined, claudeFile: undefined })),
+    Effect.orElseSucceed(
+      () => ({}) as { agentsFile?: string; claudeFile?: string; extraInstructions?: string },
+    ),
   );
 
+  const sections: string[] = [];
   const configured = config[provider === "codex" ? "agentsFile" : "claudeFile"];
-  const file =
-    typeof configured === "string" && configured.trim() !== ""
-      ? configured.replace(/^~(?=\/)/, home)
-      : path.join(home, "Developer/dotfiles/main/global/AGENTS.md");
-  const text = yield* fs
-    .readFileString(file)
-    .pipe(
-      Effect.orElseSucceed(
-        () => `Global instruction file unavailable: ${file}. Tell the user this path needs fixing.`,
-      ),
-    );
-  return `Global instructions from ${file}:
-${text}
-
-Use git-bare-clone for repository clones. Use the Worktrunk wt CLI to create worktrees. Keep worktrees under the repository container, with each checkout in its own branch folder. Do not initialize Git in a bare repository container. Resolve its linked worktree first.`;
+  if (typeof configured === "string" && configured.trim() !== "") {
+    const file = configured.trim().replace(/^~(?=\/)/, home);
+    const text = yield* fs
+      .readFileString(file)
+      .pipe(
+        Effect.orElseSucceed(
+          () =>
+            `Global instruction file unavailable: ${file}. Tell the user to fix agentsFile/claudeFile in ${configPath}.`,
+        ),
+      );
+    sections.push(`Global instructions from ${file}:\n${text}`);
+  }
+  const extra = config.extraInstructions?.trim();
+  if (extra) sections.push(extra);
+  return sections.join("\n\n");
 });
 
 export function globalInstructionContext(text: string) {

@@ -407,15 +407,8 @@ export const make = Effect.gen(function* () {
         Effect.provideService(FileSystem.FileSystem, fileSystem),
         Effect.provideService(Path.Path, path),
       );
-      const dotfilesCommand = path.join(
-        yield* HostProcess.HomeDirectory,
-        "Developer/dotfiles/main/bin/git-bare-clone",
-      );
-      const command =
-        onPath ??
-        ((yield* fileSystem.exists(dotfilesCommand).pipe(Effect.orElseSucceed(() => false)))
-          ? dotfilesCommand
-          : configuredCommand);
+      // git-bare-clone comes from PATH, or T3CODE_GIT_BARE_CLONE names it explicitly.
+      const command = onPath ?? configuredCommand;
       const result = yield* processRunner
         .run({
           command,
