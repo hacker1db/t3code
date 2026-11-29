@@ -217,6 +217,7 @@ const layer = it.layer(
         saved: () => Effect.succeedNone,
         fingerprint: (host, token) => Effect.succeed(`${host}:${token}`),
         invalidate: () => Effect.void,
+        resolveAccount: () => Effect.undefined,
       }),
     ),
     Layer.provide(NodeCrypto.layer),
@@ -675,6 +676,7 @@ it.effect(
           saved: () => Effect.succeedNone,
           fingerprint: (host, token) => Effect.succeed(`${host}:${token}`),
           invalidate: () => Effect.void,
+          resolveAccount: () => Effect.undefined,
         }),
       );
       const http = Layer.succeed(

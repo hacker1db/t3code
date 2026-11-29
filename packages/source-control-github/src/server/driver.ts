@@ -10,6 +10,7 @@ import { HttpClient } from "effect/http";
 
 import { definition } from "../shared/definition.ts";
 
+import * as GitHubAccountScope from "./gitHubAccountScope.ts";
 import * as GitHubAppAccess from "./GitHubAppAccess.ts";
 import * as GitHubAppSignIn from "./GitHubAppSignIn.ts";
 import * as GitHubMediaFetch from "./gitHubMediaFetch.ts";
@@ -102,18 +103,43 @@ export const makeStarRepository = Effect.gen(function* () {
 const makeInstance = Effect.gen(function* () {
   const mediaHttpClient = yield* HttpClient.HttpClient;
   return yield* withOwnServices(
-    Effect.all({
-      sourceControl: GitHubSourceControlProvider.make,
-      discovery: GitHubSourceControlProvider.makeDiscovery,
-      pullRequests: GitHubPullRequestProvider.make,
-      issues: GitHubIssueTracker.make,
-      projectBoards: GitHubProjectBoards.make,
-      fetchMedia: GitHubMediaFetch.make.pipe(
-        Effect.provideService(HttpClient.HttpClient, mediaHttpClient),
-      ),
-      signIn: makeSignIn,
-      isRepositoryStarred: makeIsRepositoryStarred,
-      starRepository: makeStarRepository,
+    Effect.gen(function* () {
+      const instance = yield* Effect.all({
+        sourceControl: GitHubSourceControlProvider.make,
+        discovery: GitHubSourceControlProvider.makeDiscovery,
+        pullRequests: GitHubPullRequestProvider.make,
+        issues: GitHubIssueTracker.make,
+        projectBoards: GitHubProjectBoards.make,
+        fetchMedia: GitHubMediaFetch.make.pipe(
+          Effect.provideService(HttpClient.HttpClient, mediaHttpClient),
+        ),
+        signIn: makeSignIn,
+        isRepositoryStarred: makeIsRepositoryStarred,
+        starRepository: makeStarRepository,
+      });
+      // Every call that names a repository runs as the gh login that repository routes to.
+      const scoped = yield* GitHubAccountScope.makeScopeByRepository;
+      const { routes } = GitHubAccountScope;
+      return {
+        ...instance,
+        sourceControl: scoped(instance.sourceControl, routes.checkout),
+        pullRequests: scoped(instance.pullRequests, routes.target),
+        issues: scoped(instance.issues, routes.target),
+        projectBoards: scoped(instance.projectBoards, routes.board),
+        ...scoped(
+          {
+            fetchMedia: instance.fetchMedia,
+          },
+          routes.media,
+        ),
+        ...scoped(
+          {
+            isRepositoryStarred: instance.isRepositoryStarred,
+            starRepository: instance.starRepository,
+          },
+          routes.arguments,
+        ),
+      };
     }),
     services,
   );

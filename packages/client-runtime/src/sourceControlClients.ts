@@ -1,5 +1,6 @@
 import { builtInSourceControlDefinitions } from "@t3tools/source-control-definitions/registry";
 import {
+  HostAccountRoutingSettings,
   HostCredentialSettings,
   readSourceControlHostSettings,
   type SourceControlAppSignIn,
@@ -9,11 +10,14 @@ import type { ServerSettings, SourceControlAppAccessInput } from "@t3tools/contr
 import { parseGitRemoteRepository } from "@t3tools/shared/git";
 
 export {
+  accountRoutingPreferences,
   isMonochromeSourceControlIcon,
+  pickRoutedAccount,
   UNKNOWN_SOURCE_CONTROL_CLIENT,
   type ChangeRequestLink,
   type ChangeRequestTerminology,
   type HostAccountChoice,
+  type HostAccountRoutingSettings,
   type HostCredentialSettings,
   type ParsedChangeRequestUrl,
   type ReferenceAutolink,
@@ -31,6 +35,17 @@ export function readHostCredentialSettings(
   kind: string,
 ): HostCredentialSettings {
   return readSourceControlHostSettings(HostCredentialSettings, settings.sourceControlHosts[kind]);
+}
+
+/** Which login each repository and page spanning projects uses, for a host with `accountRouting`. */
+export function readHostAccountRoutingSettings(
+  settings: Pick<ServerSettings, "sourceControlHosts">,
+  kind: string,
+): HostAccountRoutingSettings {
+  return readSourceControlHostSettings(
+    HostAccountRoutingSettings,
+    settings.sourceControlHosts[kind],
+  );
 }
 
 /** A host's change request term where it opens a sentence: "Merge request merged". */

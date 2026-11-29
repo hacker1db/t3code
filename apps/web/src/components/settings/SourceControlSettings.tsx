@@ -39,6 +39,10 @@ import { IssueTrackerSettings } from "./IssueTrackerSettings";
 import { ProjectBoardSettings } from "./ProjectBoardSettings";
 import { SourceControlHostSettings } from "./SourceControlHostSettings";
 import { SourceControlAccountSettings } from "./SourceControlAccountSettings";
+import {
+  HostAccountRoutingSettings,
+  ProjectHostAccountSection,
+} from "./HostAccountRoutingSettings";
 import { SourceControlAppSignInSettings } from "./SourceControlAppSignInSettings";
 import { SourceControlTokenSettings } from "./SourceControlTokenSettings";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
@@ -545,6 +549,16 @@ export function SourceControlSettingsPanel() {
                 onSaved={handleScan}
               />
             ) : null}
+            {item.status === "available" && credentials.accountRouting === true ? (
+              <HostAccountRoutingSettings
+                key={`routing-${environmentId}`}
+                environmentId={environmentId}
+                definition={definition}
+                auth={item.auth}
+                mode="host"
+                onSaved={handleScan}
+              />
+            ) : null}
           </div>
         </SettingsSearchTarget>
       );
@@ -659,6 +673,22 @@ export function SourceControlSettingsPanel() {
       {environmentId === null ? null : (
         <IssueTrackerSettings key={environmentId} environmentId={environmentId} />
       )}
+
+      {environmentId === null
+        ? null
+        : result.sourceControlProviders.map((item) => {
+            const definition = sourceControlClients.find(item.kind);
+            return item.status === "available" &&
+              definition?.credentials?.accountRouting === true ? (
+              <ProjectHostAccountSection
+                key={`project-account:${item.kind}`}
+                environmentId={environmentId}
+                definition={definition}
+                auth={item.auth}
+                onSaved={handleScan}
+              />
+            ) : null;
+          })}
 
       <ProjectBoardSettings />
 

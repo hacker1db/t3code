@@ -82,7 +82,7 @@ export function findAuthenticatedGitHubAccount(
 export function effectiveGitHubAccount(
   host: string,
   accounts: ReadonlyArray<GitHubAuthStatusAccount>,
-  settings: GitHubSettings,
+  settings: Pick<GitHubSettings, "hosts">,
 ): GitHubAuthStatusAccount | undefined {
   const choice = settings.hosts[host];
   if (choice?.enabled === false) return undefined;

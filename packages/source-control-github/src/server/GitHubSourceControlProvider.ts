@@ -65,6 +65,7 @@ import {
   parseGitRemoteHost,
   readSourceControlHostSettings,
   unknownRemoteProvider,
+  type HostCredentialSettings,
 } from "@t3tools/source-control-core/shared/definition";
 
 import * as GitHubClient from "../shared/definition.ts";
@@ -115,7 +116,7 @@ function authAccounts(accounts: ReadonlyArray<GitHubAuthStatusAccount>) {
 
 export function parseGitHubAuth(
   input: SourceControlAuthProbeInput,
-  settings: GitHubClient.GitHubSettings = readSourceControlHostSettings(GitHubClient.settings, {}),
+  settings: HostCredentialSettings = readSourceControlHostSettings(GitHubClient.settings, {}),
 ) {
   const output = combinedAuthOutput(input);
   const authStatus = parseGitHubAuthStatus(input.stdout);

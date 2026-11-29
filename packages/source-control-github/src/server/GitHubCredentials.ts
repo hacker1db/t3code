@@ -15,7 +15,12 @@ import * as Schema from "effect/Schema";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
-import { readSourceControlHostSettings } from "@t3tools/source-control-core/shared/definition";
+import {
+  accountRoutingPreferences,
+  pickRoutedAccount,
+  readSourceControlHostSettings,
+  type AccountRoutingTarget,
+} from "@t3tools/source-control-core/shared/definition";
 import {
   requireSettingsSecretLiteral,
   type ServerSettings,
@@ -23,6 +28,7 @@ import {
 } from "@t3tools/contracts";
 
 import * as GitHubClient from "../shared/definition.ts";
+import { parseGitHubAuthStatus } from "./gitHubAuthStatus.ts";
 import { makeGhProcess } from "./gitHubCliProcess.ts";
 
 /**
@@ -33,6 +39,17 @@ export const GH_PROCESS_CONCURRENCY = { key: "gh", limit: 4 } as const;
 
 const TOKEN_TTL = Duration.minutes(5);
 const MISSING_TTL = Duration.seconds(10);
+
+/**
+ * The gh login work on one repository resolved to, so its requests use that account's token.
+ * Absent, requests read as the host's active account. Only logins travel here, never tokens.
+ */
+export const GitHubAccountScope = Context.Reference<{
+  readonly host: string;
+  readonly account: string | undefined;
+} | null>("@t3tools/source-control-github/server/GitHubCredentials/GitHubAccountScope", {
+  defaultValue: () => null,
+});
 
 export const GitHubCredentialSource = Schema.Literals(["settings", "app", "env", "gh"]);
 export type GitHubCredentialSource = typeof GitHubCredentialSource.Type;
@@ -114,6 +131,14 @@ export class GitHubCredentials extends Context.Service<
     >;
     readonly fingerprint: (host: string, token: string) => Effect.Effect<string>;
     readonly invalidate: (host: string) => Effect.Effect<void>;
+    /**
+     * The gh login requests about `target` use, or about pages spanning projects when null.
+     * Undefined leaves the choice to gh's active login.
+     */
+    readonly resolveAccount: (
+      host: string,
+      target: AccountRoutingTarget | null,
+    ) => Effect.Effect<string | undefined>;
   }
 >()("@t3tools/source-control-github/server/GitHubCredentials") {}
 
@@ -211,11 +236,55 @@ export const make = Effect.gen(function* () {
       settings.sourceControlHosts[GitHubClient.definition.kind],
     );
 
+  const currentSettings = sourceControlHost.settings.get.pipe(
+    Effect.map(readSettings),
+    Effect.orElseSucceed(() => readSourceControlHostSettings(GitHubClient.settings, undefined)),
+  );
+
   const hostChoice = (host: string) =>
-    sourceControlHost.settings.get.pipe(
-      Effect.map((settings) => readSettings(settings).hosts[host]),
-      Effect.orElseSucceed(() => undefined),
-    );
+    currentSettings.pipe(Effect.map((settings) => settings.hosts[host]));
+
+  // `gh auth status` names every login gh holds for the host, in the casing `--user` needs.
+  const loginsLookup = Effect.fn("GitHubCredentials.logins")(function* (host: string) {
+    const output = yield* process.run({
+      operation: "GitHubCredentials.logins",
+      command: "gh",
+      args: ["auth", "status", "--json", "hosts"],
+      cwd: workingDirectory,
+      env: { GH_DEBUG: "", GH_PROMPT_DISABLED: "1" },
+      allowNonZeroExit: true,
+      timeoutMs: 10_000,
+      concurrency: GH_PROCESS_CONCURRENCY,
+    });
+    return parseGitHubAuthStatus(output.stdout)
+      .accounts.filter(
+        (account) =>
+          account.host === host && account.authenticated && account.environmentVariable === null,
+      )
+      .map((account) => account.account);
+  });
+  const logins = yield* Cache.makeWith(loginsLookup, {
+    capacity: 16,
+    // A gh too old for `--json` answers the same way every time, so it is not asked again soon.
+    timeToLive: (exit) => (Exit.isSuccess(exit) ? TOKEN_TTL : MISSING_TTL),
+  });
+
+  const resolveAccount: GitHubCredentials["Service"]["resolveAccount"] = Effect.fn(
+    "GitHubCredentials.resolveAccount",
+  )(function* (rawHost, target) {
+    const host = normalizeHost(rawHost);
+    const settings = yield* currentSettings;
+    const fallback = settings.hosts[host]?.account;
+    const preferences = accountRoutingPreferences(settings, host, target);
+    // One login per host, or nothing routed: exactly the account choice gh had before routing.
+    if (preferences.length === 0 || (preferences.length === 1 && preferences[0] === fallback)) {
+      return fallback;
+    }
+    if (environmentToken(host, environment) !== null) return fallback;
+    const known = yield* Cache.get(logins, host).pipe(Effect.orElseSucceed(() => []));
+    // A gh too old to list its logins keeps today's behavior.
+    return known.length === 0 ? fallback : pickRoutedAccount(preferences, known);
+  });
 
   const savedToken = (host: string) =>
     sourceControlHost.settings.getWithSecrets(GitHubClient.definition.kind).pipe(
@@ -288,16 +357,23 @@ export const make = Effect.gen(function* () {
       const host = normalizeHost(rawHost);
       const fromSettings = yield* saved(host);
       if (Option.isSome(fromSettings)) return fromSettings.value;
-      return yield* Cache.get(cache, cacheKey(host, (yield* hostChoice(host))?.account));
+      const scope = yield* GitHubAccountScope;
+      const account =
+        scope !== null && normalizeHost(scope.host) === host
+          ? scope.account
+          : yield* resolveAccount(host, null);
+      return yield* Cache.get(cache, cacheKey(host, account));
     }),
     saved,
     fingerprint: fingerprintOf,
-    invalidate: Effect.fn("GitHubCredentials.invalidate")(function (rawHost) {
+    invalidate: Effect.fn("GitHubCredentials.invalidate")(function* (rawHost) {
       const host = normalizeHost(rawHost);
-      return hostChoice(host).pipe(
-        Effect.flatMap((choice) => Cache.invalidate(cache, cacheKey(host, choice?.account))),
-      );
+      yield* Cache.invalidate(logins, host);
+      for (const key of yield* Cache.keys(cache)) {
+        if (key === host || key.startsWith(`${host}\u0000`)) yield* Cache.invalidate(cache, key);
+      }
     }),
+    resolveAccount,
   });
 });
 
