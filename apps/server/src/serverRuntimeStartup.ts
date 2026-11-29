@@ -188,6 +188,8 @@ interface AutoBootstrapWelcomeTargets {
   readonly bootstrapThreadId?: ThreadId;
 }
 
+const UNVIEWED_AUTO_PULL_MIN_INTERVAL = Duration.minutes(15);
+
 export const autoPullProjects = Effect.fn("autoPullProjects")(function* (
   projects: ReadonlyArray<Pick<Project, "id" | "workspaceRoot" | "autoPull">>,
   settings = DEFAULT_SERVER_SETTINGS,
@@ -591,10 +593,15 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
       ),
     );
     // Status subscriptions only poll roots someone views, so unviewed roots are pulled here.
+    // Nobody is waiting on these, and a headless host runs this all day: each fetch can spend a
+    // metered credential (a 1Password service account read per SSH connection on fleet hosts).
     const autoPullOnFetchInterval = Effect.gen(function* () {
       const interval = yield* automaticFetchInterval;
       yield* Effect.sleep(
-        Duration.isZero(interval) ? DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL : interval,
+        Duration.max(
+          Duration.isZero(interval) ? DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL : interval,
+          UNVIEWED_AUTO_PULL_MIN_INTERVAL,
+        ),
       );
       if (!Duration.isZero(interval) && (yield* backgroundPolicy.shouldRunHostWork)) {
         yield* autoPullEnabledProjects;
