@@ -17,6 +17,7 @@ import {
   getLocalEnvironmentEnabled,
   setLocalEnvironmentEnabled,
   verifySameMachineProof,
+  revokeSameMachineEnvironment,
 } from "./methods/localEnvironment.ts";
 import {
   getAdvertisedEndpoints,
@@ -120,6 +121,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(getHostEnvironmentId);
   yield* ipc.handle(createSameMachineChallenge);
   yield* ipc.handle(verifySameMachineProof);
+  yield* ipc.handle(revokeSameMachineEnvironment);
   yield* ipc.handle(getLocalEnvironmentBearerToken);
 
   yield* ipc.handle(startFileDrag);

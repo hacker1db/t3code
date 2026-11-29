@@ -5,6 +5,7 @@ import { sameMachineProof } from "@t3tools/shared/sameMachineKey";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as TestClock from "effect/testing/TestClock";
 import { vi } from "vite-plus/test";
 
 type SameMachineChallenge = { readonly challengeId: string; readonly nonce: string } | null;
@@ -19,7 +20,12 @@ import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
 import * as DesktopAppSettings from "../../settings/DesktopAppSettings.ts";
 import { startFileDrag } from "./fileDrag.ts";
-import { createSameMachineChallenge, verifySameMachineProof } from "./localEnvironment.ts";
+import {
+  createSameMachineChallenge,
+  revokeSameMachineEnvironment,
+  SAME_MACHINE_VERIFICATION_TTL_MS,
+  verifySameMachineProof,
+} from "./localEnvironment.ts";
 
 it.effect(
   "only drags existing absolute paths from this machine's environments and the app window",
@@ -75,7 +81,7 @@ it.effect(
       assert.strictEqual(startDrag.mock.calls.length, 2);
 
       const home = yield* fs.makeTempDirectoryScoped();
-      const prove = (environmentId: string, answeredAs: string) =>
+      const prove = (environmentId: string, answeredAs: string, sessionId = "session-1") =>
         Effect.gen(function* () {
           const challenge = (yield* createSameMachineChallenge.handler(
             undefined,
@@ -87,6 +93,7 @@ it.effect(
           return yield* verifySameMachineProof.handler({
             challengeId: challenge.challengeId,
             environmentId,
+            sessionId,
             proof: sameMachineProof(key, challenge.nonce, answeredAs),
           });
         }).pipe(
@@ -100,6 +107,21 @@ it.effect(
       assert.isTrue(yield* run("service", filePath, "darwin", 1, false));
       // A later failed proof withdraws it.
       assert.isFalse(yield* prove("service", "other"));
+      assert.isFalse(yield* run("service", filePath, "darwin", 1, false));
+      // The renderer's session ending, or the connection going away, withdraws it.
+      assert.isTrue(yield* prove("service", "service", "session-2"));
+      yield* revokeSameMachineEnvironment.handler({
+        environmentId: "service",
+        sessionId: "session-2",
+      });
+      assert.isFalse(yield* run("service", filePath, "darwin", 1, false));
+      assert.isTrue(yield* prove("service", "service", "session-3"));
+      yield* revokeSameMachineEnvironment.handler({ environmentId: "service" });
+      assert.isFalse(yield* run("service", filePath, "darwin", 1, false));
+      // So does time: a proof not renewed within its TTL stops counting.
+      assert.isTrue(yield* prove("service", "service", "session-4"));
+      assert.isTrue(yield* run("service", filePath, "darwin", 1, false));
+      yield* TestClock.adjust(SAME_MACHINE_VERIFICATION_TTL_MS);
       assert.isFalse(yield* run("service", filePath, "darwin", 1, false));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

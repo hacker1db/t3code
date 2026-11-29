@@ -16,21 +16,46 @@ const proveSameMachineCommand = createEnvironmentRpcCommand(connectionAtomRuntim
   tag: WS_METHODS.serverProveSameMachine,
 });
 
+/** Proving again this often keeps the main process's 15-minute record from lapsing mid-session. */
+const SAME_MACHINE_REPROVE_INTERVAL_MS = 10 * 60_000;
+
+let sameMachineSessionCount = 0;
+
+/** Unique per connection within this page load; the page's start time keeps reloads apart. */
+function nextSameMachineSessionId(): string {
+  sameMachineSessionCount += 1;
+  return `${performance.timeOrigin}:${sameMachineSessionCount}`;
+}
+
+/** Withdraws the main process's record: only `sessionId`'s when given, else any. */
+function revokeSameMachineEnvironment(environmentId: EnvironmentId, sessionId?: string): void {
+  void window.desktopBridge
+    ?.revokeSameMachineEnvironment?.(
+      sessionId === undefined ? { environmentId } : { environmentId, sessionId },
+    )
+    .catch(() => undefined);
+}
+
 /**
  * Asks the desktop main process for a single-use nonce, has the server answer it with its local
- * same-machine key, and lets the main process check that answer. Every outcome reaches the main
- * process, so a server that stops proving it loses its local-only actions there too.
+ * same-machine key, and lets the main process check that answer for this transport session. Every
+ * outcome reaches the main process, so a server that stops proving it loses its local-only
+ * actions there too: a failed check withdraws the record, and so does any step that cannot run.
  */
 async function proveSameMachine(
   registry: AtomRegistry.AtomRegistry,
   environmentId: EnvironmentId,
+  sessionId: string,
 ): Promise<boolean> {
   const bridge = window.desktopBridge;
   if (bridge?.createSameMachineChallenge === undefined || !bridge.verifySameMachineProof) {
     return false;
   }
   const challenge = await bridge.createSameMachineChallenge().catch(() => null);
-  if (challenge === null) return false;
+  if (challenge === null) {
+    revokeSameMachineEnvironment(environmentId, sessionId);
+    return false;
+  }
   const result = await runAtomCommand(
     registry,
     proveSameMachineCommand,
@@ -39,14 +64,17 @@ async function proveSameMachine(
   );
   const proof =
     result._tag === "Success" && result.value._tag === "SameMachineProof" ? result.value.proof : "";
-  return bridge
-    .verifySameMachineProof({ challengeId: challenge.challengeId, environmentId, proof })
+  const verified = await bridge
+    .verifySameMachineProof({ challengeId: challenge.challengeId, environmentId, sessionId, proof })
     .catch(() => false);
+  if (!verified) revokeSameMachineEnvironment(environmentId, sessionId);
+  return verified;
 }
 
 /**
  * Whether a connected server proved it runs on this machine. Proven again on every new
- * connection, such as after a reconnect or a route change, and false until it has.
+ * connection, such as after a reconnect or a route change, and on a timer while it lasts; false
+ * until it has. The main process's record ends with the connection.
  */
 const sameMachineProofAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get): boolean => {
@@ -55,14 +83,24 @@ const sameMachineProofAtom = Atom.family((environmentId: EnvironmentId) =>
         Option.none(),
       ),
     );
-    if (connection === null) return false;
+    if (connection === null) {
+      revokeSameMachineEnvironment(environmentId);
+      return false;
+    }
+    const sessionId = nextSameMachineSessionId();
     let current = true;
+    const prove = () => {
+      void proveSameMachine(get.registry, environmentId, sessionId).then((verified) => {
+        if (current) get.setSelf(verified);
+      });
+    };
+    const reprove = setInterval(prove, SAME_MACHINE_REPROVE_INTERVAL_MS);
     get.addFinalizer(() => {
       current = false;
+      clearInterval(reprove);
+      revokeSameMachineEnvironment(environmentId, sessionId);
     });
-    void proveSameMachine(get.registry, environmentId).then((verified) => {
-      if (current) get.setSelf(verified);
-    });
+    prove();
     return false;
   }).pipe(Atom.withLabel(`web-same-machine-proof:${environmentId}`)),
 );

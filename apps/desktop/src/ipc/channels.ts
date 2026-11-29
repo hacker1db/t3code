@@ -46,6 +46,7 @@ export const SET_LOCAL_ENVIRONMENT_ENABLED_CHANNEL = "desktop:set-local-environm
 export const GET_HOST_ENVIRONMENT_ID_CHANNEL = "desktop:get-host-environment-id";
 export const CREATE_SAME_MACHINE_CHALLENGE_CHANNEL = "desktop:create-same-machine-challenge";
 export const VERIFY_SAME_MACHINE_PROOF_CHANNEL = "desktop:verify-same-machine-proof";
+export const REVOKE_SAME_MACHINE_ENVIRONMENT_CHANNEL = "desktop:revoke-same-machine-environment";
 export const GET_LOCAL_ENVIRONMENT_BEARER_TOKEN_CHANNEL =
   "desktop:get-local-environment-bearer-token";
 export const GET_CLIENT_SETTINGS_CHANNEL = "desktop:get-client-settings";

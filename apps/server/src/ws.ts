@@ -9,6 +9,7 @@ import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequ
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
+import { canProveSameMachineTo, localInterfaceAddresses } from "./sameMachinePeer.ts";
 import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
@@ -1464,6 +1465,8 @@ export const layerWsRpc = (
   serverBrowser: ServerBrowser.ServerBrowser["Service"],
   reportProfiles: ServerBrowser.ProfileReporter,
   settingsClient: ServerSettings.SettingsClient,
+  /** Whether this connection came straight from this machine; see `canProveSameMachineTo`. */
+  connection: { readonly sameMachinePeer: boolean } = { sameMachinePeer: false },
 ) =>
   Layer.effectContext(
     Effect.gen(function* () {
@@ -2490,9 +2493,12 @@ export const layerWsRpc = (
           Effect.map(DateTime.now, (now) => ({ serverTime: DateTime.formatIso(now) })),
         // Proves this server shares the caller's machine and OS user without revealing anything
         // stable: an HMAC of the caller's nonce, bound to this environment, under the local key.
+        // Only a directly paired client on this machine may ask, so a remote server holding a
+        // credential here cannot relay a desktop's challenge and pass off this server's answer.
         [WS_METHODS.serverProveSameMachine]: Effect.fn("ws.server.proveSameMachine")(function* ({
           nonce,
         }) {
+          if (!connection.sameMachinePeer) return { _tag: "SameMachineUnavailable" as const };
           const key = yield* readSameMachineKey;
           if (key === null) return { _tag: "SameMachineUnavailable" as const };
           const environmentId = yield* serverEnvironment.getEnvironmentId;
@@ -3946,6 +3952,15 @@ export const layer = Layer.unwrap(
               serverBrowser,
               reportProfiles,
               readSettingsClient(url.value),
+              {
+                sameMachinePeer: canProveSameMachineTo({
+                  peerAddress:
+                    NodeHttpServerRequest.toIncomingMessage(request).socket?.remoteAddress,
+                  headers: request.headers,
+                  subject: session.subject,
+                  localAddresses: localInterfaceAddresses(),
+                }),
+              },
             ).pipe(
               Layer.provideMerge(RpcSerialization.layerJson),
               // Handler-context reporters see only request defects, not server-wide defects.

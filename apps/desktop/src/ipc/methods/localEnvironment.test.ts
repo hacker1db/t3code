@@ -6,6 +6,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
 import * as DesktopLifecycle from "../../app/DesktopLifecycle.ts";
@@ -20,6 +21,8 @@ import {
   getHostEnvironmentId,
   getLocalEnvironmentEnabled,
   hasSameMachineEnvironment,
+  revokeSameMachineEnvironment,
+  SAME_MACHINE_VERIFICATION_TTL_MS,
   setLocalEnvironmentEnabled,
   verifySameMachineProof,
 } from "./localEnvironment.ts";
@@ -90,14 +93,75 @@ describe("local environment IPC", () => {
       const answer = {
         challengeId: challenge.challengeId,
         environmentId: "service",
+        sessionId: "session-1",
         proof: sameMachineProof(key, challenge.nonce, "service"),
       };
-      assert.isFalse(hasSameMachineEnvironment());
+      assert.isFalse(yield* hasSameMachineEnvironment());
       assert.isTrue(yield* inHome(verifySameMachineProof.handler(answer)));
-      assert.isTrue(hasSameMachineEnvironment());
+      assert.isTrue(yield* hasSameMachineEnvironment());
       // Single use: replaying the same answer fails and withdraws the proof.
       assert.isFalse(yield* inHome(verifySameMachineProof.handler(answer)));
-      assert.isFalse(hasSameMachineEnvironment());
+      assert.isFalse(yield* hasSameMachineEnvironment());
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+  it.effect("ties a same-machine proof to its session and lets it expire", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const inHome = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+        effect.pipe(
+          Effect.provideService(HostProcess.HomeDirectory, home),
+          Effect.provideService(HostProcess.Platform, "darwin"),
+          Effect.provideService(HostProcess.Environment, {}),
+        );
+      // The same key as the test above, since a process reads its key once.
+      const keyDirectory = path.join(home, ".local", "state", "t3code");
+      const key = new Uint8Array(32).fill(7);
+      yield* fs.makeDirectory(keyDirectory, { recursive: true });
+      yield* fs.writeFile(path.join(keyDirectory, "same-machine.key"), key);
+      yield* fs.chmod(path.join(keyDirectory, "same-machine.key"), 0o600);
+      const prove = (sessionId: string) =>
+        Effect.gen(function* () {
+          const challenge = (yield* inHome(
+            createSameMachineChallenge.handler(undefined),
+          )) as SameMachineChallenge;
+          if (challenge === null) return yield* Effect.die(new Error("no same-machine challenge"));
+          return yield* inHome(
+            verifySameMachineProof.handler({
+              challengeId: challenge.challengeId,
+              environmentId: "service",
+              sessionId,
+              proof: sameMachineProof(key, challenge.nonce, "service"),
+            }),
+          );
+        });
+      // A proof without the renderer's transport session is refused.
+      assert.isFalse(yield* prove(""));
+      assert.isTrue(yield* prove("session-1"));
+      assert.isTrue(yield* hasSameMachineEnvironment());
+      // A closing older session cannot drop a newer one's proof, but its own goes.
+      assert.isTrue(yield* prove("session-2"));
+      yield* revokeSameMachineEnvironment.handler({
+        environmentId: "service",
+        sessionId: "session-1",
+      });
+      assert.isTrue(yield* hasSameMachineEnvironment());
+      yield* revokeSameMachineEnvironment.handler({
+        environmentId: "service",
+        sessionId: "session-2",
+      });
+      assert.isFalse(yield* hasSameMachineEnvironment());
+      // Without a session, as once the environment has no connection, any proof goes.
+      assert.isTrue(yield* prove("session-3"));
+      yield* revokeSameMachineEnvironment.handler({ environmentId: "service" });
+      assert.isFalse(yield* hasSameMachineEnvironment());
+      // A proof lapses after its TTL unless proven again.
+      assert.isTrue(yield* prove("session-4"));
+      yield* TestClock.adjust(SAME_MACHINE_VERIFICATION_TTL_MS - 1);
+      assert.isTrue(yield* hasSameMachineEnvironment());
+      yield* TestClock.adjust(1);
+      assert.isFalse(yield* hasSameMachineEnvironment());
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
   it.effect("relaunches only when the setting changes and keeps other settings", () => {

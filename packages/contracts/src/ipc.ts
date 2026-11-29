@@ -1152,13 +1152,23 @@ export interface DesktopBridge {
   } | null>;
   /**
    * Checks a server's answer in the main process, which alone holds the key, and records the
-   * result for its local-file actions. True only when the environment proved it runs here.
+   * result for its local-file actions. True only when the environment proved it runs here. The
+   * record belongs to `sessionId`, the renderer's transport session, and expires after 15 minutes.
    */
   verifySameMachineProof?: (input: {
     readonly challengeId: string;
     readonly environmentId: string;
+    readonly sessionId: string;
     readonly proof: string;
   }) => Promise<boolean>;
+  /**
+   * Withdraws an environment's proof: only `sessionId`'s when given, else any, such as once the
+   * environment has no connection.
+   */
+  revokeSameMachineEnvironment?: (input: {
+    readonly environmentId: string;
+    readonly sessionId?: string;
+  }) => Promise<void>;
   getLocalEnvironmentBearerToken: () => Promise<string>;
   getClientSettings: () => Promise<ClientSettings | null>;
   setClientSettings: (settings: ClientSettings) => Promise<void>;

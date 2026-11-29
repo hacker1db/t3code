@@ -69,6 +69,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as VcsProcess from "./vcs/VcsProcess.ts";
 import * as ProviderInstallationGate from "./provider/ProviderInstallationGate.ts";
 import * as Ws from "./ws.ts";
+import { canProveSameMachineTo } from "./sameMachinePeer.ts";
 import { RpcGroup, RpcMessage, RpcServer } from "effect/rpc";
 import * as RpcTest from "effect/rpc/RpcTest";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -3252,4 +3253,114 @@ it.effect("a session that can only read sees a workflow run but cannot steer it"
     );
     assert.deepEqual(calls, []);
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+it("same-machine proofs answer only directly paired clients on this machine", () => {
+  const localAddresses = new Set(["192.168.1.20", "fe80::1"]);
+  const direct = {
+    peerAddress: "127.0.0.1",
+    headers: {},
+    subject: "one-time-token",
+    localAddresses,
+  };
+  assert.isTrue(canProveSameMachineTo(direct));
+  assert.isTrue(canProveSameMachineTo({ ...direct, peerAddress: "::1" }));
+  assert.isTrue(canProveSameMachineTo({ ...direct, peerAddress: "::ffff:127.0.0.1" }));
+  // This host's own LAN address is still this machine.
+  assert.isTrue(canProveSameMachineTo({ ...direct, peerAddress: "::ffff:192.168.1.20" }));
+  assert.isTrue(canProveSameMachineTo({ ...direct, peerAddress: "fe80::1%en0" }));
+  assert.isTrue(canProveSameMachineTo({ ...direct, subject: "desktop-bootstrap" }));
+  // A peer on another machine, such as a remote server relaying a desktop's challenge.
+  assert.isFalse(canProveSameMachineTo({ ...direct, peerAddress: "192.168.1.21" }));
+  assert.isFalse(canProveSameMachineTo({ ...direct, peerAddress: "100.64.0.7" }));
+  assert.isFalse(canProveSameMachineTo({ ...direct, peerAddress: undefined }));
+  assert.isFalse(canProveSameMachineTo({ ...direct, peerAddress: "localhost" }));
+  // A loopback peer behind a tunnel or proxy is the forwarder, whatever the header claims.
+  for (const header of [
+    "x-forwarded-for",
+    "forwarded",
+    "cf-connecting-ip",
+    "tailscale-user-login",
+  ]) {
+    assert.isFalse(canProveSameMachineTo({ ...direct, headers: { [header]: "127.0.0.1" } }));
+  }
+  // MCP clients, peer links and T3 Connect devices never qualify, even from loopback.
+  for (const subject of [
+    "mcp-client",
+    "mcp-approval:peer-link:operate",
+    "cloud-connect",
+    "administrative-bootstrap",
+  ]) {
+    assert.isFalse(canProveSameMachineTo({ ...direct, subject }));
+  }
+});
+
+it.effect("server.proveSameMachine refuses a connection not from this machine", () =>
+  Effect.gen(function* () {
+    const responses = yield* Queue.unbounded<unknown>();
+    const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
+      ...WS_RPC_SERVER_OPTIONS,
+      onFromServer: (response) =>
+        response._tag === "Exit" && response.exit._tag === "Success"
+          ? Queue.offer(responses, response.exit.value)
+          : Effect.void,
+    }).pipe(
+      Effect.provide(
+        layerWsRpc(
+          {
+            sessionId: AuthSessionId.make("remote"),
+            subject: "one-time-token",
+            method: "bearer-access-token",
+            scopes: [],
+          },
+          {},
+          yield* ServerBrowser.ServerBrowser,
+          () => Effect.void,
+          { secretReferences: true },
+          { sameMachinePeer: false },
+        ).pipe(
+          Layer.merge(RpcAuthorization.layer([AuthOrchestrationReadScope])),
+          Layer.provide(
+            Layer.mergeAll(
+              layerUnusedConfigRpcServices,
+              Layer.mock(ExternalLauncher.ExternalLauncher)({}),
+              Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+              Layer.mock(UsageLimitSources.UsageLimitSources)({}),
+              Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
+              Layer.mock(DirectEndpoints.DirectEndpoints)({}),
+              Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+                namedProjectsRoot: "/unused",
+              }),
+              Layer.mock(ScratchThreadPromotion.ScratchThreadPromotion)({}),
+              Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+              Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+              Layer.mock(PairingGrantStore.PairingGrantStore)({}),
+              Layer.mock(SessionStore.SessionStore)({
+                cookieName: "auth-access-test",
+                legacyCookieName: undefined,
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+    yield* server.write(0, {
+      _tag: "Request",
+      id: RpcMessage.RequestId("prove"),
+      tag: WS_METHODS.serverProveSameMachine,
+      payload: { nonce: "a".repeat(43) },
+      headers: Headers.empty,
+    });
+    // Refused before the key is read, so the answer is the same as for a machine without one.
+    assert.deepEqual(yield* Queue.take(responses), { _tag: "SameMachineUnavailable" });
+  }).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        Layer.fresh(layerConfigSources),
+        Layer.mock(PreviewAutomationBroker.PreviewAutomationBroker)({}),
+        Layer.mock(ServerBrowser.ServerBrowser)({}),
+      ),
+    ),
+    Effect.scoped,
+  ),
 );

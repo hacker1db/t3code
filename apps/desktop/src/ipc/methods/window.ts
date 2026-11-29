@@ -261,7 +261,7 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
     const settings = yield* appSettings.get;
     // A picked path only means something to a backend on this machine, such as a background
     // service the app connects to with its Local environment off.
-    if (!settings.localEnvironmentEnabled && !hasSameMachineEnvironment()) {
+    if (!settings.localEnvironmentEnabled && !(yield* hasSameMachineEnvironment())) {
       return null;
     }
     const targetId = options?.targetEnvironmentId;
@@ -326,7 +326,10 @@ export const pickProjectFavicon = DesktopIpc.makeIpcMethod({
     const dialog = yield* ElectronDialog.ElectronDialog;
     const electronWindow = yield* ElectronWindow.ElectronWindow;
     const appSettings = yield* DesktopAppSettings.DesktopAppSettings;
-    if (!(yield* appSettings.get).localEnvironmentEnabled && !hasSameMachineEnvironment()) {
+    if (
+      !(yield* appSettings.get).localEnvironmentEnabled &&
+      !(yield* hasSameMachineEnvironment())
+    ) {
       return null;
     }
     const paths = yield* dialog.pickFiles({

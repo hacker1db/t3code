@@ -167,6 +167,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     ipcRenderer.invoke(IpcChannels.CREATE_SAME_MACHINE_CHALLENGE_CHANNEL),
   verifySameMachineProof: (input) =>
     ipcRenderer.invoke(IpcChannels.VERIFY_SAME_MACHINE_PROOF_CHANNEL, input),
+  revokeSameMachineEnvironment: (input) =>
+    ipcRenderer.invoke(IpcChannels.REVOKE_SAME_MACHINE_ENVIRONMENT_CHANNEL, input),
   getClientSettings: () => ipcRenderer.invoke(IpcChannels.GET_CLIENT_SETTINGS_CHANNEL),
   setClientSettings: (settings) =>
     ipcRenderer.invoke(IpcChannels.SET_CLIENT_SETTINGS_CHANNEL, settings),
