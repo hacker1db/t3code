@@ -301,6 +301,62 @@ git fetch --no-tags upstream main
 git merge-tree --write-tree --name-only upstream/main HEAD
 ```
 
+## Mobile app
+
+The iOS and iPad app builds as the fork's own app when `T3CODE_FORK_MOBILE=1` is
+set (read by `apps/mobile/app.config.ts`; without it, upstream's config is
+unchanged). It installs beside public T3 Code's app and pairs directly with your
+servers, for example a fleet host's Tailscale Serve URL from `t3 pair`.
+
+| `APP_VARIANT`          | App name                      | Bundle id                             | URL scheme                    |
+| ---------------------- | ----------------------------- | ------------------------------------- | ----------------------------- |
+| `production` (default) | `T3 Code (hacker1db)`         | `dev.hacker1db.t3code.mobile`         | `t3code-hacker1db://`         |
+| `preview`              | `T3 Code (hacker1db) Preview` | `dev.hacker1db.t3code.mobile.preview` | `t3code-hacker1db-preview://` |
+| `development`          | `T3 Code (hacker1db) Dev`     | `dev.hacker1db.t3code.mobile.dev`     | `t3code-hacker1db-dev://`     |
+
+Fork builds sign with `APPLE_TEAM_ID` (required for `production`, optional for
+unsigned simulator builds of the other variants), drop the `app.t3.codes` and
+Clerk associated domains and Apple sign-in, turn off Expo OTA updates (no EAS
+project), and ignore any relay, Clerk, or OTLP values in `.env` files. With no
+relay or Clerk the app hides T3 Connect and sign-in; pairing, threads, and
+settings work as in upstream's self-hosted builds. The widget and share
+extensions use `dev.hacker1db.t3code.mobile.widgets`/`.sharing` and the App
+Group `group.dev.hacker1db.t3code.mobile`. Android is not built for the fork.
+
+### TestFlight
+
+`scripts/fork-mobile-testflight.sh` builds on this Mac without EAS: `expo
+prebuild --clean`, `xcodebuild archive` with automatic signing, then
+`-exportArchive` with `destination` `upload`. The marketing version is the
+upstream part of the fork version (`0.1.13` for `0.1.13-h1db.2`); the build
+number is `major*1000000 + minor*10000 + patch*100 + n` (`11302`). Rerunning for
+a build App Store Connect already has exits without uploading.
+
+One-time setup:
+
+1. Create a Team App Store Connect API key (Users and Access → Integrations)
+   with role **Admin**, or App Manager with access to certificates and
+   cloud-managed distribution certificates, so automatic signing can register
+   App IDs and sign for distribution. Download the `.p8` once.
+2. Run `scripts/fork-mobile-testflight.sh --export-only` once. Its archive
+   registers the App IDs (app, `.widgets`, `.sharing`), the App Group, and the
+   capabilities through `-allowProvisioningUpdates`.
+3. Create the app record in App Store Connect (Apps → New App), choosing bundle
+   id `dev.hacker1db.t3code.mobile` and a free name such as
+   `T3 Code (hacker1db)`. The public App Store Connect API can register bundle
+   ids but cannot create app records, so this step stays manual (or
+   `fastlane produce`, which signs in with your Apple ID instead of the key).
+4. Run the script without `--export-only` to upload, then add yourself as an
+   internal tester in TestFlight.
+
+```sh
+export APPLE_TEAM_ID=… ASC_KEY_PATH=~/keys/AuthKey_….p8 ASC_KEY_ID=… ASC_ISSUER_ID=…
+git fetch --tags origin
+scripts/fork-mobile-testflight.sh --dry-run
+scripts/fork-mobile-testflight.sh                       # newest v*-h1db.* tag
+scripts/fork-mobile-testflight.sh --version 0.1.13-h1db.2
+```
+
 ## Headless checkout
 
 To work on the server, web client, and CLI without the desktop and mobile

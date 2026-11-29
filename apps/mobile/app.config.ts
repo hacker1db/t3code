@@ -12,6 +12,9 @@ process.env.EXPO_NO_TYPESCRIPT_SETUP = "1";
 
 const APP_VARIANT = resolveAppVariant(repoEnv.APP_VARIANT);
 const isIosPersonalTeamBuild = repoEnv.T3CODE_IOS_PERSONAL_TEAM === "1";
+// hacker1db fork: its own iOS identity, signed with APPLE_TEAM_ID, with no T3 cloud services.
+// See docs/fork-release.md ("Mobile app"). Upstream builds never set it.
+const isForkBuild = repoEnv.T3CODE_FORK_MOBILE === "1";
 const runtimeVersionPolicy =
   process.env.MOBILE_VERSION_POLICY ??
   (APP_VARIANT === "development" ? "appVersion" : "fingerprint");
@@ -21,9 +24,10 @@ const IOS_BUNDLE_IDENTIFIER_PATTERN = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
 
 // Compiled into the native project. Without a relay, Observe's native side could dispatch to
 // Expo's own ingest before observe.ts turns it off; `.invalid` never resolves (RFC 6761).
-const observeEndpointUrl = repoEnv.T3CODE_RELAY_URL?.trim()
-  ? new URL("/v1/mobile/observe", repoEnv.T3CODE_RELAY_URL.trim()).toString()
-  : "https://observe.invalid";
+const observeEndpointUrl =
+  !isForkBuild && repoEnv.T3CODE_RELAY_URL?.trim()
+    ? new URL("/v1/mobile/observe", repoEnv.T3CODE_RELAY_URL.trim()).toString()
+    : "https://observe.invalid";
 
 const fromRepoRoot = (relativePath: string) => `../../${relativePath}`;
 const androidAdaptiveForeground = "./assets/android-icon-foreground.png";
@@ -104,6 +108,44 @@ const VARIANT_CONFIG = {
   },
 } as const;
 
+// Distinct schemes and bundle IDs let the fork's app sit beside upstream's on one device.
+const FORK_VARIANT_CONFIG = {
+  development: {
+    appName: "T3 Code (hacker1db) Dev",
+    scheme: "t3code-hacker1db-dev",
+    iosBundleIdentifier: "dev.hacker1db.t3code.mobile.dev",
+  },
+  preview: {
+    appName: "T3 Code (hacker1db) Preview",
+    scheme: "t3code-hacker1db-preview",
+    iosBundleIdentifier: "dev.hacker1db.t3code.mobile.preview",
+  },
+  production: {
+    appName: "T3 Code (hacker1db)",
+    scheme: "t3code-hacker1db",
+    iosBundleIdentifier: "dev.hacker1db.t3code.mobile",
+  },
+} as const;
+
+const APPLE_TEAM_ID_PATTERN = /^[A-Z0-9]{10}$/;
+
+function resolveForkAppleTeamId(value: string | undefined): string | undefined {
+  const teamId = value?.trim();
+  if (teamId) {
+    if (!APPLE_TEAM_ID_PATTERN.test(teamId)) {
+      throw new Error("APPLE_TEAM_ID must be a 10-character Apple Team ID.");
+    }
+    return teamId;
+  }
+  // Development and preview builds can run unsigned in the simulator; production is for TestFlight.
+  if (APP_VARIANT === "production") {
+    throw new Error(
+      "APPLE_TEAM_ID is required when T3CODE_FORK_MOBILE=1 and APP_VARIANT=production.",
+    );
+  }
+  return undefined;
+}
+
 function resolveAppVariant(value: string | undefined): AppVariant {
   switch (value) {
     case "development":
@@ -117,7 +159,13 @@ function resolveAppVariant(value: string | undefined): AppVariant {
   }
 }
 
-const variant = VARIANT_CONFIG[APP_VARIANT];
+const upstreamVariant = VARIANT_CONFIG[APP_VARIANT];
+const variant = isForkBuild
+  ? { ...upstreamVariant, ...FORK_VARIANT_CONFIG[APP_VARIANT] }
+  : upstreamVariant;
+const appleTeamId = isForkBuild ? resolveForkAppleTeamId(repoEnv.APPLE_TEAM_ID) : "ARK85ZXQ4Z";
+// The fork has no relay, Clerk or traces; ignore any such values in the repository's .env files.
+const cloudEnv = isForkBuild ? {} : repoEnv;
 // Copied thread links open the app. app.t3.codes/.well-known lists every variant's identifiers.
 const HOSTED_APP_HOST = "app.t3.codes";
 const iosBundleIdentifier = isIosPersonalTeamBuild
@@ -252,26 +300,40 @@ const config: ExpoConfig = {
   orientation: "portrait",
   icon: variant.assets.appIcon,
   userInterfaceStyle: "automatic",
-  updates: {
-    enabled: repoEnv.T3CODE_MOBILE_UPDATES_ENABLED !== "0",
-    url: "https://u.expo.dev/d763fcb8-d37c-41ea-a773-b54a0ab4a454",
-    checkAutomatically: "ON_LOAD",
-    fallbackToCacheTimeout: 0,
-  },
+  // The fork has no EAS project to publish updates to; TestFlight builds carry their own bundle.
+  updates: isForkBuild
+    ? { enabled: false }
+    : {
+        enabled: repoEnv.T3CODE_MOBILE_UPDATES_ENABLED !== "0",
+        url: "https://u.expo.dev/d763fcb8-d37c-41ea-a773-b54a0ab4a454",
+        checkAutomatically: "ON_LOAD",
+        fallbackToCacheTimeout: 0,
+      },
   ios: {
     icon: variant.assets.iosIcon,
     supportsTablet: true,
     requireFullScreen: process.env.T3_SHOWCASE_CAPTURE_BUILD === "1",
     bundleIdentifier: iosBundleIdentifier,
+    // TestFlight needs a new CFBundleVersion per upload; scripts/fork-mobile-testflight.sh sets it.
+    ...(isForkBuild && repoEnv.T3CODE_MOBILE_BUILD_NUMBER
+      ? { buildNumber: repoEnv.T3CODE_MOBILE_BUILD_NUMBER }
+      : {}),
     // Avoid Personal Team fallback: it cannot sign App Groups, Apple sign-in or push entitlements.
-    appleTeamId: "ARK85ZXQ4Z",
-    associatedDomains: [
-      `applinks:${variant.relyingParty}`,
-      `webcredentials:${variant.relyingParty}`,
-      `applinks:${HOSTED_APP_HOST}`,
-    ],
+    ...(appleTeamId ? { appleTeamId } : {}),
+    // The fork cannot claim app.t3.codes or Clerk's domain: neither lists its app ID.
+    ...(isForkBuild
+      ? {}
+      : {
+          associatedDomains: [
+            `applinks:${variant.relyingParty}`,
+            `webcredentials:${variant.relyingParty}`,
+            `applinks:${HOSTED_APP_HOST}`,
+          ],
+        }),
     entitlements: {
-      "keychain-access-groups": [`$(AppIdentifierPrefix)${variant.iosBundleIdentifier}`],
+      "keychain-access-groups": [
+        `$(AppIdentifierPrefix)${isForkBuild ? iosBundleIdentifier : variant.iosBundleIdentifier}`,
+      ],
     },
     infoPlist: {
       UISupportedInterfaceOrientations: [
@@ -392,7 +454,10 @@ const config: ExpoConfig = {
       },
     ],
     // Gate Clerk here: withoutIosPersonalTeamCapabilities runs too early to strip its entitlement.
-    ["@clerk/expo", { theme: "./clerk-theme.json", appleSignIn: !isIosPersonalTeamBuild }],
+    [
+      "@clerk/expo",
+      { theme: "./clerk-theme.json", appleSignIn: !isIosPersonalTeamBuild && !isForkBuild },
+    ],
     "expo-web-browser",
     [
       "expo-quick-actions",
@@ -493,29 +558,33 @@ const config: ExpoConfig = {
   extra: {
     appVariant: APP_VARIANT,
     iosPersonalTeamBuild: isIosPersonalTeamBuild,
+    forkBuild: isForkBuild,
     relay: {
-      url: repoEnv.T3CODE_RELAY_URL ?? null,
+      url: cloudEnv.T3CODE_RELAY_URL ?? null,
     },
     clerk: {
-      publishableKey: repoEnv.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? null,
-      jwtTemplate: repoEnv.EXPO_PUBLIC_CLERK_JWT_TEMPLATE ?? null,
+      publishableKey: cloudEnv.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? null,
+      jwtTemplate: cloudEnv.EXPO_PUBLIC_CLERK_JWT_TEMPLATE ?? null,
     },
     // Clerk reads these exact names at prebuild. Omit unset values: manifest null becomes truthy {}.
-    EXPO_PUBLIC_CLERK_GOOGLE_WEB_CLIENT_ID: repoEnv.EXPO_PUBLIC_CLERK_GOOGLE_WEB_CLIENT_ID,
-    EXPO_PUBLIC_CLERK_GOOGLE_IOS_CLIENT_ID: repoEnv.EXPO_PUBLIC_CLERK_GOOGLE_IOS_CLIENT_ID,
-    EXPO_PUBLIC_CLERK_GOOGLE_ANDROID_CLIENT_ID: repoEnv.EXPO_PUBLIC_CLERK_GOOGLE_ANDROID_CLIENT_ID,
-    EXPO_PUBLIC_CLERK_GOOGLE_IOS_URL_SCHEME: repoEnv.EXPO_PUBLIC_CLERK_GOOGLE_IOS_URL_SCHEME,
+    EXPO_PUBLIC_CLERK_GOOGLE_WEB_CLIENT_ID: cloudEnv.EXPO_PUBLIC_CLERK_GOOGLE_WEB_CLIENT_ID,
+    EXPO_PUBLIC_CLERK_GOOGLE_IOS_CLIENT_ID: cloudEnv.EXPO_PUBLIC_CLERK_GOOGLE_IOS_CLIENT_ID,
+    EXPO_PUBLIC_CLERK_GOOGLE_ANDROID_CLIENT_ID: cloudEnv.EXPO_PUBLIC_CLERK_GOOGLE_ANDROID_CLIENT_ID,
+    EXPO_PUBLIC_CLERK_GOOGLE_IOS_URL_SCHEME: cloudEnv.EXPO_PUBLIC_CLERK_GOOGLE_IOS_URL_SCHEME,
     observability: {
-      tracesUrl: repoEnv.EXPO_PUBLIC_OTLP_TRACES_URL ?? "https://api.axiom.co/v1/traces",
-      tracesDataset: repoEnv.EXPO_PUBLIC_OTLP_TRACES_DATASET ?? null,
-      tracesToken: repoEnv.EXPO_PUBLIC_OTLP_TRACES_TOKEN ?? null,
+      tracesUrl: isForkBuild
+        ? null
+        : (repoEnv.EXPO_PUBLIC_OTLP_TRACES_URL ?? "https://api.axiom.co/v1/traces"),
+      tracesDataset: cloudEnv.EXPO_PUBLIC_OTLP_TRACES_DATASET ?? null,
+      tracesToken: cloudEnv.EXPO_PUBLIC_OTLP_TRACES_TOKEN ?? null,
     },
     eas: {
-      projectId: "d763fcb8-d37c-41ea-a773-b54a0ab4a454",
+      // Without an EAS project ID, expo-observe never sets an endpoint and sends nothing.
+      ...(isForkBuild ? {} : { projectId: "d763fcb8-d37c-41ea-a773-b54a0ab4a454" }),
       observe: { endpointUrl: observeEndpointUrl },
     },
   },
-  owner: "pingdotgg",
+  ...(isForkBuild ? {} : { owner: "pingdotgg" }),
   experiments: {
     // Metro only runs babel-plugin-react-compiler when this is set; see src/reactCompilerCoverage.test.ts.
     reactCompiler: true,
