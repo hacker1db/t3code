@@ -1462,10 +1462,10 @@ function OpenCommandPaletteDialog(props: {
   );
   const projectBoardsAvailable =
     environments.some(
-      (environment) => (environment.serverConfig?.settings.projectBoards.length ?? 0) > 0,
+      (environment) => (environment.serverConfig?.settings?.projectBoards?.length ?? 0) > 0,
     ) ||
     environments.some((environment) =>
-      Object.values(environment.serverConfig?.settings.projectSettingsOverrides ?? {}).some(
+      Object.values(environment.serverConfig?.settings?.projectSettingsOverrides ?? {}).some(
         (overrides) => (overrides?.projectBoards?.length ?? 0) > 0,
       ),
     );
