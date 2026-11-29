@@ -1060,15 +1060,18 @@ export const make = Effect.gen(function* () {
   const createWorktree: GitManager["Service"]["createWorktree"] = Effect.fn(
     "GitManager.createWorktree",
   )(function* (input, options) {
+    // A project may override the worktree manager; the location stays per machine.
+    const projectSettings = yield* projectSettingsFor(input).pipe(
+      Effect.map(({ settings }) => settings),
+      Effect.orElseSucceed(() => null),
+    );
     const submodules =
       options?.submodules !== undefined
         ? options.submodules
-        : yield* projectSettingsFor(input).pipe(
-            Effect.map(({ settings }) => settings.worktreeSubmodules),
-            Effect.orElseSucceed(() => null),
-          );
+        : (projectSettings?.worktreeSubmodules ?? null);
     const result = yield* gitCore.createWorktree(input, {
       ...(yield* readWorktreeCreationSettings),
+      ...(projectSettings === null ? {} : { worktreeManager: projectSettings.worktreeManager }),
       ...options,
       submodules,
     });
@@ -4363,10 +4366,13 @@ export const make = Effect.gen(function* () {
           {
             ...(onWorktreeClaimed ? { progress: { onWorktreeClaimed } } : {}),
             ...(yield* readWorktreeCreationSettings),
-            submodules: yield* projectSettingsFor(input).pipe(
-              Effect.map(({ settings }) => settings.worktreeSubmodules),
-              Effect.orElseSucceed(() => null),
-            ),
+            ...(yield* projectSettingsFor(input).pipe(
+              Effect.map(({ settings }) => ({
+                worktreeManager: settings.worktreeManager,
+                submodules: settings.worktreeSubmodules,
+              })),
+              Effect.orElseSucceed(() => ({ submodules: null })),
+            )),
           },
         );
       });

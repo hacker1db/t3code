@@ -73,7 +73,7 @@ export function WorktreesDirectoryRow() {
     <SettingsRow
       {...setting("storage-worktrees-location")}
       description={gt(
-        "Folder where new worktrees are created, on any drive, such as D:\\worktrees or ~/worktrees. Existing worktrees stay where they are. Leave empty to use the T3 home folder.",
+        "Folder where new worktrees are created, on any drive, such as D:\\worktrees or ~/worktrees. Existing worktrees stay where they are. Leave empty to use the T3 home folder, or, for a folder holding a bare repository and its worktrees (such as repo/.bare), the folder beside its other worktrees.",
       )}
       serverScoped
       settingKeys={["worktreesDirectory"]}
@@ -117,15 +117,29 @@ export function WorktreesDirectoryRow() {
 export function WorktreeManagerRow() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
+  const { scope, connectedEnvironments } = useSettingsScope();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const mixed = useScopedSettingsMixed(["worktreeManager"]);
+  // Older servers drop a per-project manager, so the row stays on the environment page there.
+  if (
+    (scope.kind === "project" || scope.kind === "checkout") &&
+    connectedEnvironments.some(
+      (environment) =>
+        environment.serverConfig?.environment.capabilities.projectWorktreeManager !== true,
+    )
+  )
+    return null;
   return (
     <SettingsRow
       {...searchableSetting("worktree-manager")}
       description={gt(
-        "Create worktrees with T3, or with Worktrunk ({switchCommand}) so its path template and hooks apply. Approve project hooks first with {approveCommand}. Worktree location applies only to T3.",
-        { switchCommand: "wt switch", approveCommand: "wt config approvals add" },
+        "Create worktrees with T3 ({gitCommand}), or with Worktrunk ({switchCommand}) so its path template and hooks apply. Approve project hooks first with {approveCommand}. Worktree location applies only to T3. A project can choose its own.",
+        {
+          gitCommand: "git worktree add",
+          switchCommand: "wt switch",
+          approveCommand: "wt config approvals add",
+        },
       )}
       serverScoped
       settingKeys={["worktreeManager"]}
@@ -155,6 +169,68 @@ export function WorktreeManagerRow() {
             </SelectItem>
           </SelectPopup>
         </Select>
+      }
+    />
+  );
+}
+
+/** Where No project threads get their folders. */
+export function ScratchDirectoryRow() {
+  const setting = useSearchableSetting();
+  const gt = useGT();
+  const { connectedEnvironments, targets } = useSettingsScope();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const mixed = useScopedSettingsMixed(["scratchDirectory"]);
+  const edited = useRef(false);
+  const draft = useRef("");
+  if (
+    connectedEnvironments.some(
+      (environment) => environment.serverConfig?.environment.capabilities.scratchDirectory !== true,
+    )
+  )
+    return null;
+  const scopeKey = targets.map((target) => target.environmentId).join(",");
+
+  return (
+    <SettingsRow
+      {...setting("scratch-folder-location")}
+      description={gt(
+        "Folder where threads without a project get their own folders, such as ~/scratch. It must be an absolute folder T3 can write, outside any Git repository; otherwise the default is used. Existing folders stay where they are. Leave empty to use the scratch folder in the T3 home folder.",
+      )}
+      serverScoped
+      settingKeys={["scratchDirectory"]}
+      resetAction={
+        mixed || settings.scratchDirectory !== "" ? (
+          <SettingResetButton
+            ariaLabel={gt("Reset No project folder location to default")}
+            onClick={() => updateSettings({ scratchDirectory: "" })}
+          />
+        ) : null
+      }
+      control={
+        <Input
+          key={`${scopeKey}:${mixed}:${settings.scratchDirectory}`}
+          aria-label={gt("No project folder location")}
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder={mixed ? gt("Mixed") : gt("Default")}
+          defaultValue={mixed ? "" : settings.scratchDirectory}
+          onFocus={(event) => {
+            draft.current = event.target.value;
+          }}
+          onChange={(event) => {
+            edited.current = true;
+            draft.current = resolvePastedPath(draft.current, event.target.value);
+            event.target.value = draft.current;
+          }}
+          onBlur={(event) => {
+            const value = event.target.value.trim();
+            if (edited.current && (mixed || value !== settings.scratchDirectory))
+              updateSettings({ scratchDirectory: value });
+            edited.current = false;
+          }}
+        />
       }
     />
   );

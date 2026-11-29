@@ -13,6 +13,7 @@ import * as ServerConfig from "../config.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import { scratchDirectories } from "../scratchDirectory.ts";
 import { isFilesystemRoot, managedWorktreesDirectories } from "../worktreesDirectory.ts";
 
 export class UnknownWorkspaceError extends Schema.TaggedError<UnknownWorkspaceError>()(
@@ -72,15 +73,19 @@ export const make = Effect.gen(function* () {
     function* (realPath) {
       const within = (root: string | null) => root !== null && isWithinRoot(path, realPath, root);
       const worktreeSettings = yield* settings.getSettings.pipe(
-        Effect.orElseSucceed(() => ({ worktreesDirectory: "", previousWorktreesDirectories: [] })),
+        Effect.orElseSucceed(() => ({
+          worktreesDirectory: "",
+          previousWorktreesDirectories: [],
+          scratchDirectory: "",
+          previousScratchDirectories: [],
+        })),
       );
       const home = yield* HostProcess.HomeDirectory;
-      const managedDirectories = managedWorktreesDirectories(
-        worktreeSettings,
-        config.worktreesDir,
-        path,
-        home,
-      );
+      // Earlier scratch locations keep the folders of No project threads made before a move.
+      const managedDirectories = [
+        ...managedWorktreesDirectories(worktreeSettings, config.worktreesDir, path, home),
+        ...scratchDirectories(worktreeSettings, config.baseDir, path, home),
+      ];
       const managed = (yield* Effect.forEach(managedDirectories, resolveRoot)).filter(
         (root) => root !== null,
       );
