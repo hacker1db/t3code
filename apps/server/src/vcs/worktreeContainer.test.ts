@@ -92,11 +92,15 @@ it.layer(ProcessRunner.layer.pipe(Layer.provideMerge(NodeServices.layer)))(
         yield* git(source, "commit", "-m", "init");
         yield* git(source, "branch", "feature");
 
-        const makeContainer = Effect.fn(function* (name: string, coreBare: boolean) {
+        const makeContainer = Effect.fn(function* (
+          name: string,
+          coreBare: boolean,
+          metadata = ".bare",
+        ) {
           const root = path.join(fixture, name);
           yield* fileSystem.makeDirectory(root);
-          yield* git(fixture, "clone", "--bare", source, path.join(root, ".bare"));
-          yield* fileSystem.writeFileString(path.join(root, ".git"), "gitdir: ./.bare\n");
+          yield* git(fixture, "clone", "--bare", source, path.join(root, metadata));
+          yield* fileSystem.writeFileString(path.join(root, ".git"), `gitdir: ./${metadata}\n`);
           yield* git(root, "worktree", "add", "feature", "feature");
           yield* git(root, "worktree", "add", "develop", "develop");
           yield* git(root, "config", "core.bare", String(coreBare));
@@ -133,6 +137,15 @@ it.layer(ProcessRunner.layer.pipe(Layer.provideMerge(NodeServices.layer)))(
 
         const container = yield* makeContainer("container", false);
         assert.isFalse((yield* resolve(container))?.isBare ?? true, "core.bare cleared");
+        const spaced = yield* makeContainer("spaced", false, ".bare\u00a0");
+        assert.isTrue(
+          yield* isWorktreeContainer(spaced),
+          "container with whitespace in metadata path",
+        );
+        assert.isFalse(
+          yield* isWorktreeContainer(path.join(spaced, "develop")),
+          "its spaced worktree",
+        );
 
         const linked = path.join(fixture, "link");
         yield* fileSystem.symlink(container, linked);
