@@ -8230,13 +8230,17 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               Effect.provideService(FileSystem.FileSystem, fileSystem),
               Effect.provide(NodePath.layer),
             );
-            turnStartParams = {
-              ...turnStartParams,
-              additionalContext: {
-                ...turnStartParams.additionalContext,
-                ...globalInstructionContext(globalInstructions),
-              },
-            };
+            // Only when there is something to add: an empty `additionalContext` is still a change
+            // to the frame Codex receives.
+            if (globalInstructions !== "") {
+              turnStartParams = {
+                ...turnStartParams,
+                additionalContext: {
+                  ...turnStartParams.additionalContext,
+                  ...globalInstructionContext(globalInstructions),
+                },
+              };
+            }
             const pendingTurn = { turnInput, hasPrompt: codexInput.length > 0 };
             yield* Ref.update(pendingRootTurns, (current) => {
               const updated = new Map(current);
