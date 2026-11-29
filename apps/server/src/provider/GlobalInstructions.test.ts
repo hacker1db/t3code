@@ -17,7 +17,11 @@ it.effect("rereads shared instruction files and honors separate provider paths",
     yield* fs.writeFileString(`${home}/agents.md`, "first policy");
     yield* fs.writeFileString(`${home}/claude.md`, "Claude policy");
     const read = (provider: "codex" | "claude") =>
-      readGlobalInstructions(provider).pipe(Effect.provideService(HostProcess.HomeDirectory, home));
+      readGlobalInstructions(provider).pipe(
+        Effect.provideService(HostProcess.HomeDirectory, home),
+        // The test setup points the config elsewhere; this test reads the home default.
+        Effect.provideService(HostProcess.Environment, {}),
+      );
     assert.include(yield* read("codex"), "first policy");
     yield* fs.writeFileString(`${home}/agents.md`, "updated policy");
     assert.include(yield* read("codex"), "updated policy");

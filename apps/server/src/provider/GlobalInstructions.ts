@@ -14,9 +14,12 @@ const decodeInstructionsConfig = Schema.decodeEffect(
   ),
 );
 
+/** Names another config file in place of `~/.config/t3code-fork/instructions.json`. */
+export const GLOBAL_INSTRUCTIONS_CONFIG_ENV = "T3CODE_FORK_INSTRUCTIONS";
+
 /**
  * Personal instructions injected into each turn, read from
- * `~/.config/t3code-fork/instructions.json`:
+ * `~/.config/t3code-fork/instructions.json` (or the file `T3CODE_FORK_INSTRUCTIONS` names):
  * `{ "agentsFile": "~/…/AGENTS.md", "claudeFile": "~/…", "extraInstructions": "…" }`.
  * Nothing is injected unless that file names something; there are no built-in paths.
  */
@@ -26,7 +29,10 @@ export const readGlobalInstructions = Effect.fn("readGlobalInstructions")(functi
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const home = yield* HostProcess.HomeDirectory;
-  const configPath = path.join(home, ".config/t3code-fork/instructions.json");
+  const configOverride = (yield* HostProcess.Environment)[GLOBAL_INSTRUCTIONS_CONFIG_ENV]?.trim();
+  const configPath = configOverride
+    ? configOverride.replace(/^~(?=\/)/, home)
+    : path.join(home, ".config/t3code-fork/instructions.json");
   const configText = yield* fs.readFileString(configPath).pipe(Effect.orElseSucceed(() => "{}"));
   const config = yield* decodeInstructionsConfig(configText).pipe(
     Effect.orElseSucceed(
