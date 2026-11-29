@@ -1,5 +1,5 @@
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthFilesystemWriteScope,
   AuthTerminalOperateScope,
@@ -128,7 +128,8 @@ export function PlanDetailPane(props: {
       return;
     }
     setBusy(label);
-    try {
+    // Promise settlement in place of try/finally, which the React Compiler cannot compile.
+    const settled = await settlePromise(async () => {
       const result = await updateLifecycle({
         environmentId,
         input: { id: planId, expectedRevision: revision, action },
@@ -154,14 +155,14 @@ export function PlanDetailPane(props: {
           : failureMessage(error),
       });
       if (conflict) refreshAll();
-    } finally {
-      setBusy(null);
-    }
+    });
+    setBusy(null);
+    if (settled._tag === "Failure") throw squashAtomCommandFailure(settled);
   };
 
   const openDashboard = async () => {
     setBusy("dashboard");
-    try {
+    const settled = await settlePromise(async () => {
       const served = await serve({ environmentId, input: {} });
       if (served._tag === "Failure") {
         toastManager.add({
@@ -175,9 +176,9 @@ export function PlanDetailPane(props: {
       const localApi = readLocalApi();
       if (localApi) await localApi.shell.openExternal(url);
       else window.open(url, "_blank", "noopener,noreferrer");
-    } finally {
-      setBusy(null);
-    }
+    });
+    setBusy(null);
+    if (settled._tag === "Failure") throw squashAtomCommandFailure(settled);
   };
 
   const openFile = async () => {

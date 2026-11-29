@@ -1,4 +1,4 @@
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { PlanSummary, ScopedThreadRef } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import {
@@ -249,7 +249,8 @@ function PlanDetailView(props: {
 
   const openDashboard = async () => {
     setOpening(true);
-    try {
+    // Promise settlement in place of try/finally, which the React Compiler cannot compile.
+    const settled = await settlePromise(async () => {
       const served = await serve({ environmentId, input: {} });
       if (served._tag === "Failure") {
         const error = squashAtomCommandFailure(served);
@@ -265,9 +266,9 @@ function PlanDetailView(props: {
       if (opened._tag === "Success") return;
       // Without the integrated browser, fall back to the system browser.
       await readLocalApi()?.shell.openExternal(url);
-    } finally {
-      setOpening(false);
-    }
+    });
+    setOpening(false);
+    if (settled._tag === "Failure") throw squashAtomCommandFailure(settled);
   };
 
   const openFile = () => {
