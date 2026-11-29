@@ -251,6 +251,9 @@ it("opens a linked Linear issue from an inactive thread's sidebar badge", async 
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    // The badges under test are the flat sidebar's; this fork groups threads into folders by
+    // default, whose one-line rows show no pull request badge.
+    boringSidebarEnabled: false,
   });
   await page.viewport(1400, 900);
   const router = getRouter(

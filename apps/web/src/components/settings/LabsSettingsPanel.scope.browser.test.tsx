@@ -100,7 +100,7 @@ vi.mock(import("../../state/entities"), async (original) => ({
   useServerConfigs: () => new Map([[environmentId, config]]),
 }));
 
-import { LabsSettingsPanel } from "./LabsSettingsPanel";
+import { BoringSidebarRow } from "./LabsSettingsPanel";
 import { SettingsScopeProvider } from "./SettingsScopeContext";
 
 const [group] = buildSidebarProjectSnapshots({
@@ -118,12 +118,17 @@ it("shows Boring sidebar device preferences read-only while a project is selecte
   );
   await using screen = await render(
     <SettingsScopeProvider search={{ project: group!.projectKey }} onChange={() => {}}>
-      <LabsSettingsPanel />
+      <BoringSidebarRow />
     </SettingsScopeProvider>,
-    { router: "/settings/labs" },
+    // The fork moved the row from Labs to General → Sidebar.
+    { router: "/settings/general" },
   );
 
-  for (const name of ["Boring sidebar (group by project)", "Two-line folder rows"]) {
+  for (const name of [
+    "Group threads by project",
+    "Two-line folder rows",
+    "Open one folder at a time",
+  ]) {
     expect(screen.getByRole("switch", { name }).element().closest("[inert]")).not.toBeNull();
   }
 });
