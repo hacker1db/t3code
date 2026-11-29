@@ -7,6 +7,7 @@ import { msg } from "gt-react";
 import type { DragEvent } from "react";
 
 import { hostEnvironmentIdAtom } from "./state/primaryEnvironment";
+import { useIsSameMachineEnvironment } from "./state/sameMachineEnvironment";
 import { useEnvironmentScope } from "./state/session";
 import { toastManager } from "./components/ui/toast";
 import { m } from "./i18n/messages";
@@ -16,12 +17,13 @@ export function useNativeFileDrag(
   resolvePath: () => string | Promise<string>,
 ) {
   const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
+  const sameMachine = useIsSameMachineEnvironment(environmentId);
   const canOperate = useEnvironmentScope(environmentId ?? null, AuthOrchestrationOperateScope);
   const enabled =
     typeof window.desktopBridge?.startFileDrag === "function" &&
     (isMacPlatform(navigator.platform) || isWindowsPlatform(navigator.platform)) &&
     environmentId != null &&
-    environmentId === hostEnvironmentId &&
+    (environmentId === hostEnvironmentId || sameMachine) &&
     canOperate;
   return {
     draggable: enabled || undefined,

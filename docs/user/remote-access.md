@@ -94,9 +94,11 @@ Manage pairing links and active client sessions in **Settings → Sharing & acce
 
 ## Desktop app as a remote only
 
-Switch off **Settings → Environments → Local environment** in the desktop app to run with no local server, WSL backend, or incoming connections while continuing to drive remote hosts (if a local background service uses the same T3 home, **Open in** still works locally).
+Switch off **Settings → Environments → Local environment** in the desktop app to run with no local server, WSL backend, or incoming connections while continuing to drive remote hosts.
 
-To use the desktop app and the [background service](./background-service.md) together on one computer, start the service first. When the desktop app opens a T3 home the service already uses, it offers to connect to the service instead of quitting. Choose **Connect**: the app turns off its Local environment and adds the service as a backend once you confirm its address. When you stop running the service, switch **Local environment** back on.
+The desktop app recognizes a connected server that runs on the same computer, such as the background service, whether it shares the app's T3 home or uses its own, and over any route (localhost, LAN, Tailscale, or T3 Connect). It lists that environment as **This machine**, and **Open in**, reveal in Finder or File Explorer, local file links, folder pickers, folder drops, and file drags work as they do for the Local environment. The server proves it is on this computer with a salted hash of the OS machine ID, which it sends only to paired clients, never the raw ID. Mobile and browser clients treat it as remote as before.
+
+To use the desktop app and the [background service](./background-service.md) together on one computer, start the service first. When the desktop app opens a T3 home the service already uses, it offers to connect to the service instead of quitting. Choose **Connect**: the app turns off its Local environment and adds the service as a backend once you confirm its address, and the service then shows as this machine. When you stop running the service, switch **Local environment** back on.
 
 ## Troubleshooting
 

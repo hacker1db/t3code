@@ -6,6 +6,7 @@ import {
   AuthOrchestrationReadScope,
 } from "@t3tools/contracts";
 import { useEnvironmentScope, readEnvironmentScope } from "../../state/session";
+import { sameMachineEnvironmentIdsAtom } from "../../state/primaryEnvironment";
 import { useAtomValue } from "@effect/atom-react";
 import { connectionErrorText, connectionStatusTitle } from "@t3tools/client-runtime/connection";
 import {
@@ -228,9 +229,11 @@ const T3_CONNECT_NAME = "T3 Connect";
 function providerEnvironmentDetail(
   environment: EnvironmentPresentation,
   resolve: MessageResolver,
+  sameMachine: boolean,
 ): string {
   if (environment.entry.target._tag === "PrimaryConnectionTarget")
     return resolve(msg("Primary device"));
+  if (sameMachine) return resolve(msg("Local device"));
   if (environment.relayManaged) return T3_CONNECT_NAME;
   if (environment.entry.target._tag === "SshConnectionTarget") return "SSH";
   if (isDesktopLocalConnectionTarget(environment.entry.target)) return resolve(msg("Local device"));
@@ -348,6 +351,7 @@ function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
   const m = useMessages();
   const { environments, isReady } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const sameMachineEnvironmentIds = useAtomValue(sameMachineEnvironmentIdsAtom);
   const searchTargetId = useSettingsSearchTargetId();
   const options = buildProviderEnvironmentOptions(
     environments,
@@ -414,7 +418,11 @@ function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
         >
           {options.map((environment) => {
             const machine = resolveEnvironmentMachineKind(environment.serverConfig);
-            const detail = providerEnvironmentDetail(environment, m);
+            const detail = providerEnvironmentDetail(
+              environment,
+              m,
+              sameMachineEnvironmentIds.has(environment.environmentId),
+            );
             const statusText = connectionStatusTitle(environment.connection, m);
             return (
               <SharedTooltipTrigger

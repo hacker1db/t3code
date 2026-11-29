@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import type { EnvironmentPresentation } from "~/state/environments";
+import { useIsSameMachineEnvironment } from "~/state/sameMachineEnvironment";
 import { usePreparedConnection } from "~/state/session";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
@@ -29,9 +30,21 @@ export function environmentTransportLabel(
   environment: EnvironmentPresentation,
   activeTarget: ConnectionTarget | null = null,
   resolve: MessageResolver = m,
+  sameMachine = false,
 ): string {
   const { entry } = environment;
   if (entry.target._tag === "PrimaryConnectionTarget") return resolve(msg("This machine"));
+  const route = savedConnectionTransportLabel(environment, activeTarget, resolve);
+  // A server on this machine reached over a saved route, such as its background service.
+  return sameMachine ? `${resolve(msg("This machine"))} · ${route}` : route;
+}
+
+function savedConnectionTransportLabel(
+  environment: EnvironmentPresentation,
+  activeTarget: ConnectionTarget | null,
+  resolve: MessageResolver,
+): string {
+  const { entry } = environment;
   const routes = connectionRoutes(entry);
   if (routes.length > 1) {
     const active =
@@ -59,12 +72,14 @@ export function environmentTransportLabel(
 export function useEnvironmentTransportLabel(environment: EnvironmentPresentation): string {
   const prepared = usePreparedConnection(environment.environmentId);
   const resolve = useMessages();
+  const sameMachine = useIsSameMachineEnvironment(environment.environmentId);
   return environmentTransportLabel(
     environment,
     environment.connection.phase === "connected" && prepared._tag === "Some"
       ? prepared.value.target
       : null,
     resolve,
+    sameMachine,
   );
 }
 

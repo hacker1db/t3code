@@ -19,7 +19,7 @@ import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { isLoopbackHostname } from "~/environments/primary/target";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { environmentPresentations } from "~/state/presentation";
-import { hostEnvironmentIdAtom } from "~/state/primaryEnvironment";
+import { hostEnvironmentIdAtom, sameMachineEnvironmentIdsAtom } from "~/state/primaryEnvironment";
 
 export interface RemoteOpenHost {
   readonly kind: "ssh-alias" | RemoteOpenTarget["kind"];
@@ -71,9 +71,15 @@ export function resolveRemoteOpenState(input: {
   readonly remoteOpenTargets: ReadonlyArray<RemoteOpenTarget> | undefined;
   readonly isDesktopRenderer: boolean;
   readonly hostEnvironmentId: string | null;
+  /** The environment's server runs on this machine, whatever route reaches it. */
+  readonly sameMachine?: boolean;
 }): RemoteOpenState {
   const { target } = input;
-  if (target === null || target.environmentId === input.hostEnvironmentId) {
+  if (
+    target === null ||
+    target.environmentId === input.hostEnvironmentId ||
+    (input.isDesktopRenderer && input.sameMachine === true)
+  ) {
     return LOCAL_EXEC;
   }
   if (target._tag === "PrimaryConnectionTarget") {
@@ -137,6 +143,7 @@ const remoteOpenResolutionAtom = Atom.family((environmentId: EnvironmentId) =>
         remoteOpenTargets: presentation?.serverConfig?.remoteOpenTargets,
         isDesktopRenderer: window.desktopBridge !== undefined,
         hostEnvironmentId: get(hostEnvironmentIdAtom),
+        sameMachine: get(sameMachineEnvironmentIdsAtom).has(environmentId),
       }),
       isResolved: true,
     };

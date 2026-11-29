@@ -53,6 +53,7 @@ import { safariPermissionCheck } from "../../preview/BrowserImport/SafariPermiss
 import { m } from "../../i18n/messages.ts";
 import * as IpcChannels from "../channels.ts";
 import * as DesktopIpc from "../DesktopIpc.ts";
+import { hasSameMachineEnvironment } from "./localEnvironment.ts";
 import {
   extractDistroFromUncPath,
   resolveWslPickFolderDefaultPath,
@@ -258,8 +259,9 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
     const appSettings = yield* DesktopAppSettings.DesktopAppSettings;
     const wslEnvironment = yield* DesktopWslEnvironment.DesktopWslEnvironment;
     const settings = yield* appSettings.get;
-    // A picked path only means something to a backend on this machine.
-    if (!settings.localEnvironmentEnabled) {
+    // A picked path only means something to a backend on this machine, such as a background
+    // service the app connects to with its Local environment off.
+    if (!settings.localEnvironmentEnabled && !hasSameMachineEnvironment()) {
       return null;
     }
     const targetId = options?.targetEnvironmentId;
@@ -324,7 +326,7 @@ export const pickProjectFavicon = DesktopIpc.makeIpcMethod({
     const dialog = yield* ElectronDialog.ElectronDialog;
     const electronWindow = yield* ElectronWindow.ElectronWindow;
     const appSettings = yield* DesktopAppSettings.DesktopAppSettings;
-    if (!(yield* appSettings.get).localEnvironmentEnabled) {
+    if (!(yield* appSettings.get).localEnvironmentEnabled && !hasSameMachineEnvironment()) {
       return null;
     }
     const paths = yield* dialog.pickFiles({

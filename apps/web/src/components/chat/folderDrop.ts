@@ -13,6 +13,8 @@ export function folderDropTarget(input: {
   connection: Pick<PreparedConnection, "target" | "httpBaseUrl"> | null;
   isDesktopRenderer: boolean;
   primaryRunsInWsl: boolean;
+  /** The connection reaches a server on this machine, such as its background service. */
+  sameMachine?: boolean;
 }): FolderDropTarget {
   if (
     !input.localEnvironmentDisabled &&
@@ -24,7 +26,9 @@ export function folderDropTarget(input: {
   if (!input.isDesktopRenderer || input.connection === null) return "remote";
   const backendId = desktopLocalBackendId(input.connection.target);
   if (backendId?.startsWith("wsl:")) return { wslBackendId: backendId };
-  return isSavedLoopbackConnection(input.connection) ? "local" : "remote";
+  return input.sameMachine === true || isSavedLoopbackConnection(input.connection)
+    ? "local"
+    : "remote";
 }
 
 // A direct saved connection to loopback shares the desktop's filesystem; SSH forwards do not.

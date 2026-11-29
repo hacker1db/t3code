@@ -8,7 +8,7 @@ import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
 import * as IpcChannels from "../channels.ts";
 import { makeIpcMethod } from "../DesktopIpc.ts";
-import { getHostEnvironmentId } from "./localEnvironment.ts";
+import { isSameMachineEnvironmentId } from "./localEnvironment.ts";
 
 export const startFileDrag = makeIpcMethod({
   channel: IpcChannels.START_FILE_DRAG_CHANNEL,
@@ -18,8 +18,7 @@ export const startFileDrag = makeIpcMethod({
     const environment = yield* DesktopEnvironment.DesktopEnvironment;
     if (environment.platform !== "darwin" && environment.platform !== "win32") return false;
     if (!environment.path.isAbsolute(input.path)) return false;
-    const hostEnvironmentId = yield* getHostEnvironmentId.handler(undefined);
-    if (hostEnvironmentId === null || input.environmentId !== hostEnvironmentId) return false;
+    if (!(yield* isSameMachineEnvironmentId(input.environmentId))) return false;
     const window = yield* (yield* ElectronWindow.ElectronWindow).main;
     if (Option.isNone(window) || event?.sender.id !== window.value.webContents.id) return false;
     const fs = yield* FileSystem.FileSystem;

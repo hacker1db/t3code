@@ -14,7 +14,9 @@ import { getConnectionCatalog, setConnectionCatalog } from "./methods/connection
 import {
   getHostEnvironmentId,
   getLocalEnvironmentEnabled,
+  getMachineFingerprint,
   setLocalEnvironmentEnabled,
+  setSameMachineEnvironmentIds,
 } from "./methods/localEnvironment.ts";
 import {
   getAdvertisedEndpoints,
@@ -116,6 +118,8 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handleSync(getLocalEnvironmentEnabled);
   yield* ipc.handle(setLocalEnvironmentEnabled);
   yield* ipc.handle(getHostEnvironmentId);
+  yield* ipc.handle(getMachineFingerprint);
+  yield* ipc.handle(setSameMachineEnvironmentIds);
   yield* ipc.handle(getLocalEnvironmentBearerToken);
 
   yield* ipc.handle(startFileDrag);

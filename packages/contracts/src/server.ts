@@ -746,6 +746,11 @@ export const ServerConfig = Schema.Struct({
   cwd: TrimmedNonEmptyString,
   /** The machine's own name, which file URIs from its shells may carry. Older servers omit it. */
   hostname: Schema.optionalKey(Schema.String),
+  /**
+   * A salted hash of the machine's OS ID (never the raw ID). A desktop app that derives the same
+   * value runs on this machine and treats the environment as local. Older servers omit it.
+   */
+  machineFingerprint: Schema.optionalKey(TrimmedNonEmptyString),
   keybindingsConfigPath: TrimmedNonEmptyString,
   keybindings: ResolvedKeybindingsConfig,
   issues: ServerConfigIssues,

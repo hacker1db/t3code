@@ -7,12 +7,15 @@ export function shouldShowOpenInPicker(input: {
   readonly activeThreadEnvironmentId: EnvironmentId;
   readonly primaryEnvironmentId: EnvironmentId | null;
   readonly hostEnvironmentId: string | null;
+  /** The thread's environment runs on this machine, so Open in launches local apps. */
+  readonly sameMachine?: boolean;
   readonly remoteOpenMode: RemoteOpenMode;
 }): boolean {
   if (!input.activeProjectName) return false;
   if (
     input.activeThreadEnvironmentId === input.primaryEnvironmentId ||
-    input.activeThreadEnvironmentId === input.hostEnvironmentId
+    input.activeThreadEnvironmentId === input.hostEnvironmentId ||
+    input.sameMachine === true
   ) {
     return true;
   }

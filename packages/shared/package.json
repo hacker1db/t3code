@@ -119,6 +119,10 @@
       "types": "./src/windowsSystem.ts",
       "import": "./src/windowsSystem.ts"
     },
+    "./machineFingerprint": {
+      "types": "./src/machineFingerprint.ts",
+      "import": "./src/machineFingerprint.ts"
+    },
     "./envTrampoline": {
       "types": "./src/envTrampoline.ts",
       "import": "./src/envTrampoline.ts"

@@ -1142,6 +1142,10 @@ export interface DesktopBridge {
   setLocalEnvironmentEnabled: (enabled: boolean) => Promise<void>;
   /** The environment ID recorded in this app's T3 home, such as its own machine's background service. */
   getHostEnvironmentId?: () => Promise<string | null>;
+  /** This machine's salted fingerprint; a server whose config carries the same one runs here. */
+  getMachineFingerprint?: () => Promise<string | null>;
+  /** Tells the main process which connected environments run on this machine, for its local-file actions. */
+  setSameMachineEnvironmentIds?: (environmentIds: readonly string[]) => Promise<void>;
   getLocalEnvironmentBearerToken: () => Promise<string>;
   getClientSettings: () => Promise<ClientSettings | null>;
   setClientSettings: (settings: ClientSettings) => Promise<void>;

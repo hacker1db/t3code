@@ -24,6 +24,8 @@ Install the `t3` CLI first ([Command line](./install.md#command-line)), then run
 
 New services bind to localhost only. Run `t3 up --lan` (sets `T3CODE_LAN=true` in `service.env`) to listen on LAN and Tailscale addresses for direct desktop/mobile connections, or `t3 up --no-lan` to disable it. Anyone on that network can reach the port (gated by pairing). `T3CODE_HOST` overrides `T3CODE_LAN`. Hosted `app.t3.codes` always uses T3 Connect.
 
+The desktop app on the same computer treats a paired service as **This machine** over any of these routes, so **Open in**, reveal, local file links, and folder pickers run locally (see [Desktop app as a remote only](./remote-access.md#desktop-app-as-a-remote-only)).
+
 ## Configure the service environment
 
 Add `KEY=VALUE` entries to `service.env` in your T3 home directory (`~/.t3/service.env` by default). Values are literal (quote spaces or `#`; no shell expansion) and survive installs and updates.

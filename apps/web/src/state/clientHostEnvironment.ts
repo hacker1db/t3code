@@ -3,15 +3,16 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { isLoopbackHostname } from "../environments/primary/target";
 import { environmentPresentations } from "./presentation";
-import { hostEnvironmentIdAtom } from "./primaryEnvironment";
+import { hostEnvironmentIdAtom, sameMachineEnvironmentIdsAtom } from "./primaryEnvironment";
 
 export function isClientHostEnvironment(
   environmentId: EnvironmentId,
   hostEnvironmentId: string | null,
   target: ConnectionTarget | null,
   isDesktopRenderer: boolean,
+  sameMachine = false,
 ): boolean {
-  if (isDesktopRenderer && environmentId === hostEnvironmentId) return true;
+  if (isDesktopRenderer && (environmentId === hostEnvironmentId || sameMachine)) return true;
   if (target?._tag !== "PrimaryConnectionTarget") return false;
   if (isDesktopRenderer) return true;
   try {
@@ -29,6 +30,7 @@ export const clientHostEnvironmentAtom = Atom.family((environmentId: Environment
       get(hostEnvironmentIdAtom),
       get(environmentPresentations.presentationAtom(environmentId))?.entry.target ?? null,
       window.desktopBridge !== undefined,
+      get(sameMachineEnvironmentIdsAtom).has(environmentId),
     );
   }),
 );

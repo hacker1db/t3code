@@ -14,6 +14,9 @@ import {
   runtimeModeDenial,
 } from "./runtimeModeConfig";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { sameMachineEnvironmentIdsAtom } from "../../state/primaryEnvironment";
+import { useIsSameMachineEnvironment } from "../../state/sameMachineEnvironment";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { useRightPanelStore } from "~/rightPanelStore";
 import {
@@ -3070,6 +3073,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       primaryEnvironmentId,
       connection: readPreparedConnection(environmentId),
       isDesktopRenderer: window.desktopBridge !== undefined,
+      sameMachine: appAtomRegistry.get(sameMachineEnvironmentIdsAtom).has(environmentId),
       primaryRunsInWsl:
         window.desktopBridge
           ?.getLocalEnvironmentBootstraps()
@@ -3116,18 +3120,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // A synchronous IPC read on desktop; the setting only changes with a restart, so read it once.
   const [localEnvironmentDisabledAtMount] = useState(isLocalEnvironmentDisabled);
   const preparedConnection = usePreparedConnection(environmentId);
+  const sameMachine = useIsSameMachineEnvironment(environmentId);
   const pickFolder = window.desktopBridge?.pickFolder;
   // The picker returns a path on this computer, so it is offered under the same rule as dropped
-  // folders. It refuses to open while the local environment is off, even for a loopback server.
+  // folders. It refuses to open while the local environment is off, even for a loopback server,
+  // unless that server is known to run on this machine.
   const canPickLocalFolder =
     pickFolder !== undefined &&
-    !localEnvironmentDisabledAtMount &&
+    (!localEnvironmentDisabledAtMount || sameMachine) &&
     folderDropTarget({
       localEnvironmentDisabled: localEnvironmentDisabledAtMount,
       environmentId,
       primaryEnvironmentId,
       connection: Option.getOrNull(preparedConnection),
       isDesktopRenderer: true,
+      sameMachine,
       // Only "remote" or not matters here; WSL conversion is decided when a folder is picked.
       primaryRunsInWsl: false,
     }) !== "remote";
