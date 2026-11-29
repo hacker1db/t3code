@@ -2834,6 +2834,77 @@ it.effect("does not fetch for status when the automatic fetch interval is zero",
   ).pipe(Effect.provide(layerTest)),
 );
 
+// A metered SSH command or credential helper (a 1Password service account) pays for every fetch.
+it.effect("fetches a remote for status at most every five minutes", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const delegate = yield* ChildProcessSpawner.ChildProcessSpawner;
+      let fetches = 0;
+      const spawner = ChildProcessSpawner.make((command) => {
+        if (ChildProcess.isStandardCommand(command) && command.args.includes("--dry-run")) {
+          fetches++;
+        }
+        return delegate.spawn(command);
+      });
+      const driver = yield* makeGitVcsDriverCore().pipe(
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+        Effect.provideService(VcsAutomaticFetchInterval, Effect.succeed(Duration.seconds(15))),
+      );
+      const cwd = yield* makeTmpDir();
+      const remote = yield* makeTmpDir("git-vcs-driver-remote-");
+      const { initialBranch } = yield* initRepoWithCommit(cwd);
+      yield* git(remote, ["init", "--bare"]);
+      yield* git(cwd, ["remote", "add", "origin", remote]);
+      yield* git(cwd, ["push", "--set-upstream", "origin", initialBranch]);
+
+      yield* driver.statusDetails(cwd);
+      assert.equal(fetches, 1);
+      yield* TestClock.adjust("4 minutes");
+      yield* driver.statusDetails(cwd);
+      assert.equal(fetches, 1);
+      yield* TestClock.adjust("1 minute");
+      yield* driver.statusDetails(cwd);
+      assert.equal(fetches, 2);
+    }),
+  ).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("waits an hour before fetching for status again after a refused credential", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const delegate = yield* ChildProcessSpawner.ChildProcessSpawner;
+      let fetches = 0;
+      const spawner = ChildProcessSpawner.make((command) => {
+        if (!ChildProcess.isStandardCommand(command) || !command.args.includes("--dry-run")) {
+          return delegate.spawn(command);
+        }
+        fetches++;
+        return Effect.succeed(
+          makeFailedHandle("fatal: Authentication failed for 'https://example.invalid/repo.git/'"),
+        );
+      });
+      const driver = yield* makeGitVcsDriverCore().pipe(
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+      );
+      const cwd = yield* makeTmpDir();
+      const remote = yield* makeTmpDir("git-vcs-driver-remote-");
+      const { initialBranch } = yield* initRepoWithCommit(cwd);
+      yield* git(remote, ["init", "--bare"]);
+      yield* git(cwd, ["remote", "add", "origin", remote]);
+      yield* git(cwd, ["push", "--set-upstream", "origin", initialBranch]);
+
+      yield* driver.statusDetails(cwd);
+      assert.equal(fetches, 1);
+      yield* TestClock.adjust("59 minutes");
+      yield* driver.statusDetails(cwd);
+      assert.equal(fetches, 1);
+      yield* TestClock.adjust("1 minute");
+      yield* driver.statusDetails(cwd);
+      assert.equal(fetches, 2);
+    }),
+  ).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("lets a worktree checkout that is still working run past five minutes", () =>
   Effect.gen(function* () {
     const checkoutStarted = yield* Deferred.make<void>();

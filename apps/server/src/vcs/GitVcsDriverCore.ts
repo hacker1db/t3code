@@ -134,13 +134,28 @@ const REVIEW_DIFF_ARGS = [
   "--submodule=short",
   ...PATCH_RENDER_PREFIX_ARGS,
 ];
-const STATUS_UPSTREAM_REFRESH_INTERVAL = Duration.seconds(15);
+// Each background fetch opens a transport connection, and a configured SSH command or credential
+// helper may meter those (a 1Password service account read costs 3 of 1,000 daily requests).
+// Status polls at the configured interval still read local refs; the network fetch for one
+// repository and remote runs at most this often, or at the configured interval when it is longer.
+const STATUS_UPSTREAM_REFRESH_MIN_INTERVAL = Duration.minutes(5);
 const STATUS_UPSTREAM_REFRESH_TIMEOUT = Duration.seconds(5);
 const PUSH_HOOKS_START_TIMEOUT = Duration.seconds(10);
 const STATUS_UPSTREAM_FETCH_TIMEOUT = Duration.minutes(5);
 
 const STATUS_UPSTREAM_REFRESH_FAILURE_BASE_COOLDOWN = Duration.seconds(30);
 const STATUS_UPSTREAM_REFRESH_FAILURE_MAX_COOLDOWN = Duration.minutes(15);
+// Retrying soon cannot fix a refused credential, and each retry runs the credential helper or SSH
+// command again. A transport that fails outright, such as an SSH wrapper whose secret store is
+// rate limited, starts at the longest ordinary back-off instead of 30 seconds.
+const STATUS_UPSTREAM_REFRESH_CREDENTIAL_FAILURE_COOLDOWN = Duration.hours(1);
+const STATUS_UPSTREAM_REFRESH_FAILURE_COOLDOWN_BY_REASON: Partial<
+  Record<GitCommandFailureReason, Duration.Duration>
+> = {
+  authentication_failed: STATUS_UPSTREAM_REFRESH_CREDENTIAL_FAILURE_COOLDOWN,
+  host_key_unverified: STATUS_UPSTREAM_REFRESH_CREDENTIAL_FAILURE_COOLDOWN,
+  remote_unreachable: STATUS_UPSTREAM_REFRESH_FAILURE_MAX_COOLDOWN,
+};
 const STATUS_UPSTREAM_REFRESH_CACHE_CAPACITY = 2_048;
 const REPOSITORY_PATHS_CACHE_CAPACITY = 2_048;
 const REPOSITORY_PATHS_CACHE_TTL = Duration.minutes(10);
@@ -198,7 +213,13 @@ class StatusRemoteRefreshCacheKey extends Data.Class<{
   remoteName: string;
 }> {}
 
-function statusUpstreamRefreshFailureCooldown(consecutiveFailures: number): Duration.Duration {
+function statusUpstreamRefreshFailureCooldown(
+  consecutiveFailures: number,
+  reason?: GitCommandFailureReason,
+): Duration.Duration {
+  const reasonCooldown =
+    reason === undefined ? undefined : STATUS_UPSTREAM_REFRESH_FAILURE_COOLDOWN_BY_REASON[reason];
+  if (reasonCooldown !== undefined) return reasonCooldown;
   const exponent = Math.max(0, consecutiveFailures - 1);
   const cooldownMs =
     Duration.toMillis(STATUS_UPSTREAM_REFRESH_FAILURE_BASE_COOLDOWN) * Math.pow(2, exponent);
@@ -2023,7 +2044,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
               statusRemoteRefreshFailures.delete(key);
             }),
           ),
-          Effect.tapError(() => recordStatusRemoteRefreshFailure(key)),
+          Effect.tapError((error) => recordStatusRemoteRefreshFailure(key, error.reason)),
           Effect.tapCause((cause) => Effect.logWarning("Background Git fetch failed", cause)),
         );
         const started = yield* Effect.raceFirst(
@@ -2306,7 +2327,12 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     });
   });
 
-  const statusRemoteRefreshFailures = new Map<string, { count: number; retryAt: number }>();
+  const statusRemoteRefreshFailures = new Map<
+    string,
+    { count: number; retryAt: number; cooldown: Duration.Duration }
+  >();
+  // The interval the last status refresh read; the fetch cache's lifetime cannot read settings.
+  let statusUpstreamRefreshInterval = STATUS_UPSTREAM_REFRESH_MIN_INTERVAL;
   const untrackedTotalsFailures = new Map<
     string,
     {
@@ -2330,13 +2356,15 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     `${cacheKey.gitCommonDir}\0${cacheKey.remoteName}`;
   const recordStatusRemoteRefreshFailure = Effect.fn(
     "GitVcsDriver.recordStatusRemoteRefreshFailure",
-  )(function* (key: string) {
+  )(function* (key: string, reason?: GitCommandFailureReason) {
     const nextCount = (statusRemoteRefreshFailures.get(key)?.count ?? 0) + 1;
     const now = yield* Clock.currentTimeMillis;
+    const cooldown = statusUpstreamRefreshFailureCooldown(nextCount, reason);
     statusRemoteRefreshFailures.delete(key);
     statusRemoteRefreshFailures.set(key, {
       count: nextCount,
-      retryAt: now + Duration.toMillis(statusUpstreamRefreshFailureCooldown(nextCount)),
+      retryAt: now + Duration.toMillis(cooldown),
+      cooldown,
     });
     if (statusRemoteRefreshFailures.size > STATUS_UPSTREAM_REFRESH_CACHE_CAPACITY) {
       const oldestKey = statusRemoteRefreshFailures.keys().next().value;
@@ -2358,10 +2386,9 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     // Cache/back off failed fetches while status uses old refs; repeated mounts must not cause subprocess storms.
     timeToLive: (exit, cacheKey) =>
       Exit.isSuccess(exit)
-        ? STATUS_UPSTREAM_REFRESH_INTERVAL
-        : statusUpstreamRefreshFailureCooldown(
-            statusRemoteRefreshFailures.get(statusRemoteRefreshFailureKey(cacheKey))?.count ?? 1,
-          ),
+        ? Duration.max(statusUpstreamRefreshInterval, STATUS_UPSTREAM_REFRESH_MIN_INTERVAL)
+        : (statusRemoteRefreshFailures.get(statusRemoteRefreshFailureKey(cacheKey))?.cooldown ??
+          statusUpstreamRefreshFailureCooldown(1)),
   });
 
   const readBranchPickerRefs = Effect.fn("GitVcsDriver.readBranchPickerRefs")(
@@ -2416,7 +2443,9 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     cwd: string,
     knownHeadRef?: string,
   ) {
-    if (Duration.isZero(yield* automaticFetchInterval)) return undefined;
+    const configuredInterval = yield* automaticFetchInterval;
+    if (Duration.isZero(configuredInterval)) return undefined;
+    statusUpstreamRefreshInterval = configuredInterval;
     const headRef =
       knownHeadRef ??
       (yield* runGitStdout(
