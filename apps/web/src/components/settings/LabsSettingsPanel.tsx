@@ -91,6 +91,7 @@ function BoringSidebarFocusFolderRow() {
   return (
     <SettingsRow
       {...searchableSetting("boring-sidebar-focus-folder")}
+      devicePreference
       className="px-0 py-2 sm:px-0"
       description={gt(
         "Open one project folder at a time. Clicking anywhere outside it folds it back to the project row.",
