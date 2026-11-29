@@ -3174,18 +3174,28 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             push(target.thread, folder);
           }
         }
-        if (entries.length === 0) return;
-        const current = entries.findIndex(
+        // Unsent drafts come first, as in numbered jumps, so stepping back from the top thread
+        // reaches the draft above it.
+        const draftKeys = [...draftIdByRowKey.keys()];
+        const total = draftKeys.length + entries.length;
+        if (total === 0) return;
+        const threadIndex = entries.findIndex(
           (entry) => threadShellKey(entry.thread) === routeRowThreadKey,
         );
+        const current =
+          routeRowKey !== null && draftIdByRowKey.has(routeRowKey)
+            ? draftKeys.indexOf(routeRowKey)
+            : threadIndex < 0
+              ? -1
+              : draftKeys.length + threadIndex;
         const step = traversalDirection === "next" ? 1 : -1;
         const nextIndex =
-          current < 0
-            ? step === 1
-              ? 0
-              : entries.length - 1
-            : (current + step + entries.length) % entries.length;
-        const next = entries[nextIndex]!;
+          current < 0 ? (step === 1 ? 0 : total - 1) : (current + step + total) % total;
+        if (nextIndex < draftKeys.length) {
+          navigateToRowKey(draftKeys[nextIndex]!);
+          return;
+        }
+        const next = entries[nextIndex - draftKeys.length]!;
         event.preventDefault();
         event.stopPropagation();
         if (next.folder?.collapsed) openProjectFolder(next.folder.group);
