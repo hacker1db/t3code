@@ -239,12 +239,18 @@ async function mountPanel(search: Omit<SettingsScopeSearch, "project"> = {}) {
   const projectsRoute = createRoute({
     getParentRoute: () => settingsRoute,
     path: "projects",
+    // The settings route provides the scope the panel's rows (the Obsidian vault row) read.
     component: () => (
-      <ProjectSettingsPanel
-        projectKey={key}
-        environmentId={search.machine ? EnvironmentId.make(search.machine) : null}
-        checkoutKey={search.checkout ?? null}
-      />
+      <SettingsScopeProvider
+        search={settingsRoute.useSearch()}
+        onChange={(next) => void router.navigate({ to: "/settings/projects", search: () => next })}
+      >
+        <ProjectSettingsPanel
+          projectKey={key}
+          environmentId={search.machine ? EnvironmentId.make(search.machine) : null}
+          checkoutKey={search.checkout ?? null}
+        />
+      </SettingsScopeProvider>
     ),
   });
   const query = new URLSearchParams({ project: key });

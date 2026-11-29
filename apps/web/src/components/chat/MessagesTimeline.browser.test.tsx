@@ -87,6 +87,13 @@ vi.mock(import("~/state/query"), async (original) => ({
   })) as never,
 }));
 
+// The query stub above answers every query alike, so the fork's Obsidian vault lookup in
+// ChatMarkdown would read it as filesystem metadata. These tests render no vault.
+vi.mock(import("~/obsidianVault"), async (original) => ({
+  ...(await original()),
+  useObsidianVault: () => null,
+}));
+
 const stubbedAsset = vi.hoisted(() => ({ url: "", failed: false }));
 vi.mock(import("~/assets/assetUrls"), async (original) => {
   const actual = await original();
