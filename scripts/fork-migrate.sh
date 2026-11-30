@@ -13,6 +13,7 @@
 #   --app-from <path>       fork app to install: a .app, .zip, or .dmg (default: latest release)
 #   --cli-version <v>       fork CLI release to install, <upstream>-h1db.<n> (default: latest stable)
 #   --cli-from <path>       install the CLI from a local release archive (.tar.gz) or folder
+#   --allow-unsigned-app    test builds only: skip the Developer ID / notarization check of the app
 #   --no-service            do not install the background service
 #   --yes                   do not ask; required to quit running upstream apps or services
 #   --dry-run               print the plan and change nothing
@@ -42,6 +43,12 @@ UPSTREAM_BREW_CASKS=("t3-code" "t3-code@nightly" "t3code")
 UPSTREAM_BREW_FORMULAE=("t3" "t3code" "t3-code")
 LAUNCHD_LABEL="com.t3tools.t3code.service"
 SYSTEMD_UNIT="t3code.service"
+# The Apple team that signs the fork's stable app (scripts/fork-signing-secrets.sh, APPLE_TEAM_ID).
+FORK_TEAM_ID="${T3_MIGRATE_TEAM_ID:-DYY5WB84FX}"
+# Signature checks call these, so a fake-home test can stub them.
+CODESIGN="${T3_MIGRATE_CODESIGN:-codesign}"
+SPCTL="${T3_MIGRATE_SPCTL:-spctl}"
+ALLOW_UNSIGNED_APP=false
 
 script_dir="$(CDPATH='' cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -173,6 +180,9 @@ t3_version_of() {
 }
 
 is_fork_version() { [[ "$1" == *-h1db.* ]]; }
+# What a fork release version must look like before it is installed or written into a launcher.
+# Keep in sync with FORK_RELEASE_VERSION_PATTERN in packages/shared/src/forkIdentity.ts.
+is_release_version() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+-h1db\.[0-9]+$ ]]; }
 
 # Follows symlinks and T3 launcher scripts to the executable a `t3` entry finally runs.
 t3_target_of() {
@@ -244,6 +254,14 @@ D_BREW_CASKS=() D_BREW_FORMULAE=()
 # shellcheck disable=SC2016 # sed bracket expression, not a shell expansion
 ere_escape() { printf '%s' "$1" | sed 's/[][\\.*^$(){}+?|]/\\&/g'; }
 app_running() { pgrep -f "$(ere_escape "$1/Contents/MacOS/")" >/dev/null 2>&1; }
+# Pids whose executable lives inside the app bundle $1 (not just a command line that mentions it).
+app_pids() {
+  local pid exe
+  for pid in $(pgrep -f "$(ere_escape "$1/Contents/")" 2>/dev/null || true); do
+    exe="$(ps -o comm= -p "$pid" 2>/dev/null || true)"
+    case "$exe" in "$1"/Contents/*) printf '%s\n' "$pid" ;; esac
+  done
+}
 
 detect_apps() {
   D_APP_NAME=() D_APP_PATH=() D_APP_KIND=() D_APP_BUNDLE=() D_APP_VERSION=() D_APP_RUNNING=()
@@ -847,10 +865,15 @@ quit_app() {
   while app_running "$path" && ((waited < 30)); do sleep 1; waited=$((waited + 1)); done
   if app_running "$path"; then
     warn "$path did not quit in 30s; sending SIGTERM"
-    pkill -TERM -f "$(ere_escape "$path/Contents/")" 2>/dev/null || true
+    local pids
+    pids="$(app_pids "$path")"
+    # shellcheck disable=SC2086 # one pid per word
+    [[ -z "$pids" ]] || kill -TERM $pids 2>/dev/null || true
     waited=0
     while app_running "$path" && ((waited < 10)); do sleep 1; waited=$((waited + 1)); done
-    if app_running "$path"; then pkill -KILL -f "$(ere_escape "$path/Contents/")" 2>/dev/null || true; fi
+    pids="$(app_pids "$path")"
+    # shellcheck disable=SC2086
+    if [[ -n "$pids" ]]; then kill -KILL $pids 2>/dev/null || true; fi
   fi
 }
 
@@ -961,7 +984,7 @@ install_cli_from_local() {
   fi
   [[ -x "$staging/t3" ]] || { rm -rf "$staging"; die "$EXIT_STEP_FAILED" "$src has no t3 executable"; }
   version="$(t3_version_of "$staging/t3")"
-  if ! is_fork_version "$version"; then
+  if ! is_release_version "$version"; then
     rm -rf "$staging"
     die "$EXIT_REFUSED" "$src reports t3@${version:-nothing}, not a fork version (<upstream>-h1db.<n>); installing it would collide with upstream's runtime/versions/$version"
   fi
@@ -980,6 +1003,7 @@ install_cli_from_local() {
 # folder: relink_bins points the real commands at it once upstream is stopped.
 install_cli_from_release() {
   local cli_version="$1" installer="$INSTALL_SH" tmp="" scratch
+  is_release_version "$cli_version" || die "$EXIT_REFUSED" "t3@$cli_version is not a fork release version (<upstream>-h1db.<n>)"
   if [[ ! -f "$installer" ]]; then
     tmp="$(mktemp)"
     local url="https://github.com/$FORK_REPO/releases/download/v$cli_version/install.sh"
@@ -1114,7 +1138,31 @@ fetch_release_app() {
     say "  downloading $url"
     curl -fSL "$url" -o "$tmp" || die "$EXIT_STEP_FAILED" "could not download $url"
   fi
+  # The release's SHA256SUMS lists every desktop asset; refuse a zip it does not vouch for.
+  local sums="$dest_dir/SHA256SUMS" name expected
+  name="${url##*/}"
+  curl -fsSL "${url%/*}/SHA256SUMS" -o "$sums" || die "$EXIT_STEP_FAILED" "could not download ${url%/*}/SHA256SUMS to verify $name; pass --app-from"
+  expected="$(awk -v n="$name" '$2 == n || $2 == "*" n { print $1; exit }' "$sums")"
+  [[ -n "$expected" ]] || die "$EXIT_REFUSED" "$name is not listed in the release's SHA256SUMS; pass --app-from"
+  [[ "$(sha256 "$tmp")" == "$expected" ]] || die "$EXIT_REFUSED" "$name does not match the release's SHA256SUMS"
   printf '%s' "$tmp"
+}
+
+# Refuses an app that is not signed by the fork's Apple team with a valid, notarized Developer ID
+# signature. --allow-unsigned-app skips this for local test builds.
+verify_app_signature() {
+  local app="$1" team
+  if "$ALLOW_UNSIGNED_APP"; then
+    warn "--allow-unsigned-app: not checking the signature of $app"
+    return 0
+  fi
+  "$CODESIGN" --verify --deep --strict "$app" >/dev/null 2>&1 ||
+    die "$EXIT_REFUSED" "$app has no valid code signature (codesign --verify --deep --strict failed)"
+  team="$("$CODESIGN" -dv --verbose=2 "$app" 2>&1 | sed -n 's/^TeamIdentifier=//p' | head -n 1)"
+  [[ "$team" == "$FORK_TEAM_ID" ]] ||
+    die "$EXIT_REFUSED" "$app is signed by team ${team:-none}, not the fork's team $FORK_TEAM_ID"
+  "$SPCTL" -a -t exec -vv "$app" >/dev/null 2>&1 ||
+    die "$EXIT_REFUSED" "Gatekeeper rejects $app (spctl -a -t exec); it is not a notarized Developer ID build"
 }
 
 step_desktop() {
@@ -1146,6 +1194,10 @@ step_desktop() {
   if [[ "$bundle" != "$FORK_BUNDLE_ID" ]]; then
     [[ -z "$mount" ]] || hdiutil detach "$mount" >/dev/null 2>&1 || true
     die "$EXIT_REFUSED" "$app_from is ${bundle:-not an app}, not the fork's stable app ($FORK_BUNDLE_ID)"
+  fi
+  if ! (verify_app_signature "$src"); then
+    [[ -z "$mount" ]] || hdiutil detach "$mount" >/dev/null 2>&1 || true
+    die "$EXIT_REFUSED" "refusing to install $app_from"
   fi
   if [[ -d "$dest" ]]; then
     mv "$dest" "$BK/apps/previous-$FORK_APP_NAME.app"
@@ -1190,7 +1242,7 @@ confirm() {
 cmd_migrate() {
   local headless="$1" no_service="$2" yes="$3" dry_run="$4" app_from="$5" cli_version="$6" cli_from="$7"
   [[ "$OS" == darwin ]] || headless=true
-  if [[ -n "$cli_version" ]] && ! is_fork_version "$cli_version"; then
+  if [[ -n "$cli_version" ]] && ! is_release_version "$cli_version"; then
     die "$EXIT_REFUSED" "--cli-version $cli_version is not a fork version (<upstream>-h1db.<n>); a bare version would collide with upstream's runtime/versions/$cli_version"
   fi
   if [[ -n "$cli_from" && ! -e "$cli_from" ]]; then die "$EXIT_USAGE" "--cli-from $cli_from does not exist"; fi
@@ -1204,12 +1256,13 @@ cmd_migrate() {
       probe_version="$(t3_version_of "$(find "$probe" -maxdepth 2 -name t3 -type f | head -n 1)")"
     fi
     rm -rf "$probe"
-    is_fork_version "$probe_version" || die "$EXIT_REFUSED" "--cli-from $cli_from reports t3@${probe_version:-nothing}, not a fork version (<upstream>-h1db.<n>); it would collide with upstream's runtime/versions/${probe_version:-<v>}"
+    is_release_version "$probe_version" || die "$EXIT_REFUSED" "--cli-from $cli_from reports t3@${probe_version:-nothing}, not a fork version (<upstream>-h1db.<n>); it would collide with upstream's runtime/versions/${probe_version:-<v>}"
   fi
   if [[ -n "$app_from" && ! -e "$app_from" ]]; then die "$EXIT_USAGE" "--app-from $app_from does not exist"; fi
   if [[ "$app_from" == *.app && "$(plist_get "$app_from/Contents/Info.plist" CFBundleIdentifier)" != "$FORK_BUNDLE_ID" ]]; then
     die "$EXIT_REFUSED" "--app-from $app_from is not the fork's stable app ($FORK_BUNDLE_ID)"
   fi
+  [[ "$app_from" != *.app ]] || verify_app_signature "$app_from"
   detect_all
   print_detection
   if already_migrated "$headless" "$no_service"; then
@@ -1450,7 +1503,7 @@ cmd_status() {
 # CLI
 
 usage() {
-  sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 main() {
@@ -1469,6 +1522,7 @@ main() {
       --cli-version=*) cli_version="${1#*=}" ;;
       --cli-from) cli_from="${2:?--cli-from needs a path}"; shift ;;
       --cli-from=*) cli_from="${1#*=}" ;;
+      --allow-unsigned-app) ALLOW_UNSIGNED_APP=true ;;
       -h | --help) usage; exit "$EXIT_OK" ;;
       -*) say "unknown flag $1"; usage >&2; exit "$EXIT_USAGE" ;;
       *) if [[ -z "$positional" ]]; then positional="$1"; else say "unexpected argument $1"; exit "$EXIT_USAGE"; fi ;;

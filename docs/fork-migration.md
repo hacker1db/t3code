@@ -20,16 +20,23 @@ scripts/fork-migrate.sh status [--json]
 scripts/fork-migrate.sh rollback [<backup-dir>] [--yes] [--dry-run]
 ```
 
-| `migrate` flag      | Effect                                                                                |
-| ------------------- | ------------------------------------------------------------------------------------- |
-| `--headless`        | Service and CLI only, no desktop app. Always on for Linux.                            |
-| `--app-from <path>` | Fork app to install: `.app`, `.zip`, or `.dmg`. Default: the release's `.zip`.        |
-| `--cli-version <v>` | Fork release to install (`<upstream>-h1db.<n>`). Default: latest stable fork release. |
-| `--cli-from <path>` | Install the CLI from a local release archive (`.tar.gz`) or folder (testing).         |
-| `--no-service`      | Do not install the background service.                                                |
-| `--yes`             | Do not prompt. Required without a terminal, and to quit running upstream apps.        |
-| `--dry-run`         | Print the plan and change nothing.                                                    |
-| `--json`            | Print a JSON summary on stdout (human output goes to stderr).                         |
+| `migrate` flag         | Effect                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------- |
+| `--headless`           | Service and CLI only, no desktop app. Always on for Linux.                            |
+| `--app-from <path>`    | Fork app to install: `.app`, `.zip`, or `.dmg`. Default: the release's `.zip`.        |
+| `--cli-version <v>`    | Fork release to install (`<upstream>-h1db.<n>`). Default: latest stable fork release. |
+| `--cli-from <path>`    | Install the CLI from a local release archive (`.tar.gz`) or folder (testing).         |
+| `--allow-unsigned-app` | Test builds only: install an app that fails the signature check below.                |
+| `--no-service`         | Do not install the background service.                                                |
+| `--yes`                | Do not prompt. Required without a terminal, and to quit running upstream apps.        |
+| `--dry-run`            | Print the plan and change nothing.                                                    |
+| `--json`               | Print a JSON summary on stdout (human output goes to stderr).                         |
+
+Before installing the app (downloaded or `--app-from`), migrate requires
+`codesign --verify --deep --strict` to pass, the signature's `TeamIdentifier` to be
+the fork's Apple team (`DYY5WB84FX`, override with `T3_MIGRATE_TEAM_ID`), and
+`spctl -a -t exec` to accept it (a notarized Developer ID build). A downloaded zip
+must also match the release's `SHA256SUMS`.
 
 Exit codes: `0` done or already migrated, `1` verify failed, `2` usage error,
 `3` refused (no `--yes`, bare version, running inside upstream T3), `4` a step failed.
@@ -91,6 +98,11 @@ Linux supports them, so a large `~/.t3` costs little space. `service.env` and
 `userdata/secrets` keep their modes. The script copies these files but never
 prints them.
 
+Backups are sensitive: they hold the server's secrets, `service.env`, provider
+credentials and every thread's history. Keep them only as long as you may roll
+back, then delete them (`rm -rf ~/.t3-migration-backups/<ts>`), and do not sync or
+share the folder.
+
 ## Rollback
 
 ```sh
@@ -142,6 +154,7 @@ Every path can be overridden, so the whole flow can run against a fake home:
 `HOME`, `T3CODE_HOME`, `APPS_DIR`, `LAUNCH_AGENTS_DIR`, `SYSTEMD_USER_DIR`,
 `APP_SUPPORT_DIR`, `T3_MIGRATION_BACKUP_ROOT`, `T3_BIN_DIRS` (colon-separated),
 `T3_INSTALL_SH`, `T3_MIGRATE_OS` (`darwin` or `linux`), and
-`T3_MIGRATE_VERIFY_TIMEOUT`. Put stubs for `launchctl`, `osascript`, `brew`,
+`T3_MIGRATE_VERIFY_TIMEOUT`. `T3_MIGRATE_CODESIGN` and `T3_MIGRATE_SPCTL` replace
+`codesign` and `spctl` for the signature check (or pass `--allow-unsigned-app`). Put stubs for `launchctl`, `osascript`, `brew`,
 `systemctl`, and `loginctl` first on `PATH`. `T3CODE_RELEASE_BASE_URL` reaches
 `install.sh`, so a local HTTP mirror can serve the release.
