@@ -1,4 +1,12 @@
-import { brandEnvName } from "@t3tools/brand";
+import {
+  brandEnvName,
+  CLI_NAME,
+  PRODUCT_NAME,
+  SERVICE_LAUNCHD_LABEL,
+  SERVICE_SYSTEMD_NAME,
+  SERVICE_SYSTEMD_UNIT,
+  SERVICE_WINDOWS_DIRECTORY_NAME,
+} from "@t3tools/brand";
 import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Config from "effect/Config";
@@ -63,11 +71,11 @@ export {
 // the ZEROBIT_* names it maps back.
 const UNIT_HOME_ENV = brandEnvName("T3CODE_HOME");
 const UNIT_INSTALL_BIN_DIR_ENV = brandEnvName("T3CODE_INSTALL_BIN_DIR");
-const BOOT_SERVICE_NAME = "t3code";
-export const BOOT_SERVICE_UNIT_FILE = `${BOOT_SERVICE_NAME}.service`;
-// `.service` suffix keeps the label distinct from the desktop app's bundle id
-// (com.t3tools.t3code), so launchd and TCC records never collide.
-export const BOOT_SERVICE_LAUNCHD_LABEL = "com.t3tools.t3code.service";
+// Zerobit's own unit names (zerobitd.service, dev.hacker1db.zerobitd), distinct from stock
+// T3 Code's and from the desktop app's bundle id, so launchd and TCC records never collide.
+const BOOT_SERVICE_NAME = SERVICE_SYSTEMD_NAME;
+export const BOOT_SERVICE_UNIT_FILE = SERVICE_SYSTEMD_UNIT;
+export const BOOT_SERVICE_LAUNCHD_LABEL = SERVICE_LAUNCHD_LABEL;
 export const BOOT_SERVICE_PLIST_FILE = `${BOOT_SERVICE_LAUNCHD_LABEL}.plist`;
 export const BOOT_SERVICE_LOG_FILE = "boot-service.log";
 /** `schtasks /Query /HRESULT` exits with this when the task is not registered. */
@@ -113,7 +121,7 @@ export function renderBootServiceUnit(plan: BootServicePlan): string {
   // The user manager has no reliable network-online target; server networking retries itself.
   return [
     "[Unit]",
-    "Description=T3 Code server",
+    `Description=${PRODUCT_NAME} server`,
     "StartLimitIntervalSec=300",
     "StartLimitBurst=5",
     "",
@@ -239,7 +247,7 @@ export function renderBootServiceTask(
   return [
     `<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">`,
     `  <RegistrationInfo>`,
-    `    <Description>T3 Code server</Description>`,
+    `    <Description>${PRODUCT_NAME} server</Description>`,
     `  </RegistrationInfo>`,
     `  <Triggers>`,
     `    <LogonTrigger>`,
@@ -318,7 +326,7 @@ const defaultSystemdUnitDir = (path: Path.Path, homeDir: string, xdgConfigHome: 
   );
 
 const scheduledTaskPath = (path: Path.Path, localAppData: string) =>
-  path.join(localAppData, "t3code", BOOT_SERVICE_TASK_FILE);
+  path.join(localAppData, SERVICE_WINDOWS_DIRECTORY_NAME, BOOT_SERVICE_TASK_FILE);
 
 const launchdPlistPath = (path: Path.Path, homeDir: string) =>
   path.join(homeDir, "Library", "LaunchAgents", BOOT_SERVICE_PLIST_FILE);
@@ -679,8 +687,8 @@ type BootServiceProblem = typeof BootServiceProblem.Type;
 export function formatBootServiceProblem(
   problem: BootServiceProblem,
   commands: { readonly install: string; readonly restart: string } = {
-    install: "t3 service install",
-    restart: "t3 service restart",
+    install: `${CLI_NAME} service install`,
+    restart: `${CLI_NAME} service restart`,
   },
 ): string {
   switch (problem) {
@@ -693,7 +701,7 @@ export function formatBootServiceProblem(
     case "service-disabled":
       return `The service is not enabled to start automatically. Run \`${commands.install}\` to repair it.`;
     case "service-stopped":
-      return `The service is not running. Check the service log (on Linux, also \`systemctl --user status t3code.service\`), then run \`${commands.install}\`.`;
+      return `The service is not running. Check the service log (on Linux, also \`systemctl --user status ${BOOT_SERVICE_UNIT_FILE}\`), then run \`${commands.install}\`.`;
     case "restart-pending":
       return `A newer version is installed but the service is still running the previous one. Run \`${commands.restart}\` to switch.`;
   }
