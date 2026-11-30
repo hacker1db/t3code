@@ -283,7 +283,25 @@ export const make = Effect.gen(function* () {
     if (environmentToken(host, environment) !== null) return fallback;
     const known = yield* Cache.get(logins, host).pipe(Effect.orElseSucceed(() => []));
     // A gh too old to list its logins keeps today's behavior.
-    return known.length === 0 ? fallback : pickRoutedAccount(preferences, known);
+    if (known.length === 0) return fallback;
+    // hacker1db fork: a repository or owner mapped to a login gh does not hold must fail as that
+    // login, not quietly run as the next preference or gh's active login. Returning it unresolved
+    // makes `get` report it as not signed in.
+    const owner = target?.owner.toLowerCase();
+    const mapped =
+      owner === undefined
+        ? undefined
+        : ((target?.name === undefined
+            ? undefined
+            : settings.repositoryAccounts[host]?.[`${owner}/${target.name.toLowerCase()}`]) ??
+          settings.ownerAccounts[host]?.[owner]);
+    if (
+      mapped !== undefined &&
+      !known.some((login) => login.toLowerCase() === mapped.toLowerCase())
+    ) {
+      return mapped;
+    }
+    return pickRoutedAccount(preferences, known);
   });
 
   const savedToken = (host: string) =>
@@ -299,18 +317,24 @@ export const make = Effect.gen(function* () {
       Effect.map((token) => token.trim() || null),
     );
 
-  const cacheKey = (host: string, account: string | undefined) =>
-    account === undefined ? host : `${host}\u0000${account}`;
+  // A routed account (not the host's configured one) is marked so its lookup never falls back.
+  const cacheKey = (host: string, account: string | undefined, routed = false) =>
+    account === undefined ? host : `${host}\u0000${account}${routed ? "\u0000routed" : ""}`;
 
   const lookup = Effect.fn("GitHubCredentials.lookup")(function* (key: string) {
-    const [host = key, choice] = key.split("\u0000");
+    const [host = key, choice, routed] = key.split("\u0000");
     const fromEnv = environmentToken(host, environment);
     const token =
       fromEnv ??
       (yield* fromGh(host, choice).pipe(
         Effect.catchTags({
+          // Only the host's configured account falls back to gh's active login; a login that
+          // repository or owner routing picked fails instead, so work never runs as another
+          // account and that account's token is never cached under the routed key.
           GitHubNotSignedInError: (error) =>
-            choice === undefined ? Effect.fail(error) : fromGh(host, undefined),
+            choice === undefined || routed !== undefined
+              ? Effect.fail(error)
+              : fromGh(host, undefined),
         }),
       ));
     return {
@@ -362,7 +386,15 @@ export const make = Effect.gen(function* () {
         scope !== null && normalizeHost(scope.host) === host
           ? scope.account
           : yield* resolveAccount(host, null);
-      return yield* Cache.get(cache, cacheKey(host, account));
+      const configured = (yield* hostChoice(host))?.account;
+      return yield* Cache.get(
+        cache,
+        cacheKey(
+          host,
+          account,
+          account !== undefined && account.toLowerCase() !== configured?.toLowerCase(),
+        ),
+      );
     }),
     saved,
     fingerprint: fingerprintOf,

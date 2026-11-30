@@ -3260,7 +3260,7 @@ it("same-machine proofs answer only directly paired clients on this machine", ()
   const direct = {
     peerAddress: "127.0.0.1",
     headers: {},
-    subject: "one-time-token",
+    subject: "desktop-bootstrap",
     localAddresses,
   };
   assert.isTrue(canProveSameMachineTo(direct));
@@ -3269,7 +3269,7 @@ it("same-machine proofs answer only directly paired clients on this machine", ()
   // This host's own LAN address is still this machine.
   assert.isTrue(canProveSameMachineTo({ ...direct, peerAddress: "::ffff:192.168.1.20" }));
   assert.isTrue(canProveSameMachineTo({ ...direct, peerAddress: "fe80::1%en0" }));
-  assert.isTrue(canProveSameMachineTo({ ...direct, subject: "desktop-bootstrap" }));
+  assert.isTrue(canProveSameMachineTo({ ...direct, subject: "cli" }));
   // A peer on another machine, such as a remote server relaying a desktop's challenge.
   assert.isFalse(canProveSameMachineTo({ ...direct, peerAddress: "192.168.1.21" }));
   assert.isFalse(canProveSameMachineTo({ ...direct, peerAddress: "100.64.0.7" }));
@@ -3286,6 +3286,9 @@ it("same-machine proofs answer only directly paired clients on this machine", ()
   }
   // MCP clients, peer links and T3 Connect devices never qualify, even from loopback.
   for (const subject of [
+    "one-time-token",
+    "cli-issued-session",
+    "reusable-dev-token",
     "mcp-client",
     "mcp-approval:peer-link:operate",
     "cloud-connect",

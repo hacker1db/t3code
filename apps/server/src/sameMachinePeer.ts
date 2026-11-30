@@ -3,18 +3,11 @@ import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 
 /**
- * Session subjects of clients this server paired directly: its own desktop, devices and browsers
- * paired with a link, the CLI, and dev tokens. T3 Connect devices, peer links, MCP clients and
- * internal bootstrap sessions never qualify, whatever address they arrive from.
+ * Only this machine's desktop bootstrap and local `t3` CLI sessions qualify. Link-paired devices,
+ * CLI-issued sessions, dev tokens, T3 Connect, peer links and MCP clients never do, from any
+ * address: their credentials can be carried to another machine.
  */
-const SAME_MACHINE_PROOF_SUBJECTS: ReadonlySet<string> = new Set([
-  "desktop-bootstrap",
-  "one-time-token",
-  "cli",
-  "cli-issued-session",
-  "reusable-dev-token",
-  "reusable-dev-token-child",
-]);
+const SAME_MACHINE_PROOF_SUBJECTS: ReadonlySet<string> = new Set(["desktop-bootstrap", "cli"]);
 
 /**
  * Headers a reverse proxy or tunnel adds (cloudflared for T3 Connect, Tailscale Serve, nginx).
