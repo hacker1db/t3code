@@ -189,6 +189,9 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
     isPackaged: true,
     resourcesPath: "/missing/resources",
     runningUnderArm64Translation: false,
+    // Zerobit's stable channel holds every install on its stable track; upstream's track tests
+    // run as the nightly channel, which leaves upstream's track logic as it is.
+    forkChannel: "nightly",
   }).pipe(
     Layer.provide(
       Layer.mergeAll(

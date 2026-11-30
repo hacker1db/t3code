@@ -134,7 +134,7 @@ const withIdentity = <A, E, R>(
                 ? Effect.fail(input.legacyPathProbeError)
                 : Effect.succeed(
                     input.legacyPathExists === true &&
-                      /T3 Code \((Alpha|Hacker1db Dev)\)/.test(path),
+                      /(T3 Code \(Alpha\)|Zerobit Code \(Dev\))/.test(path),
                   ),
             readFileString: () =>
               Effect.succeed(input.packageJson ?? '{"t3codeCommitHash":"abcdef1234567890"}'),
@@ -155,8 +155,8 @@ describe("DesktopAppIdentity", () => {
         const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
         const userDataPath = yield* identity.resolveUserDataPath;
 
-        // The stable fork build has its own profile beside public T3 Code's t3code-v2.
-        assert.equal(userDataPath, "/Users/alice/Library/Application Support/t3code-hacker1db");
+        // Zerobit's own profile, beside stock T3 Code's t3code-v2.
+        assert.equal(userDataPath, "/Users/alice/Library/Application Support/zerobit-code");
       }),
       { legacyPathExists: true, environment: { forkChannel: "stable" } },
     ),
@@ -168,7 +168,7 @@ describe("DesktopAppIdentity", () => {
         const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
         assert.equal(
           yield* identity.resolveUserDataPath,
-          "/Users/alice/Library/Application Support/T3 Code (Hacker1db Dev)",
+          "/Users/alice/Library/Application Support/Zerobit Code (Dev)",
         );
       }),
       {
@@ -179,16 +179,20 @@ describe("DesktopAppIdentity", () => {
   );
 
   it.effect.each([
-    { stage: "Beta", environment: {} },
+    { stage: "Stable", name: "Zerobit Code", about: "Zerobit Code", environment: {} },
     {
       stage: "Nightly",
-      environment: { appVersion: "0.0.43-nightly.20260929.2428" },
+      name: "Zerobit Code Nightly",
+      about: "Zerobit Code Nightly",
+      environment: { forkChannel: "nightly" as const },
     },
     {
       stage: "Dev",
+      name: "Zerobit Code Dev",
+      about: "Zerobit Code (Dev)",
       environment: { env: { VITE_DEV_SERVER_URL: "http://localhost:5173" } },
     },
-  ])("uses a valid native User-Agent product name for $stage", ({ stage, environment }) => {
+  ])("uses a valid native User-Agent product name for $stage", ({ name, about, environment }) => {
     const calls: ElectronAppCalls = {
       setAboutPanelOptions: [],
       setDockIcon: [],
@@ -202,9 +206,9 @@ describe("DesktopAppIdentity", () => {
 
         const runtimeName = calls.setName[0];
         assert.isDefined(runtimeName);
-        assert.equal(runtimeName, `T3 Code ${stage}`);
+        assert.equal(runtimeName, name);
         assert.match(runtimeName.replaceAll(" ", ""), /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/);
-        assert.equal(calls.setAboutPanelOptions[0]?.applicationName, `T3 Code (${stage})`);
+        assert.equal(calls.setAboutPanelOptions[0]?.applicationName, about);
       }),
       { calls, environment },
     );

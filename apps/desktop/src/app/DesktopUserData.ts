@@ -4,6 +4,7 @@ import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 
+import { DEVELOPMENT_IDENTITY } from "@t3tools/brand";
 import {
   DEFAULT_DESKTOP_FORK_CHANNEL,
   desktopForkIdentity,
@@ -47,12 +48,11 @@ export const resolveUserDataPath = Effect.fn("desktop.userData.resolveUserDataPa
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const identity = input.forkIdentity ?? desktopForkIdentity(DEFAULT_DESKTOP_FORK_CHANNEL);
-    // `legacy` only seeds Windows safeStorage keys; each channel names a folder no other app uses.
+    // `legacy` only seeds Windows safeStorage keys. Each name is Zerobit's own: never stock
+    // T3 Code's `t3code`, `t3code-v2` or `T3 Code (Alpha)`, whose keys this must not copy.
     const names = input.isDevelopment
-      ? { current: "t3code-hacker1db-dev", legacy: "T3 Code (Hacker1db Dev)" }
-      : identity.channel === "stable"
-        ? { current: identity.userDataName, legacy: "t3code-v2" }
-        : { current: identity.userDataName, legacy: "T3 Code (Hacker1db Nightly Legacy)" };
+      ? { current: DEVELOPMENT_IDENTITY.userDataName, legacy: DEVELOPMENT_IDENTITY.productName }
+      : { current: identity.userDataName, legacy: `${identity.productName} (Legacy)` };
     const destinationPath = path.join(input.appDataDirectory, names.current);
     const legacyPath = path.join(input.appDataDirectory, names.legacy);
     const inspect = (resourcePath: string) =>
@@ -71,9 +71,7 @@ export const resolveUserDataPath = Effect.fn("desktop.userData.resolveUserDataPa
     const destinationState = path.join(destinationPath, "Local State");
     if (yield* inspect(destinationState)) return destinationPath;
     const legacyState = path.join(legacyPath, "Local State");
-    const sourceState = (yield* inspect(legacyState))
-      ? legacyState
-      : path.join(input.appDataDirectory, "t3code", "Local State");
+    const sourceState = legacyState;
     if (!(yield* inspect(sourceState))) return destinationPath;
     // Windows safeStorage keys live here. Copy only these preferences, never locked databases.
     const state = yield* fs

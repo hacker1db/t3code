@@ -69,11 +69,12 @@ describe("DesktopEnvironment", () => {
       const production = yield* makeEnvironment({ forkChannel: "stable" });
       const nightly = yield* makeEnvironment({ forkChannel: "nightly" });
 
-      assert.equal(development.stateDir, "/Users/alice/.t3/dev");
-      // The stable fork build opens public T3 Code's home in place; the nightly keeps its own.
-      assert.equal(production.stateDir, "/Users/alice/.t3/userdata");
-      assert.equal(production.forkIdentity.appId, "dev.hacker1db.t3code");
-      assert.equal(nightly.stateDir, "/Users/alice/.t3-hacker1db-nightly/userdata");
+      const support = "/Users/alice/Library/Application Support";
+      assert.equal(development.stateDir, `${support}/Zerobit Code/dev`);
+      // Each channel has its own Zerobit home; neither opens stock T3 Code's ~/.t3.
+      assert.equal(production.stateDir, `${support}/Zerobit Code/userdata`);
+      assert.equal(production.forkIdentity.appId, "dev.hacker1db.zerobitcode");
+      assert.equal(nightly.stateDir, `${support}/Zerobit Code Nightly/userdata`);
     }),
   );
 });

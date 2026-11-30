@@ -10,9 +10,9 @@ import { readChromiumLocalStorage } from "./chromiumLocalStorage.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 
 /**
- * Reads another app's profile without opening it in Chromium, even while that app runs. The stable
- * fork build imports public T3 Code's Local Storage this way on its first launch; see
- * `localStorageImportSources` in @t3tools/shared/forkIdentity.
+ * Reads another app's profile without opening it in Chromium, even while that app runs. Zerobit
+ * Code lists no sources (`localStorageImportSources` in @t3tools/shared/forkIdentity), so it never
+ * reads stock T3 Code's profiles.
  */
 export class DesktopLegacyLocalStorage extends Context.Service<
   DesktopLegacyLocalStorage,

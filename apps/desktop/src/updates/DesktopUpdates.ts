@@ -9,6 +9,7 @@ import {
   type DesktopUpdateCheckResult,
   type DesktopUpdateState,
 } from "@t3tools/contracts";
+import { PRODUCT_NAME } from "@t3tools/brand";
 import { errorTag } from "@t3tools/shared/observability";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -503,10 +504,10 @@ export const make = Effect.gen(function* () {
   // Without nightly, an install on that channel stays put until its user picks stable: moving it
   // silently would be a downgrade nobody asked for, and checking nightly would break the policy.
   const channelBlockedReason = (channel: DesktopUpdateChannel): Option.Option<string> =>
-    // The fork publishes only its stable track; hacker1db/t3code releases carry no nightly feed.
+    // Zerobit Code publishes only its stable track; its releases carry no nightly feed.
     channel === "nightly" && environment.forkIdentity.channel === "stable"
       ? Option.some(
-          "This hacker1db build updates only from its stable releases. Switch to the stable channel to keep getting updates.",
+          `${PRODUCT_NAME} updates only from its stable releases. Switch to the stable channel to keep getting updates.`,
         )
       : channel === "nightly" && !policy.allowNightly
         ? Option.some(

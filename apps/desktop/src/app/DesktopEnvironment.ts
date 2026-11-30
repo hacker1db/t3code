@@ -17,6 +17,7 @@ import { resolveLinuxDesktopEntryName } from "./DesktopEarlyElectronStartup.ts";
 import { resolveDesktopBaseDir, resolveDesktopStateDir } from "./DesktopStatePaths.ts";
 import { isNightlyDesktopVersion } from "../updates/updateChannels.ts";
 import type { OtlpProtocol } from "@t3tools/shared/observability";
+import { DEVELOPMENT_IDENTITY, PRODUCT_NAME } from "@t3tools/brand";
 import {
   DEFAULT_DESKTOP_FORK_CHANNEL,
   desktopForkIdentity,
@@ -50,7 +51,7 @@ export class DesktopEnvironment extends Context.Service<
     readonly appVersion: string;
     readonly appPath: string;
     readonly resourcesPath: string;
-    /** Which fork build this is: the stable takeover of `~/.t3`, or the separate nightly. */
+    /** Which Zerobit Code channel this build is; each has its own data home, ids and scheme. */
     readonly forkIdentity: DesktopForkIdentity;
     readonly homeDirectory: string;
     readonly appDataDirectory: string;
@@ -96,17 +97,18 @@ export class DesktopEnvironment extends Context.Service<
   }
 >()("@t3tools/desktop/app/DesktopEnvironment") {}
 
-const APP_BASE_NAME = "T3 Code";
-
 function resolveDesktopAppStageLabel(input: {
   readonly isDevelopment: boolean;
   readonly appVersion: string;
+  readonly forkChannel?: DesktopForkChannel | undefined;
 }): DesktopAppStageLabel {
   if (input.isDevelopment) {
     return "Dev";
   }
 
-  return isNightlyDesktopVersion(input.appVersion) ? "Nightly" : "Beta";
+  return input.forkChannel === "nightly" || isNightlyDesktopVersion(input.appVersion)
+    ? "Nightly"
+    : "Beta";
 }
 
 export function resolveDesktopAppBranding(input: {
@@ -115,13 +117,12 @@ export function resolveDesktopAppBranding(input: {
   readonly forkChannel?: DesktopForkChannel | undefined;
 }): DesktopAppBranding {
   const stageLabel = resolveDesktopAppStageLabel(input);
-  // The stable fork build is named after the fork, not a stage; Dev keeps its own label.
-  const displayName =
-    !input.isDevelopment && input.forkChannel === "stable"
-      ? desktopForkIdentity("stable").productName
-      : `${APP_BASE_NAME} (${stageLabel})`;
+  // Zerobit Code builds are named after their channel, never after stock T3 Code's stages.
+  const displayName = input.isDevelopment
+    ? DEVELOPMENT_IDENTITY.productName
+    : desktopForkIdentity(input.forkChannel ?? DEFAULT_DESKTOP_FORK_CHANNEL).productName;
   return {
-    baseName: APP_BASE_NAME,
+    baseName: PRODUCT_NAME,
     stageLabel,
     displayName,
   };
@@ -180,6 +181,8 @@ const make = Effect.fn("desktop.environment.make")(function* (
     joinPath: path.join,
     t3Home: config.t3Home,
     forkChannel,
+    platform: input.platform,
+    env: { XDG_DATA_HOME: Option.getOrUndefined(config.xdgDataHome) },
   });
   const rootDir = path.resolve(input.dirname, "../../..");
   const appRoot = input.isPackaged ? input.appPath : rootDir;
@@ -251,7 +254,7 @@ const make = Effect.fn("desktop.environment.make")(function* (
     branding,
     displayName,
     appUserModelId: Option.getOrElse(config.appUserModelIdOverride, () =>
-      isDevelopment ? "dev.hacker1db.t3code.dev" : forkIdentity.appId,
+      isDevelopment ? DEVELOPMENT_IDENTITY.appId : forkIdentity.appId,
     ),
     linuxDesktopEntryName: resolveLinuxDesktopEntryName(isDevelopment),
     linuxApplicationsDir,

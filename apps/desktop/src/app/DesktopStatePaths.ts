@@ -1,10 +1,7 @@
 import * as Option from "effect/Option";
 
-import {
-  DEFAULT_DESKTOP_FORK_CHANNEL,
-  desktopForkIdentity,
-  type DesktopForkChannel,
-} from "@t3tools/shared/forkIdentity";
+import { brandDataDirectory } from "@t3tools/brand";
+import type { DesktopForkChannel } from "@t3tools/shared/forkIdentity";
 
 export type JoinPath = (first: string, ...segments: string[]) => string;
 
@@ -20,14 +17,19 @@ export function resolveDesktopBaseDir(input: {
   readonly homeDirectory: string;
   readonly joinPath: JoinPath;
   readonly t3Home: Option.Option<string>;
-  /** The stable channel uses public T3 Code's `~/.t3`; the nightly keeps its own home. */
+  /** Each channel has its own Zerobit data home; none is stock T3 Code's `~/.t3`. */
   readonly forkChannel?: DesktopForkChannel | undefined;
+  readonly platform: NodeJS.Platform;
+  /** `XDG_DATA_HOME` (Linux) and `LOCALAPPDATA` (Windows) move the default data home. */
+  readonly env?: Readonly<Record<string, string | undefined>>;
 }): string {
-  const { homeDirectoryName } = desktopForkIdentity(
-    input.forkChannel ?? DEFAULT_DESKTOP_FORK_CHANNEL,
-  );
   return Option.getOrElse(normalizeConfiguredBaseDir(input.t3Home), () =>
-    input.joinPath(input.homeDirectory, homeDirectoryName),
+    brandDataDirectory({
+      platform: input.platform,
+      homeDirectory: input.homeDirectory,
+      env: input.env ?? {},
+      channel: input.forkChannel,
+    }),
   );
 }
 

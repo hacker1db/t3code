@@ -7,6 +7,8 @@ import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 
+import { DEVELOPMENT_IDENTITY } from "@t3tools/brand";
+
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as DesktopAssets from "./DesktopAssets.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
@@ -92,11 +94,12 @@ export const make = Effect.gen(function* () {
   const configure = Effect.gen(function* () {
     const commitHash = yield* resolveAboutCommitHash;
     // Electron strips spaces but keeps parentheses in its User-Agent token, breaking Turnstile in preview sessions.
-    // The stable fork build keeps public T3 Code's name: Chromium names the macOS Keychain item
-    // behind safeStorage after it, and both apps read the secrets saved in the shared T3 home.
+    // Chromium names the macOS Keychain item behind safeStorage after this name, so each Zerobit
+    // channel gets its own item and never asks for stock T3 Code's.
     yield* electronApp.setName(
-      (environment.isDevelopment ? undefined : environment.forkIdentity.electronAppName) ??
-        `${environment.branding.baseName} ${environment.branding.stageLabel}`,
+      environment.isDevelopment
+        ? DEVELOPMENT_IDENTITY.electronAppName
+        : environment.forkIdentity.electronAppName,
     );
     yield* electronApp.setAboutPanelOptions({
       applicationName: environment.displayName,
