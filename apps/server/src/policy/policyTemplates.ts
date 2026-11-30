@@ -1,3 +1,4 @@
+import { MANAGED_POLICY, PRODUCT_NAME } from "@t3tools/brand";
 import type { ManagedPolicyDocument } from "@t3tools/contracts";
 import {
   WINDOWS_POLICY_KEY,
@@ -351,7 +352,7 @@ const nullPath = (
   return undefined;
 };
 
-/** A device configuration profile that installs `document` for `com.t3tools.t3code`. */
+/** A device configuration profile that installs `document` for Zerobit Code's domain. */
 export function macosProfile(
   document: ManagedPolicyDocument,
   uuids: { readonly profile: string; readonly payload: string },
@@ -371,17 +372,17 @@ export function macosProfile(
   const profile = {
     PayloadContent: [
       {
-        PayloadDisplayName: "T3 Code policy",
-        PayloadIdentifier: `com.t3tools.t3code.policy.${uuids.payload}`,
-        PayloadType: "com.t3tools.t3code",
+        PayloadDisplayName: `${PRODUCT_NAME} policy`,
+        PayloadIdentifier: `${MANAGED_POLICY.macosDomain}.policy.${uuids.payload}`,
+        PayloadType: MANAGED_POLICY.macosDomain,
         PayloadUUID: uuids.payload,
         PayloadVersion: 1,
         ...document,
       },
     ],
-    PayloadDescription: "Configures T3 Code for every user on this Mac.",
-    PayloadDisplayName: `T3 Code policy for ${document.organization}`,
-    PayloadIdentifier: `com.t3tools.t3code.policy`,
+    PayloadDescription: `Configures ${PRODUCT_NAME} for every user on this Mac.`,
+    PayloadDisplayName: `${PRODUCT_NAME} policy for ${document.organization}`,
+    PayloadIdentifier: `${MANAGED_POLICY.macosDomain}.policy`,
     PayloadOrganization: document.organization,
     PayloadScope: "System",
     PayloadType: "Configuration",

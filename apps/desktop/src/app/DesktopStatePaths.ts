@@ -17,7 +17,7 @@ export function resolveDesktopBaseDir(input: {
   readonly homeDirectory: string;
   readonly joinPath: JoinPath;
   readonly t3Home: Option.Option<string>;
-  /** Each channel has its own Zerobit data home; none is stock T3 Code's `~/.t3`. */
+  /** Each channel has its own Zerobit data home; none is stock T3 Code's. */
   readonly forkChannel?: DesktopForkChannel | undefined;
   readonly platform: NodeJS.Platform;
   /** `XDG_DATA_HOME` (Linux) and `LOCALAPPDATA` (Windows) move the default data home. */

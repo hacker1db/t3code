@@ -28,7 +28,7 @@ declare const __T3CODE_TELEMETRY_CHANNEL__: ReleaseChannel | undefined;
 export const telemetryChannel: ReleaseChannel =
   typeof __T3CODE_TELEMETRY_CHANNEL__ === "undefined" ? "dev" : __T3CODE_TELEMETRY_CHANNEL__;
 
-// Zerobit Code's port; stock T3 Code uses 3773, so both servers run side by side.
+// Zerobit Code's port, not stock T3 Code's, so both servers run side by side.
 export const DEFAULT_PORT = BRAND_DEFAULT_PORT;
 
 export const RuntimeMode = Schema.Literals(["web", "desktop"]);

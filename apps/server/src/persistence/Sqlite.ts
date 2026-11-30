@@ -149,7 +149,7 @@ const makeLayerConfig = <E, R>(
       const { dbPath } = config;
       yield* initializeV2Database(dbPath);
       // A newer build's migrations cannot be undone by going back to the build that wrote the
-      // database (for the fork, public T3 Code on the same ~/.t3), so keep a copy first.
+      // database, so keep a copy first.
       yield* backupBeforeMigration({
         baseDir: config.baseDir,
         stateDir: config.stateDir,

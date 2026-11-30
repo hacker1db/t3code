@@ -1,3 +1,4 @@
+import { MANAGED_POLICY } from "@t3tools/brand";
 import {
   ManagedPolicyClient,
   ManagedPolicyDocument,
@@ -35,14 +36,15 @@ export class ManagedPolicyFileError extends Schema.TaggedError<ManagedPolicyFile
 /** The system path an administrator deploys the policy to on `platform`. */
 export function managedPolicyPath(platform: NodeJS.Platform): string {
   switch (platform) {
+    // Zerobit's own paths (@t3tools/brand): a policy deployed for stock T3 Code never applies.
     case "darwin":
-      return "/Library/Application Support/T3Code/policy.json";
+      return MANAGED_POLICY.darwinFile;
     case "win32":
       // Not ProgramData, where a user can create the folder first and own it; and not
       // %ProgramFiles%, which a user can point somewhere they write.
-      return "C:\\Program Files\\T3Code\\policy.json";
+      return MANAGED_POLICY.win32File;
     default:
-      return "/etc/t3code/policy.json";
+      return MANAGED_POLICY.linuxFile;
   }
 }
 
@@ -95,9 +97,8 @@ export const readManagedPolicyFile = Effect.fn("readManagedPolicyFile")(function
 });
 
 /** Where a configuration profile's managed preferences land on macOS. */
-export const MACOS_MANAGED_PREFERENCES_PATH =
-  "/Library/Managed Preferences/com.t3tools.t3code.plist";
-const WINDOWS_POLICY_SUBKEY = "SOFTWARE\\Policies\\T3Tools\\T3Code";
+export const MACOS_MANAGED_PREFERENCES_PATH = `/Library/Managed Preferences/${MANAGED_POLICY.macosDomain}.plist`;
+const WINDOWS_POLICY_SUBKEY = MANAGED_POLICY.windowsRegistrySubkey;
 /**
  * The registry key Group Policy and Intune write to on Windows. It holds either the Group Policy
  * template's values, one per control, or a `Policy` string with the whole policy as JSON.

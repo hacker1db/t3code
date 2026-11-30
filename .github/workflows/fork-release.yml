@@ -69,6 +69,10 @@ jobs:
             !/.repos/
           sparse-checkout-cone-mode: false
 
+      # Stock T3 Code's identity (~/.t3, 3773, com.t3tools, t3code://) must not ship.
+      - name: Brand check
+        run: scripts/brand-check.sh
+
       - id: meta
         name: Resolve release version
         shell: bash

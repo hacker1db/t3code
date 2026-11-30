@@ -277,7 +277,7 @@ export const expandHomePath = Effect.fn(function* (input: string) {
 export const resolveBaseDir = Effect.fn(function* (raw: string | undefined) {
   const { resolve } = yield* Path.Path;
   if (!raw || raw.trim().length === 0) {
-    // Zerobit's own data home; stock T3 Code's ~/.t3 is never a default.
+    // Zerobit's own data home; stock T3 Code's home is never a default.
     return brandDataDirectory({
       platform: yield* HostProcess.Platform,
       homeDirectory: yield* HostProcess.HomeDirectory,

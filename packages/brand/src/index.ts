@@ -162,6 +162,16 @@ export const DEVELOPMENT_IDENTITY = {
   linuxDesktopEntryName: "dev.hacker1db.ZerobitCode.Development.desktop",
 } as const;
 
+/** Where administrators deploy Zerobit's managed policy; stock T3 Code's never applies. */
+export const MANAGED_POLICY = {
+  darwinFile: "/Library/Application Support/ZerobitCode/policy.json",
+  win32File: "C:\\Program Files\\ZerobitCode\\policy.json",
+  linuxFile: "/etc/zerobit-code/policy.json",
+  /** macOS configuration-profile domain (PayloadType and Managed Preferences file name). */
+  macosDomain: BRAND_CHANNELS.stable.appId,
+  windowsRegistrySubkey: "SOFTWARE\\Policies\\hacker1db\\ZerobitCode",
+} as const;
+
 /** Linux window class of packaged builds; Electron derives it from the desktop entry name. */
 export const LINUX_WM_CLASS = "dev.hacker1db.ZerobitCode";
 /** Linux desktop entry of packaged builds. Stock T3 Code uses `com.t3tools.T3Code.desktop`. */

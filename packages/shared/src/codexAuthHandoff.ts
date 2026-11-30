@@ -1,3 +1,4 @@
+import { brandChannelIdentity, DEVELOPMENT_IDENTITY } from "@t3tools/brand";
 import { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { oauthCallbackUrl } from "./oauthCallback.ts";
@@ -64,8 +65,14 @@ export function codexCallbackUrl(value: string, redirectUri: string, state: stri
   return callback;
 }
 
+// Zerobit's desktop schemes. The web cannot tell channels apart, so it hands off to stable's.
+const handoffSchemes = (development: boolean): ReadonlyArray<string> =>
+  development
+    ? [DEVELOPMENT_IDENTITY.urlScheme]
+    : [brandChannelIdentity("stable").urlScheme, brandChannelIdentity("nightly").urlScheme];
+
 export function codexAuthHandoffUrl(input: CodexAuthHandoff, development = false) {
-  const url = new URL(`${development ? "t3code-hacker1db-dev" : "t3code-hacker1db"}://auth/codex`);
+  const url = new URL(`${handoffSchemes(development)[0]}://auth/codex`);
   url.searchParams.set("request", encodeHandoff(input));
   return url.toString();
 }
@@ -75,7 +82,7 @@ export function readCodexAuthHandoff(value: string, development: boolean) {
     const url = new URL(value);
     if (
       value.length > 32_768 ||
-      url.protocol !== (development ? "t3code-hacker1db-dev:" : "t3code-hacker1db:") ||
+      !handoffSchemes(development).some((scheme) => url.protocol === `${scheme}:`) ||
       url.host !== "auth" ||
       url.pathname !== "/codex" ||
       url.username ||

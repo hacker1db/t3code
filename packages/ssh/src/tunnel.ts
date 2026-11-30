@@ -259,7 +259,7 @@ function stripTrailingNewlines(value: string): string {
   return value.replace(/\n+$/u, "");
 }
 
-// Every remote script starts by finding Zerobit's data home there; never stock T3 Code's ~/.t3.
+// Every remote script starts by finding Zerobit's data home there; never stock T3 Code's.
 const REMOTE_HOME_DIR_SCRIPT = brandDataDirectoryShellScript();
 
 function applyScriptPlaceholders(

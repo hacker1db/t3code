@@ -1,0 +1,56 @@
+# Files scripts/brand-check.sh may leave stock T3 Code identity strings in, each with its reason.
+# Globs match repository-relative paths; `*` also matches `/`.
+
+# Upstream documentation and agent guidance: they describe stock T3 Code (~/.t3, port 3773, t3code://).
+docs/internals/*                                   # upstream architecture docs
+docs/operations/*                                  # upstream maintainer runbooks
+docs/user/*                                        # upstream user docs for stock T3 Code
+README.md                                          # upstream readme
+AGENTS.md                                          # upstream agent guide (dev servers use ~/.t3/dev)
+SECURITY.md                                        # upstream security policy
+TRADEMARK.md                                       # upstream trademark notice
+skills/*                                           # upstream agent skills
+.agents/*                                          # upstream agent skills and helper scripts
+.cursor/*                                          # upstream editor rules
+
+# Zerobit's own docs and installers name stock T3 Code only to say they never touch it.
+docs/fork-release.md                               # coexistence table: stock T3 Code's names beside Zerobit's
+docs/zerobit-install.md                            # coexistence: what the installer never touches
+scripts/zerobit-install.sh                         # guard that refuses ~/.t3, com.t3tools.* and t3code.service
+scripts/install.sh                                 # header says it never reads ~/.t3
+packaging/homebrew/zerobit.rb.in                   # caveat says the formula never reads ~/.t3
+
+# Upstream-only surfaces the fork never ships or runs.
+.github/workflows/release.yml                      # upstream release workflow, gated to pingdotgg/t3code
+.github/workflows/mobile-android-apk.yml           # upstream Android workflow; Zerobit builds no Android
+packaging/aur/*                                    # upstream Arch packages
+scripts/install.ps1                                # upstream Windows installer; Zerobit ships no Windows build
+scripts/npm-launcher/*                             # upstream npm `t3` package; Zerobit publishes none
+apps/web/public/.well-known/*                      # app.t3.codes association files for upstream's mobile apps
+apps/web/src/components/settings/MobileAppSettingsRow.tsx  # store links to upstream's mobile app; Zerobit's is TestFlight-only
+apps/desktop/resources/linux/com.t3tools.t3code.metainfo.xml  # upstream AppStream file; Zerobit packages dev.hacker1db.zerobitcode.metainfo.xml
+apps/desktop/src/wsl/*                             # Windows-only WSL backend; Zerobit ships no Windows build
+apps/mobile/app.config.ts                          # upstream's variant table, unchanged unless ZEROBIT_MOBILE=1
+apps/mobile/src/App.tsx                            # upstream link prefixes stay for upstream builds; Zerobit's are added
+apps/mobile/modules/*                              # native module package namespaces (com.t3tools.*), not app identity
+apps/mobile/src/features/showcase/*                # screenshot fixture data
+evals/*                                            # model evals with upstream fixture paths
+native/*                                           # Linux capture helper's D-Bus names, shared with its GNOME/KDE extensions
+apps/desktop/gnome-extension/*                     # GNOME capture extension's D-Bus names
+apps/desktop/src/snapShot/*                        # D-Bus names the capture extensions answer to
+
+# Development and test tooling: per-worktree dev homes (<worktree>/.t3), read-only dev seeding from
+# the developer's live database, and simulator schemes of upstream dev builds.
+scripts/dev-runner.ts                              # seeds dev databases read-only from the live home
+scripts/setup-worktree.ts                          # per-worktree .t3 setup markers
+scripts/e2e.config.ts                              # e2e harness for upstream dev builds
+scripts/scenarios/*                                # scenario harness for upstream dev builds
+scripts/mobile-*                                   # mobile test harnesses for upstream dev builds
+scripts/mobile-behavior/*                          # mobile test harness for upstream dev builds
+scripts/mobile-e2e/*                               # mobile test harness for upstream dev builds
+scripts/seed-issue-*                               # one-off issue reproduction seeders
+apps/server/scripts/migrate-dev-db.ts              # refuses to rebuild the shared live database
+apps/server/scripts/t3-sqlite-state.ts             # refuses to mutate the shared live database
+packages/shared/src/devHome.ts                     # per-worktree dev home <worktree>/.t3
+packages/ssh/src/launcherTestHarness.ts            # test harness fixture port
+vite.config.ts                                     # excludes **/.t3/** dev homes from tests

@@ -88,7 +88,7 @@ const { logInfo: logBootstrapInfo, logWarning: logBootstrapWarning } =
 const { logInfo: logStartupInfo, logError: logStartupError } =
   DesktopObservability.makeComponentLogger("desktop-startup");
 
-// The scan starts at the channel's own port (4873, nightly 4874), never stock T3 Code's 3773.
+// The scan starts at the channel's own port (4873, nightly 4874), never stock T3 Code's.
 const resolveDesktopBackendPort = Effect.fn("resolveDesktopBackendPort")(function* (
   configuredPort: Option.Option<number>,
   channelPort: () => number,

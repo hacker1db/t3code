@@ -31,6 +31,7 @@ import {
   DEVELOPMENT_IDENTITY,
   LINUX_EXECUTABLE_NAME,
   LINUX_WM_CLASS,
+  PRODUCT_NAME,
   RELEASE_REPOSITORY,
 } from "@t3tools/brand";
 import rootPackageJson from "../package.json" with { type: "json" };
@@ -78,8 +79,8 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 const LINUX_ICON_SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512] as const;
 /**
- * Which fork identity to build: `T3CODE_FORK_CHANNEL=stable` builds the app that takes over
- * `~/.t3` and updates from hacker1db/t3code releases; anything else builds the separate nightly.
+ * Which Zerobit Code channel to build: `stable` (the default) updates from hacker1db/t3code
+ * releases; `T3CODE_FORK_CHANNEL=nightly` builds the separate nightly. Both are isolated.
  */
 const DesktopForkChannelConfig = Config.String(DESKTOP_FORK_CHANNEL_ENV).pipe(
   Config.withDefault(DEFAULT_DESKTOP_FORK_CHANNEL),
@@ -2949,7 +2950,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       },
       protocols: [
         {
-          name: "T3 Code",
+          name: PRODUCT_NAME,
           schemes: [forkIdentity.urlScheme, DEVELOPMENT_IDENTITY.urlScheme],
         },
         {
@@ -3002,7 +3003,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       maintainer: "T3 Tools <hello@t3.codes>",
       protocols: [
         {
-          name: "T3 Code",
+          name: PRODUCT_NAME,
           schemes: [forkIdentity.urlScheme, DEVELOPMENT_IDENTITY.urlScheme],
         },
       ],

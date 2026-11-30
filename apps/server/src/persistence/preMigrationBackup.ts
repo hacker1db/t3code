@@ -13,7 +13,7 @@ import { BUILD_MIGRATION_HEAD, recordedMigrations } from "./databaseMigrationHea
 /**
  * Before migrating an existing database forward, copy it and its settings to
  * `<T3 home>/backups/pre-migration-<time>-m<from>-to-m<to>/`. Going back to the build that wrote it
- * (for the fork, public T3 Code on the same `~/.t3`) cannot undo a migration; this copy can.
+ * cannot undo a migration; this copy can.
  */
 const PRE_MIGRATION_BACKUPS_DIRECTORY = "backups";
 const BACKUP_PREFIX = "pre-migration-";

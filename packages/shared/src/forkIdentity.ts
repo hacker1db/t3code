@@ -1,7 +1,7 @@
 /**
  * Desktop identities of Zerobit Code, the hacker1db fork. The values live in `@t3tools/brand`;
  * this module adapts them to the shape the desktop app and build script read. Both channels are
- * isolated installs: neither opens stock T3 Code's `~/.t3`, userData, keychain item or scheme.
+ * isolated installs: neither opens stock T3 Code's home, userData, keychain item or scheme.
  * The build stamps the channel into package.json (`t3codeForkChannel`).
  */
 import {
