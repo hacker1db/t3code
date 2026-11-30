@@ -10,7 +10,7 @@
 #   - Actions: only GitHub-owned actions and the external actions the fork's own workflows use
 #     (computed from fork-release.yml, release-desktop.yml, fork-sync-upstream.yml and
 #     .github/actions/**), each pinned to a full commit SHA.
-#   - Environment `release`: the repository owner must approve, and only tags v*-h1db.* deploy.
+#   - Environment `release`: the repository owner must approve, and only v* release tags deploy (Zerobit Code uses plain v<semver>).
 #     fork-release.yml's macOS jobs sign inside it; move the signing secrets there with
 #     scripts/fork-signing-secrets.sh push --env release, then cleanup-repo-secrets.
 #   - Tag ruleset on refs/tags/v*: only repository admins create, move or delete release tags.
@@ -109,7 +109,7 @@ print(json.dumps({
     "deployment_branch_policy": {"protected_branches": False, "custom_branch_policies": True},
 }))' "$owner_id" | call PUT "repos/$repo/environments/release" -
 
-release_tag_pattern='v*-h1db.*'
+release_tag_pattern='v*'
 existing_policies=""
 if gh api "repos/$repo/environments/release" >/dev/null 2>&1; then
   existing_policies="$(gh api "repos/$repo/environments/release/deployment-branch-policies" \
