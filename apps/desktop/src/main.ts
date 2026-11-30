@@ -1,3 +1,5 @@
+// Must stay first: isolates this process from stock T3 Code before other modules load.
+import "./brandEnvironment.ts";
 import * as MacPermissions from "./permissions/MacPermissions.ts";
 import { handleStdioError } from "./app/stdioErrors.ts";
 

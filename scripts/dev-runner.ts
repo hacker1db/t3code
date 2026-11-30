@@ -24,7 +24,11 @@ import { defaultDevMemoryLimitBytes, enforceDevMemoryLimit } from "./lib/dev-mem
 import { acquireDevRunnerLock } from "./lib/dev-runner-lock.ts";
 import { type DevShareError, shareDevServer, unshareDevServer } from "./lib/dev-share.ts";
 import { loadRepoEnv } from "./lib/public-config.ts";
+import { applyBrandEnvironment } from "@t3tools/brand";
 
+// Drops stock T3 Code's inherited T3CODE_* values before the repository's own .env values load;
+// the dev server's entry point then keeps what this runner sets.
+applyBrandEnvironment(process.env);
 Object.assign(process.env, loadRepoEnv());
 
 const BASE_SERVER_PORT = 13773;

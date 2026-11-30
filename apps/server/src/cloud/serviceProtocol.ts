@@ -1,3 +1,4 @@
+import { brandEnvName } from "@t3tools/brand";
 import type { ServerSelfUpdateOutcome } from "@t3tools/contracts";
 
 // Protocol 4 launchers coordinate selection writes and reconcile the unit. A remote update
@@ -63,10 +64,14 @@ export function serviceUnitEnvironmentValueOf(
   contents: string,
   name: "T3CODE_HOME" | "T3CODE_INSTALL_BIN_DIR",
 ): string | undefined {
-  const systemd = new RegExp(`^Environment=${name}=(.*)$`, "m").exec(contents)?.[1];
-  if (systemd !== undefined) return unquoteSystemdValue(systemd.trim());
-  const plist = new RegExp(`<key>${name}</key>\\s*<string>([^<]*)</string>`).exec(contents)?.[1];
-  return plist === undefined ? undefined : unescapeXmlText(plist);
+  // Zerobit units set ZEROBIT_*; units from older fork builds set the internal name.
+  for (const key of [brandEnvName(name), name]) {
+    const systemd = new RegExp(`^Environment=${key}=(.*)$`, "m").exec(contents)?.[1];
+    if (systemd !== undefined) return unquoteSystemdValue(systemd.trim());
+    const plist = new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`).exec(contents)?.[1];
+    if (plist !== undefined) return unescapeXmlText(plist);
+  }
+  return undefined;
 }
 
 export function serviceUnitBaseDirOf(contents: string): string | undefined {

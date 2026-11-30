@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off
+import { brandEnvName } from "@t3tools/brand";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeChildProcess from "node:child_process";
@@ -266,6 +267,8 @@ export function buildEnvironmentCaptureCommand(
       if (!SHELL_ENV_NAME_PATTERN.test(name)) {
         throw new Error(`Unsupported environment variable name: ${name}`);
       }
+      // A profile's T3CODE_* values are stock T3 Code's; Zerobit reads its ZEROBIT_* twin.
+      const source = brandEnvName(name);
 
       if (isNushell) {
         // Without a configured conversion, Nu expands home paths only in a list PATH.
@@ -275,11 +278,11 @@ export function buildEnvironmentCaptureCommand(
               "$env.PATH | each {|p| if ($p | str starts-with '~') { " +
               "$p | path expand --no-symlink } else { $p } } | str join (char esep) " +
               "} else { $env.PATH? | default '' }"
-            : `$env.${name}? | default ''`;
+            : `$env.${source}? | default ''`;
         const value =
-          `if $env.${name}? == null { '' } else if ` +
-          `$env.ENV_CONVERSIONS?.${name}?.to_string? != null { ` +
-          `$env.${name} | do $env.ENV_CONVERSIONS.${name}.to_string $env.${name} ` +
+          `if $env.${source}? == null { '' } else if ` +
+          `$env.ENV_CONVERSIONS?.${source}?.to_string? != null { ` +
+          `$env.${source} | do $env.ENV_CONVERSIONS.${source}.to_string $env.${source} ` +
           `} else { ${defaultValue} }`;
         return [
           `print '${envCaptureStart(name)}'`,
@@ -291,8 +294,8 @@ export function buildEnvironmentCaptureCommand(
       return [
         `printf '%s\\n' '${envCaptureStart(name)}'`,
         supportsFallback
-          ? `printenv ${name}${orElse}"$__T3CODE_PRINTENV" ${name}${orElse}true`
-          : `printenv ${name} || true`,
+          ? `printenv ${source}${orElse}"$__T3CODE_PRINTENV" ${source}${orElse}true`
+          : `printenv ${source} || true`,
         `printf '%s\\n' '${envCaptureEnd(name)}'`,
       ].join("; ");
     })
@@ -318,11 +321,13 @@ export function windowsEnvironmentValueCommand(name: string): string {
     );
   }
   // A variable saved after this process started is only in the User or Machine registry scope.
+  // As on POSIX, Zerobit reads its ZEROBIT_* twin of a T3CODE_* name.
+  const source = brandEnvName(name);
   return (
     "$value = @(" +
-    `[Environment]::GetEnvironmentVariable('${name}','Process'),` +
-    `[Environment]::GetEnvironmentVariable('${name}','User'),` +
-    `[Environment]::GetEnvironmentVariable('${name}','Machine')` +
+    `[Environment]::GetEnvironmentVariable('${source}','Process'),` +
+    `[Environment]::GetEnvironmentVariable('${source}','User'),` +
+    `[Environment]::GetEnvironmentVariable('${source}','Machine')` +
     ") | Where-Object { $_ } | Select-Object -First 1"
   );
 }
