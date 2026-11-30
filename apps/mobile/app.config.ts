@@ -1,5 +1,6 @@
 import type { ExpoConfig } from "expo/config";
 
+import { MOBILE_VARIANTS } from "../../packages/brand/src/index.ts";
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 
@@ -12,9 +13,9 @@ process.env.EXPO_NO_TYPESCRIPT_SETUP = "1";
 
 const APP_VARIANT = resolveAppVariant(repoEnv.APP_VARIANT);
 const isIosPersonalTeamBuild = repoEnv.T3CODE_IOS_PERSONAL_TEAM === "1";
-// hacker1db fork: its own iOS identity, signed with APPLE_TEAM_ID, with no T3 cloud services.
-// See docs/fork-release.md ("Mobile app"). Upstream builds never set it.
-const isForkBuild = repoEnv.T3CODE_FORK_MOBILE === "1";
+// Zerobit Code (the hacker1db fork): its own iOS identity, signed with APPLE_TEAM_ID, with no T3
+// cloud services. See docs/fork-release.md ("Mobile app"). Upstream builds never set either.
+const isForkBuild = repoEnv.ZEROBIT_MOBILE === "1" || repoEnv.T3CODE_FORK_MOBILE === "1";
 const runtimeVersionPolicy =
   process.env.MOBILE_VERSION_POLICY ??
   (APP_VARIANT === "development" ? "appVersion" : "fingerprint");
@@ -108,24 +109,8 @@ const VARIANT_CONFIG = {
   },
 } as const;
 
-// Distinct schemes and bundle IDs let the fork's app sit beside upstream's on one device.
-const FORK_VARIANT_CONFIG = {
-  development: {
-    appName: "T3 Code (hacker1db) Dev",
-    scheme: "t3code-hacker1db-dev",
-    iosBundleIdentifier: "dev.hacker1db.t3code.mobile.dev",
-  },
-  preview: {
-    appName: "T3 Code (hacker1db) Preview",
-    scheme: "t3code-hacker1db-preview",
-    iosBundleIdentifier: "dev.hacker1db.t3code.mobile.preview",
-  },
-  production: {
-    appName: "T3 Code (hacker1db)",
-    scheme: "t3code-hacker1db",
-    iosBundleIdentifier: "dev.hacker1db.t3code.mobile",
-  },
-} as const;
+// Distinct schemes and bundle IDs (from @t3tools/brand) let Zerobit's app sit beside upstream's.
+const FORK_VARIANT_CONFIG = MOBILE_VARIANTS;
 
 const APPLE_TEAM_ID_PATTERN = /^[A-Z0-9]{10}$/;
 
@@ -139,9 +124,7 @@ function resolveForkAppleTeamId(value: string | undefined): string | undefined {
   }
   // Development and preview builds can run unsigned in the simulator; production is for TestFlight.
   if (APP_VARIANT === "production") {
-    throw new Error(
-      "APPLE_TEAM_ID is required when T3CODE_FORK_MOBILE=1 and APP_VARIANT=production.",
-    );
+    throw new Error("APPLE_TEAM_ID is required when ZEROBIT_MOBILE=1 and APP_VARIANT=production.");
   }
   return undefined;
 }

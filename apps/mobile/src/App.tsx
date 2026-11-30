@@ -1,3 +1,4 @@
+import { MOBILE_VARIANTS } from "@t3tools/brand";
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
@@ -141,6 +142,8 @@ function getAppStateFromPath(path: string, options: Parameters<typeof getStateFr
 const appLinking = {
   prefixes: [
     Linking.createURL("/"),
+    // Zerobit Code builds register only these; upstream's stay for upstream builds.
+    ...Object.values(MOBILE_VARIANTS).map((variant) => `${variant.scheme}://`),
     "t3code://",
     "t3code-dev://",
     "t3code-preview://",

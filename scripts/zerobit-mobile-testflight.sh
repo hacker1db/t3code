@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Builds the hacker1db fork's iOS and iPad app on this Mac, without EAS, and uploads it to
-# TestFlight under your own Apple Developer account. The fork identity (bundle ID
-# dev.hacker1db.t3code.mobile, no relay, Clerk, traces or OTA updates) comes from
-# T3CODE_FORK_MOBILE=1 in apps/mobile/app.config.ts.
+# Builds Zerobit Code's iOS and iPad app on this Mac, without EAS, and uploads it to
+# TestFlight under your own Apple Developer account. The identity (bundle ID
+# dev.hacker1db.zerobitcode.mobile, scheme zerobit, no relay, Clerk, traces or OTA updates) comes
+# from ZEROBIT_MOBILE=1 in apps/mobile/app.config.ts and packages/brand. No Android build.
 #
-#   scripts/fork-mobile-testflight.sh [--dry-run] [--export-only] [--version <x.y.z-h1db.n>]
+#   scripts/zerobit-mobile-testflight.sh [--dry-run] [--export-only] [--version <x.y.z>]
 #
 # Inputs (environment):
 #   APPLE_TEAM_ID   10-character Team ID
@@ -13,25 +13,25 @@
 #   ASC_ISSUER_ID   the key's issuer ID
 #   T3CODE_MOBILE_BUILD_NUMBER  optional CFBundleVersion override
 #
-# The version defaults to the newest `v*-h1db.*` tag. CFBundleShortVersionString is its upstream
-# part (0.1.13 for 0.1.13-h1db.2); CFBundleVersion is major*1000000 + minor*10000 + patch*100 + n
-# (11302), so it rises with every fork release and is the same when a release is rebuilt.
-# Running it again for an uploaded build skips the upload.
+# The version defaults to the newest plain semver tag (v0.1.0, v0.2.3). CFBundleShortVersionString
+# is that version; CFBundleVersion is major*1000000 + minor*1000 + patch (0.2.3 -> 2003), so it
+# rises with every release and is the same when a release is rebuilt. Running it again for an
+# uploaded build skips the upload.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 mobile_dir="$repo_root/apps/mobile"
-build_dir="$mobile_dir/build/fork-testflight"
+build_dir="$mobile_dir/build/zerobit-testflight"
 
 dry_run=false
 export_only=false
-fork_version="${T3CODE_FORK_VERSION:-}"
+fork_version="${ZEROBIT_VERSION:-}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dry-run) dry_run=true ;;
     --export-only) export_only=true ;;
     --version)
-      fork_version="${2:?--version needs a value such as 0.1.13-h1db.1}"
+      fork_version="${2:?--version needs a value such as 0.1.0}"
       shift
       ;;
     -h | --help)
@@ -93,36 +93,37 @@ if key_dir="$(cd "$(dirname "$ASC_KEY_PATH")" 2>/dev/null && pwd)"; then
 fi
 
 if [[ -z "$fork_version" ]]; then
-  fork_version="$(git -C "$repo_root" tag --list 'v*-h1db.*' --sort=-v:refname | head -n 1)"
+  fork_version="$(git -C "$repo_root" tag --list 'v[0-9]*' --sort=-v:refname |
+    grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
   fork_version="${fork_version#v}"
 fi
 fork_version="${fork_version#v}"
-if [[ ! "$fork_version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)-h1db\.([0-9]+)$ ]]; then
-  echo "Fork versions look like 0.1.13-h1db.1 (got '${fork_version}'); pass --version or tag a release." >&2
+if [[ ! "$fork_version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+  echo "Zerobit versions are plain semver such as 0.1.0 (got '${fork_version}'); pass --version or tag a release." >&2
   exit 1
 fi
-major="${BASH_REMATCH[1]}" minor="${BASH_REMATCH[2]}" patch="${BASH_REMATCH[3]}" n="${BASH_REMATCH[4]}"
+major="${BASH_REMATCH[1]}" minor="${BASH_REMATCH[2]}" patch="${BASH_REMATCH[3]}"
 marketing_version="$major.$minor.$patch"
 if [[ -n "${T3CODE_MOBILE_BUILD_NUMBER:-}" ]]; then
   build_number="$T3CODE_MOBILE_BUILD_NUMBER"
 else
-  for part in "$minor" "$patch" "$n"; do
-    ((10#$part < 100)) || {
+  for part in "$minor" "$patch"; do
+    ((10#$part < 1000)) || {
       echo "Set T3CODE_MOBILE_BUILD_NUMBER: $fork_version does not fit the default build number." >&2
       exit 1
     }
   done
-  build_number=$((10#$major * 1000000 + 10#$minor * 10000 + 10#$patch * 100 + 10#$n))
+  build_number=$((10#$major * 1000000 + 10#$minor * 1000 + 10#$patch))
 fi
 [[ "$build_number" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] || {
   echo "T3CODE_MOBILE_BUILD_NUMBER must be up to three dot-separated integers." >&2
   exit 1
 }
 
-echo "Fork $fork_version -> CFBundleShortVersionString $marketing_version, CFBundleVersion $build_number"
+echo "Zerobit Code $fork_version -> CFBundleShortVersionString $marketing_version, CFBundleVersion $build_number"
 
 # app.config.ts reads these during prebuild, and again when the Release build bundles the JS.
-export T3CODE_FORK_MOBILE=1
+export ZEROBIT_MOBILE=1
 export APP_VARIANT=production
 export APPLE_TEAM_ID
 export T3CODE_MOBILE_VERSION="$marketing_version"
@@ -136,7 +137,7 @@ cd "$mobile_dir"
 run npx expo prebuild --platform ios --clean
 
 if $dry_run; then
-  workspace="ios/T3Codehacker1db.xcworkspace"
+  workspace="ios/ZerobitCode.xcworkspace"
 else
   workspace="$(find ios -maxdepth 1 -name '*.xcworkspace' | head -n 1)"
   [[ -n "$workspace" ]] || {
