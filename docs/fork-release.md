@@ -92,8 +92,15 @@ for the fork. Add them from 1Password; for example
 | `HOMEBREW_TAP_TOKEN`         | secret             | fine-grained PAT, repository `hacker1db/homebrew-tap`, **Contents: read and write** |
 | `CLERK_PASSKEY_RP_DOMAINS`   | variable, optional | only to override the passkey RP domain derived from the public Clerk key            |
 
-Without the Apple secrets the macOS builds still succeed, unsigned (Gatekeeper
-then blocks them, and auto-update cannot verify them). If the five signing
+The six signing secrets and `APPLE_TEAM_ID` belong in the protected `release`
+environment (step 4), not at repository level: only the two macOS jobs run in
+it, and only after the owner approves a `v*-h1db.*` tag. Push them there with
+`scripts/fork-signing-secrets.sh push --env release`, then delete the
+repository-level copies with `scripts/fork-signing-secrets.sh
+cleanup-repo-secrets`. `HOMEBREW_TAP_TOKEN` stays a repository secret.
+
+The stable fork release fails, rather than shipping unsigned, when an Apple
+signing secret is missing. If the five signing
 secrets are set, `APPLE_TEAM_ID` and `MACOS_PROVISIONING_PROFILE` are required
 too, or the build fails. Without `HOMEBREW_TAP_TOKEN` the release still
 publishes and the tap job only warns.
@@ -113,8 +120,24 @@ scripts/fork-disable-upstream-workflows.sh
 
 It keeps `fork-release.yml`, `fork-sync-upstream.yml`, and `release-desktop.yml`
 (which `fork-release.yml` calls). The only upstream workflow file the fork
-edits is `release-desktop.yml`, which gained two optional inputs
-(`fork_channel`, `timeout_minutes`) that default to upstream's behavior.
+edits is `release-desktop.yml`, which gained three optional inputs
+(`fork_channel`, `timeout_minutes`, `signing_environment`) that default to
+upstream's behavior.
+
+### 4. Lock down the repository
+
+```sh
+scripts/fork-repo-settings.sh --dry-run
+scripts/fork-repo-settings.sh --apply
+```
+
+It allows only GitHub-owned actions and the SHA-pinned external actions the
+fork's workflows use, creates the `release` environment (owner approval, tags
+`v*-h1db.*` only), restricts `refs/tags/v*` to repository admins, requires pull
+requests on the default branch (no deletion or force push), and turns on
+vulnerability alerts and private vulnerability reporting. Re-running a
+release with **Run workflow** must pick the tag under "Use workflow from",
+because the `release` environment refuses branch refs.
 
 ## Cutting a release
 

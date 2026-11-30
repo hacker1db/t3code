@@ -128,6 +128,13 @@ on:
         required: false
         default: 0
         type: number
+      # hacker1db fork: GitHub environment whose protection rules (required reviewer, tag
+      # policy) gate this job and whose secrets (CSC_LINK, APPLE_*, ...) and variables
+      # (APPLE_TEAM_ID) override the caller's. Empty (upstream's callers) runs without one.
+      signing_environment:
+        required: false
+        default: ""
+        type: string
 
 # electron-builder leaves the default arch (x64) out of the unpacked app's
 # directory name.
@@ -143,6 +150,7 @@ jobs:
   build:
     name: Build ${{ inputs.label }}
     runs-on: ${{ inputs.runner }}
+    environment: ${{ inputs.signing_environment }}
     # Windows waits for the Linux CLI archive inside its own budget (see
     # "Wait for Linux CLI archive"), so it gets that wait on top of the usual 30.
     timeout-minutes: ${{ inputs.timeout_minutes != 0 && inputs.timeout_minutes || (inputs.platform == 'win' && 70 || 30) }}
@@ -420,6 +428,11 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "$CSC_LINK" || -z "$CSC_KEY_PASSWORD" ]]; then
+            # hacker1db fork: the stable channel never ships an ad hoc signed CLI.
+            if [[ "${T3CODE_FORK_CHANNEL:-}" == "stable" ]]; then
+              echo "::error::The fork's stable channel requires CSC_LINK and CSC_KEY_PASSWORD to sign the CLI archive." >&2
+              exit 1
+            fi
             echo "macOS CLI signing disabled (missing CSC_LINK); the archive is signed ad hoc."
             exit 0
           fi
@@ -666,6 +679,10 @@ jobs:
 
               echo "macOS signing enabled."
               args+=(--signed)
+            elif [[ "${T3CODE_FORK_CHANNEL:-}" == "stable" ]]; then
+              # hacker1db fork: the stable channel replaces users' installed app, so it never ships unsigned.
+              echo "::error::The fork's stable channel requires macOS signing, but one or more Apple signing secrets are missing." >&2
+              exit 1
             else
               echo "macOS signing disabled (missing one or more Apple signing secrets)."
             fi

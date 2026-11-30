@@ -2,7 +2,13 @@
 # Apple signing and release secrets for this fork, read from 1Password (never from files on disk).
 #
 #   scripts/fork-signing-secrets.sh check            show which 1Password items/fields are present
-#   scripts/fork-signing-secrets.sh push             copy them into GitHub secrets on the fork repo
+#   scripts/fork-signing-secrets.sh push [--env <name>]
+#                                                    copy them into GitHub secrets on the fork repo;
+#                                                    with --env (use `release`), the signing secrets
+#                                                    and APPLE_TEAM_ID go into that environment
+#   scripts/fork-signing-secrets.sh cleanup-repo-secrets
+#                                                    delete the repository-level signing secrets
+#                                                    once the `release` environment holds them
 #   scripts/fork-signing-secrets.sh run -- <cmd...>  run a local command (e.g. the TestFlight script)
 #                                                    with APPLE_TEAM_ID / ASC_KEY_* set from 1Password
 #
@@ -29,8 +35,6 @@ fail() {
   exit 1
 }
 
-command -v op >/dev/null || fail "1Password CLI (op) not found."
-
 tmp="$(mktemp -d)"
 chmod 700 "$tmp"
 trap 'rm -rf "$tmp"' EXIT
@@ -40,7 +44,11 @@ asc_title="${OP_ITEM_ASC_KEY:-App Store}"
 tap_title="${OP_ITEM_TAP_TOKEN:-Homebrew Tap Token}"
 profile_title="${OP_ITEM_PROFILE:-Apple Provisioning Profile}"
 
-op item list --vault "$vault" --format json >"$tmp/items.json" || fail "cannot list vault $vault."
+# cleanup-repo-secrets only talks to GitHub.
+if [[ "${1:-check}" != cleanup-repo-secrets ]]; then
+  command -v op >/dev/null || fail "1Password CLI (op) not found."
+  op item list --vault "$vault" --format json >"$tmp/items.json" || fail "cannot list vault $vault."
+fi
 
 item_id() { # title -> id, or empty
   python3 -I -c '
@@ -148,18 +156,28 @@ case "${1:-check}" in
     check || fail "required items are missing."
     ;;
   push)
+    shift
+    # Signing secrets and APPLE_TEAM_ID go to this environment when set; HOMEBREW_TAP_TOKEN stays
+    # a repository secret (the tap job runs outside the environment and never signs).
+    env_args=()
+    case "${1:-}" in
+      "") ;;
+      --env) [[ -n "${2:-}" ]] || fail "--env needs an environment name"; env_args=(--env "$2") ;;
+      --env=*) env_args=(--env "${1#*=}") ;;
+      *) fail "unknown push option '$1' (--env <name>)" ;;
+    esac
     command -v gh >/dev/null || fail "gh not found."
     check >/dev/null || fail "required items are missing; run '$0 check'."
-    base64 <"$(read_file "$dev_id" p12)" | gh secret set CSC_LINK --repo "$repo"
-    field "$dev_id" password | gh secret set CSC_KEY_PASSWORD --repo "$repo"
-    gh secret set APPLE_API_KEY --repo "$repo" <"$(read_file "$asc_id" p8)"
-    asc_key_id "$asc_id" | gh secret set APPLE_API_KEY_ID --repo "$repo"
-    field "$asc_id" "issuer id" | gh secret set APPLE_API_ISSUER --repo "$repo"
+    base64 <"$(read_file "$dev_id" p12)" | gh secret set CSC_LINK --repo "$repo" ${env_args[@]+"${env_args[@]}"}
+    field "$dev_id" password | gh secret set CSC_KEY_PASSWORD --repo "$repo" ${env_args[@]+"${env_args[@]}"}
+    gh secret set APPLE_API_KEY --repo "$repo" ${env_args[@]+"${env_args[@]}"} <"$(read_file "$asc_id" p8)"
+    asc_key_id "$asc_id" | gh secret set APPLE_API_KEY_ID --repo "$repo" ${env_args[@]+"${env_args[@]}"}
+    field "$asc_id" "issuer id" | gh secret set APPLE_API_ISSUER --repo "$repo" ${env_args[@]+"${env_args[@]}"}
     # The Team ID is public (it is in every signature), so it is a variable, not a secret.
-    gh variable set APPLE_TEAM_ID --repo "$repo" --body "$(field "$dev_id" "team id")"
+    gh variable set APPLE_TEAM_ID --repo "$repo" ${env_args[@]+"${env_args[@]}"} --body "$(field "$dev_id" "team id")"
     if [[ -n "$profile_id" && -n "$(file_name "$profile_id" provisionprofile)" ]]; then
       base64 <"$(read_file "$profile_id" provisionprofile)" |
-        gh secret set MACOS_PROVISIONING_PROFILE --repo "$repo"
+        gh secret set MACOS_PROVISIONING_PROFILE --repo "$repo" ${env_args[@]+"${env_args[@]}"}
     else
       echo "skipped MACOS_PROVISIONING_PROFILE (not in 1Password yet)"
     fi
@@ -168,7 +186,26 @@ case "${1:-check}" in
     else
       echo "skipped HOMEBREW_TAP_TOKEN (not in 1Password yet)"
     fi
-    echo "GitHub secrets updated on $repo (values not shown)."
+    echo "GitHub secrets updated on $repo${env_args[1]:+ (environment ${env_args[1]})} (values not shown)."
+    ;;
+  cleanup-repo-secrets)
+    # Run after `push --env release`: removes the repository-level copies so only jobs in the
+    # protected environment can read the signing secrets. Leaves HOMEBREW_TAP_TOKEN and the
+    # repository variable APPLE_TEAM_ID (public) alone. Prints names only.
+    command -v gh >/dev/null || fail "gh not found."
+    env_name="${2:-release}"
+    present="$(gh secret list --repo "$repo" --env "$env_name" --json name --jq '.[].name')" ||
+      fail "cannot list secrets of environment $env_name."
+    for name in CSC_LINK CSC_KEY_PASSWORD APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER MACOS_PROVISIONING_PROFILE; do
+      if ! grep -qxF "$name" <<<"$present"; then
+        echo "kept     $name (environment $env_name does not have it)"
+      elif gh secret list --repo "$repo" --json name --jq '.[].name' | grep -qxF "$name"; then
+        gh secret delete "$name" --repo "$repo"
+        echo "deleted  $name (repository level)"
+      else
+        echo "absent   $name (repository level)"
+      fi
+    done
     ;;
   run)
     shift
@@ -185,6 +222,6 @@ case "${1:-check}" in
     "$@"
     ;;
   *)
-    fail "unknown command '$1' (check, push, run)"
+    fail "unknown command '$1' (check, push, cleanup-repo-secrets, run)"
     ;;
 esac
