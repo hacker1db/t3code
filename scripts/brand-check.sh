@@ -62,21 +62,16 @@ allowed() {
 
 source_mode() {
   load_allowlist
-  local joined failures=0 file hits
+  local joined failures=0 file hit
   joined="$(IFS='|'; printf '%s' "${PATTERNS[*]}")"
-  hits="$(mktemp)"
-  while IFS= read -r -d '' file; do
+  # git grep searches the tracked files once; each hit is then filtered by file.
+  while IFS= read -r hit; do
+    file="${hit%%:*}"
     excluded "$file" && continue
     allowed "$file" && continue
-    [[ -f "$repo_root/$file" ]] || continue
-    if grep -nIE -- "$joined" "$repo_root/$file" >"$hits" 2>/dev/null; then
-      while IFS= read -r hit; do
-        printf '%s:%s\n' "$file" "$hit"
-        failures=$((failures + 1))
-      done <"$hits"
-    fi
-  done < <(git -C "$repo_root" ls-files -z)
-  rm -f "$hits"
+    printf '%s\n' "$hit"
+    failures=$((failures + 1))
+  done < <(git -C "$repo_root" grep -nIE -e "$joined" || true)
   if ((failures > 0)); then
     printf '\nbrand-check: %d stock T3 Code identity string(s) outside packages/brand.\n' "$failures" >&2
     printf 'Route the value through packages/brand, or allowlist the file with a reason in %s.\n' \

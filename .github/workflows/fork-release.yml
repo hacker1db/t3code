@@ -69,7 +69,7 @@ jobs:
             !/.repos/
           sparse-checkout-cone-mode: false
 
-      # Stock T3 Code's identity (~/.t3, 3773, com.t3tools, t3code://) must not ship.
+      # Stock T3 Code's runtime identity (its home, port, bundle ids, scheme) must not ship.
       - name: Brand check
         run: scripts/brand-check.sh
 

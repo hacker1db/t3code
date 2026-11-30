@@ -17,6 +17,7 @@ skills/*                                           # upstream agent skills
 docs/fork-release.md                               # coexistence table: stock T3 Code's names beside Zerobit's
 docs/zerobit-install.md                            # coexistence: what the installer never touches
 scripts/zerobit-install.sh                         # guard that refuses ~/.t3, com.t3tools.* and t3code.service
+scripts/zerobit-side-by-side-check.sh              # runs a server in stock layout and compares against stock names
 scripts/install.sh                                 # header says it never reads ~/.t3
 packaging/homebrew/zerobit.rb.in                   # caveat says the formula never reads ~/.t3
 
