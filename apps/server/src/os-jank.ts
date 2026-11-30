@@ -1,3 +1,4 @@
+import { brandDataDirectory } from "@t3tools/brand";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   buildEnvironmentCaptureCommand,
@@ -274,9 +275,14 @@ export const expandHomePath = Effect.fn(function* (input: string) {
 });
 
 export const resolveBaseDir = Effect.fn(function* (raw: string | undefined) {
-  const { join, resolve } = yield* Path.Path;
+  const { resolve } = yield* Path.Path;
   if (!raw || raw.trim().length === 0) {
-    return join(yield* HostProcess.HomeDirectory, ".t3");
+    // Zerobit's own data home; stock T3 Code's ~/.t3 is never a default.
+    return brandDataDirectory({
+      platform: yield* HostProcess.Platform,
+      homeDirectory: yield* HostProcess.HomeDirectory,
+      env: yield* HostProcess.Environment,
+    });
   }
   return resolve(yield* expandHomePath(raw.trim()));
 });

@@ -2630,6 +2630,9 @@ importers:
 
   packages/ssh:
     dependencies:
+      '@t3tools/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts

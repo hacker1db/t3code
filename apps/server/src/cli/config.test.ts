@@ -305,7 +305,9 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
       assert(child.pid !== undefined);
       for (const source of ["flag", "T3CODE_HOME", "default"] as const) {
         const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-preflight-pair-" });
-        const baseDir = source === "default" ? path.join(home, ".t3") : home;
+        // The default is Zerobit's own data home, never stock T3 Code's ~/.t3.
+        const baseDir =
+          source === "default" ? path.join(home, ".local", "share", "zerobit-code") : home;
         const stateDir = path.join(baseDir, "userdata");
         yield* fs.makeDirectory(stateDir, { recursive: true });
         yield* fs.writeFileString(
@@ -339,6 +341,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
           ),
           Effect.provideService(HostProcess.HomeDirectory, home),
           Effect.provideService(HostProcess.Platform, "linux"),
+          Effect.provideService(HostProcess.Environment, {}),
           Effect.flip,
         );
         // A temp dir with spaces or backslashes is single-quoted for the shell.

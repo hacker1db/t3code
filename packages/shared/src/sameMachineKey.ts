@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off - Reads one per-user key file without a platform layer, so the server and the desktop main process share one implementation.
+import { STATE_DIRECTORY_NAME } from "@t3tools/brand";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
@@ -17,9 +18,9 @@ const SAME_MACHINE_KEY_BYTES = 32;
 const SAME_MACHINE_PROOF_CONTEXT = "t3code/same-machine/v1";
 
 /**
- * `%LOCALAPPDATA%\t3code` on Windows (never the roaming profile, which other machines share),
- * `$XDG_STATE_HOME/t3code` on Linux, else `~/.local/state/t3code`. A state directory rather than
- * a config one, which dotfiles often sync or commit.
+ * `%LOCALAPPDATA%\zerobit-code` on Windows (never the roaming profile, which other machines
+ * share), `$XDG_STATE_HOME/zerobit-code` on Linux, else `~/.local/state/zerobit-code`: a state
+ * directory, not a config one dotfiles sync. Never stock T3 Code's `t3code` directory.
  */
 function sameMachineKeyDirectory(input: {
   readonly platform: NodeJS.Platform;
@@ -33,7 +34,7 @@ function sameMachineKeyDirectory(input: {
       localAppData && path.isAbsolute(localAppData)
         ? localAppData
         : path.join(input.homeDirectory, "AppData", "Local"),
-      "t3code",
+      STATE_DIRECTORY_NAME,
     );
   }
   const path = NodePath.posix;
@@ -42,7 +43,7 @@ function sameMachineKeyDirectory(input: {
     xdgStateHome && path.isAbsolute(xdgStateHome)
       ? xdgStateHome
       : path.join(input.homeDirectory, ".local", "state"),
-    "t3code",
+    STATE_DIRECTORY_NAME,
   );
 }
 

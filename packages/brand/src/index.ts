@@ -242,6 +242,26 @@ export function brandDataDirectory(input: {
   return joinFor(input.platform, dataHome, names.linux);
 }
 
+/** POSIX shell that sets `ZEROBIT_HOME_DIR` to `brandDataDirectory` of the host it runs on. */
+export function brandDataDirectoryShellScript(channel?: BrandChannel): string {
+  const names = brandChannelIdentity(channel).dataDirectoryName;
+  return [
+    'case "$(uname -s)" in',
+    `  Darwin) ZEROBIT_HOME_DIR="$HOME/Library/Application Support/${names.darwin}" ;;`,
+    '  *) case "${XDG_DATA_HOME:-}" in',
+    `      /*) ZEROBIT_HOME_DIR="$XDG_DATA_HOME/${names.linux}" ;;`,
+    `      *) ZEROBIT_HOME_DIR="$HOME/.local/share/${names.linux}" ;;`,
+    "    esac ;;",
+    "esac",
+  ].join("\n");
+}
+
+/** A Node expression for `brandDataDirectory` of the host it runs on (`os` and `path` in scope). */
+export function brandDataDirectoryNodeExpression(channel?: BrandChannel): string {
+  const names = brandChannelIdentity(channel).dataDirectoryName;
+  return `(process.platform === "darwin" ? path.join(os.homedir(), "Library", "Application Support", ${JSON.stringify(names.darwin)}) : path.join(process.env.XDG_DATA_HOME && path.isAbsolute(process.env.XDG_DATA_HOME) ? process.env.XDG_DATA_HOME : path.join(os.homedir(), ".local", "share"), ${JSON.stringify(names.linux)}))`;
+}
+
 /** `$XDG_CONFIG_HOME/zerobit-code`, else `~/.config/zerobit-code` (Linux Electron userData). */
 export function brandConfigDirectory(input: {
   readonly platform: string;
