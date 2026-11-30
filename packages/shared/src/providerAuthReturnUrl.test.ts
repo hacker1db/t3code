@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { providerAuthReturnUrl } from "./providerAuthReturnUrl.ts";
 
 describe("provider auth return destinations", () => {
-  it.each(["t3code-hacker1db", "t3code-hacker1db-dev"])(
+  it.each(["zerobit", "zerobit-nightly", "zerobit-dev"])(
     "returns to %s Welcome and the selected settings instance",
     (scheme) => {
       expect(providerAuthReturnUrl(`${scheme}://app/welcome?code=secret#agents:machine-id`)).toBe(
@@ -14,8 +14,8 @@ describe("provider auth return destinations", () => {
     },
   );
   it.each([
-    "t3code-hacker1db://attacker/welcome",
-    "t3code-hacker1db://app/welcome/../evil",
+    "zerobit://attacker/welcome",
+    "zerobit://app/welcome/../evil",
     // The fork does not answer to upstream's scheme.
     "t3code://app/welcome",
     "https://attacker.example/welcome",

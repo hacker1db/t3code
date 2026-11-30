@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.hacker1db.zerobitcode</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Zerobit Code</name>
+  <summary>Desktop GUI for coding agents</summary>
+  <developer id="dev.hacker1db">
+    <name>hacker1db</name>
+  </developer>
+  <description>
+    <p>
+      Zerobit Code is a desktop app for coding agents, based on T3 Code by
+      Ping Labs (MIT License). It installs and runs beside T3 Code without
+      sharing its data.
+    </p>
+  </description>
+  <launchable type="desktop-id">zerobit-code.desktop</launchable>
+  <icon type="stock">zerobit-code</icon>
+  <provides>
+    <binary>zerobit-code</binary>
+  </provides>
+  <categories>
+    <category>Development</category>
+  </categories>
+  <url type="homepage">https://github.com/hacker1db/t3code</url>
+  <url type="bugtracker">https://github.com/hacker1db/t3code/issues</url>
+  <url type="vcs-browser">https://github.com/hacker1db/t3code</url>
+</component>

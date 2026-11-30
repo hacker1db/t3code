@@ -27,6 +27,7 @@ import {
   parseDesktopForkChannel,
   type DesktopForkChannel,
 } from "@t3tools/shared/forkIdentity";
+import { DEVELOPMENT_IDENTITY, LINUX_EXECUTABLE_NAME, LINUX_WM_CLASS } from "@t3tools/brand";
 import rootPackageJson from "../package.json" with { type: "json" };
 import desktopPackageJson from "../apps/desktop/package.json" with { type: "json" };
 import gnomeCaptureBundle from "../apps/desktop/gnome-extension/bundle.json" with { type: "json" };
@@ -2940,7 +2941,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       protocols: [
         {
           name: "T3 Code",
-          schemes: ["t3code-hacker1db", "t3code-hacker1db-dev"],
+          schemes: [forkIdentity.urlScheme, DEVELOPMENT_IDENTITY.urlScheme],
         },
         {
           name: "Web site URL",
@@ -2985,7 +2986,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     buildConfig.afterPack = path.join(repoRoot, "scripts/linux-after-pack.ts");
     buildConfig.linux = {
       target: target === "AppImage" ? [target, "deb"] : [target],
-      executableName: "t3code",
+      executableName: LINUX_EXECUTABLE_NAME,
       icon: "icons",
       category: "Development",
       synopsis: "Desktop GUI for coding agents",
@@ -2993,13 +2994,13 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       protocols: [
         {
           name: "T3 Code",
-          schemes: ["t3code-hacker1db", "t3code-hacker1db-dev"],
+          schemes: [forkIdentity.urlScheme, DEVELOPMENT_IDENTITY.urlScheme],
         },
       ],
       desktop: {
         entry: {
           // Match Electron's WM_CLASS from setDesktopName so docks use this launcher.
-          StartupWMClass: "com.t3tools.T3Code",
+          StartupWMClass: LINUX_WM_CLASS,
         },
       },
     };
@@ -3012,8 +3013,8 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     buildConfig.deb = {
       // FPM runs outside the staged app directory, so source paths must be absolute.
       fpm: [
-        `${path.join(repoRoot, "apps/desktop/resources/linux/com.t3tools.t3code.metainfo.xml")}=/usr/share/metainfo/com.t3tools.t3code.metainfo.xml`,
-        `${path.join(repoRoot, "LICENSE")}=/usr/share/doc/t3code/copyright`,
+        `${path.join(repoRoot, "apps/desktop/resources/linux/dev.hacker1db.zerobitcode.metainfo.xml")}=/usr/share/metainfo/dev.hacker1db.zerobitcode.metainfo.xml`,
+        `${path.join(repoRoot, "LICENSE")}=/usr/share/doc/${LINUX_EXECUTABLE_NAME}/copyright`,
       ],
       // Debian 13 and Ubuntu 24.04 use 64-bit-time names; retain old-name fallbacks.
       depends: [
@@ -3993,7 +3994,8 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     `Building the ${forkChannel} fork channel (${desktopForkIdentity(forkChannel).productName}).`,
   );
   const stagePackageJson: StagePackageJson = {
-    name: "t3code",
+    // Also the deb package name; stock T3 Code's is `t3code`.
+    name: LINUX_EXECUTABLE_NAME,
     version: appVersion,
     buildVersion: appVersion,
     t3codeCommitHash: commitHash,

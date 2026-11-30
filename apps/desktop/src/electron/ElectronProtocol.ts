@@ -12,12 +12,31 @@ import * as Scope from "effect/Scope";
 
 import * as Electron from "electron";
 
+import { DEVELOPMENT_IDENTITY } from "@t3tools/brand";
+import { DEFAULT_DESKTOP_FORK_CHANNEL, desktopForkIdentity } from "@t3tools/shared/forkIdentity";
+
+import { readDesktopForkChannel } from "../app/DesktopForkChannel.ts";
+
 export const DESKTOP_HOST = "app";
-const DESKTOP_PRODUCTION_SCHEME = "t3code-hacker1db";
-const DESKTOP_DEVELOPMENT_SCHEME = "t3code-hacker1db-dev";
+const DESKTOP_DEVELOPMENT_SCHEME = DEVELOPMENT_IDENTITY.urlScheme;
+let desktopProductionScheme: string | undefined;
+
+/** The packaged channel's own scheme (zerobit, zerobit-nightly); never stock T3 Code's t3code. */
+function productionScheme(): string {
+  if (desktopProductionScheme === undefined) {
+    let channel = DEFAULT_DESKTOP_FORK_CHANNEL;
+    try {
+      channel = readDesktopForkChannel(Electron.app.getAppPath());
+    } catch {
+      // Outside a running app (tests), the default channel applies.
+    }
+    desktopProductionScheme = desktopForkIdentity(channel).urlScheme;
+  }
+  return desktopProductionScheme;
+}
 
 export function getDesktopScheme(isDevelopment: boolean): string {
-  return isDevelopment ? DESKTOP_DEVELOPMENT_SCHEME : DESKTOP_PRODUCTION_SCHEME;
+  return isDevelopment ? DESKTOP_DEVELOPMENT_SCHEME : productionScheme();
 }
 
 export function getDesktopOrigin(isDevelopment: boolean): string {
@@ -111,7 +130,7 @@ function withContentSecurityPolicy(response: Response, policy: string): Response
 function registerDesktopSchemePrivilegesSync(): void {
   Electron.protocol.registerSchemesAsPrivileged([
     {
-      scheme: DESKTOP_PRODUCTION_SCHEME,
+      scheme: productionScheme(),
       privileges: {
         standard: true,
         secure: true,

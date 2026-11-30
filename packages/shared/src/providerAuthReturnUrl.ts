@@ -1,3 +1,4 @@
+import { DESKTOP_URL_SCHEMES } from "@t3tools/brand";
 import { isLoopbackHost } from "./preview.ts";
 
 export function providerAuthReturnUrl(value: string | undefined): string | undefined {
@@ -5,7 +6,7 @@ export function providerAuthReturnUrl(value: string | undefined): string | undef
   try {
     const url = new URL(value);
     const desktop =
-      ["t3code-hacker1db:", "t3code-hacker1db-dev:"].includes(url.protocol) && url.host === "app";
+      DESKTOP_URL_SCHEMES.some((scheme) => url.protocol === `${scheme}:`) && url.host === "app";
     const web =
       ["http:", "https:"].includes(url.protocol) &&
       (isLoopbackHost(url.hostname) || url.origin === "https://app.t3.codes");

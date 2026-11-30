@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off - CLI integration exercises the filesystem boundary.
+import { brandDataDirectory } from "@t3tools/brand";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -18,6 +19,14 @@ import { vi } from "vite-plus/test";
 import { cli } from "../binCli.ts";
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+
+// The default data home under a test HOME: Zerobit's own, never stock T3 Code's ~/.t3.
+const defaultHome = (home: string) =>
+  brandDataDirectory({
+    platform: HostProcess.Platform.defaultValue(),
+    homeDirectory: home,
+    env: HostProcess.Environment.defaultValue(),
+  });
 
 vi.mock("node:fs", { spy: true });
 
@@ -99,7 +108,7 @@ describe("t3 theme", () => {
   it.effect("sets the theme of a dev server running in the default home", () =>
     Effect.gen(function* () {
       const home = makeBaseDir();
-      const devStateDir = NodePath.join(home, ".t3", "dev");
+      const devStateDir = NodePath.join(defaultHome(home), "dev");
       NodeFS.mkdirSync(devStateDir, { recursive: true });
       NodeFS.writeFileSync(
         NodePath.join(devStateDir, "server-runtime.json"),
@@ -120,7 +129,7 @@ describe("t3 theme", () => {
       );
 
       assert.equal(
-        NodeFS.existsSync(NodePath.join(home, ".t3", "userdata", "settings.json")),
+        NodeFS.existsSync(NodePath.join(defaultHome(home), "userdata", "settings.json")),
         false,
       );
       if (result._tag === "Success") {

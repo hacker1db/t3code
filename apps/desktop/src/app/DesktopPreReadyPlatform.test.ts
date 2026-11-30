@@ -171,7 +171,7 @@ describe("DesktopPreReadyPlatform", () => {
         assert.equal(identity.desktopName, "dev.hacker1db.ZerobitCode.desktop");
         assert.include(identity.desktopEntry ?? "", "Exec=/Applications/current.AppImage %U");
         assert.include(identity.desktopEntry ?? "", "Name=Zerobit Code");
-        assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/t3code;");
+        assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/zerobit;");
         assert.include(
           identity.desktopEntry ?? "",
           "Icon=/xdg/icons/dev.hacker1db.ZerobitCode.desktop.png",
