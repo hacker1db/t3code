@@ -67,6 +67,10 @@ function retryDelayMs(failures: number, random: number): number {
   return Math.round(ceiling / 2 + (ceiling / 2) * random);
 }
 
+// hacker1db fork: fork builds send nothing to upstream's ingest unless the user opts in with
+// T3CODE_TELEMETRY_ENABLED=true (on both fork channels).
+const FORK_TELEMETRY_ENABLED_BY_DEFAULT = false;
+
 const TelemetryEnvConfig = Config.all({
   ingestKey: Config.String("T3CODE_TELEMETRY_KEY").pipe(
     Config.withDefault("phc_XOWci4oZP4VvLiEyrFqkFjP4CZn55mjYYBMREK5Wd6m"),
@@ -152,7 +156,7 @@ export const make = Effect.gen(function* () {
   const telemetryConfig = yield* TelemetryEnvConfig;
   const hostEnvironment = yield* HostProcess.Environment;
   const awaitingShellConsent = hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1";
-  const enabledByDefault = !isCiEnvironment(hostEnvironment);
+  const enabledByDefault = FORK_TELEMETRY_ENABLED_BY_DEFAULT && !isCiEnvironment(hostEnvironment);
   const enabledAtStartup = Option.getOrElse(telemetryConfig.enabled, () => enabledByDefault);
   // A managed policy can switch analytics off over the environment, never on.
   const policyAllows =

@@ -1,3 +1,4 @@
+import { CLI_INSTALL_SCRIPT_URL, CLI_RELEASES_PAGE_URL } from "@t3tools/shared/cliRelease";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { pathSetupCommand, resolveCommandPath } from "@t3tools/shared/shell";
 import * as Console from "effect/Console";
@@ -53,11 +54,11 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
   const runtime = yield* standaloneRuntime;
   const windows = platform === "win32";
   if (Option.isNone(runtime)) {
-    const script = windows
-      ? "irm https://t3.codes/install.ps1 | iex"
-      : "curl -fsSL https://github.com/hacker1db/t3code/releases/latest/download/install.sh | sh";
+    // The fork ships no Windows build; upstream's install.ps1 would install upstream's.
     return yield* new CliInstallError({
-      reason: `Only the standalone t3 can install itself. Use \`${script}\`, or Settings in the desktop app.`,
+      reason: windows
+        ? `Only the standalone t3 can install itself. The fork publishes no Windows build; see ${CLI_RELEASES_PAGE_URL}.`
+        : `Only the standalone t3 can install itself. Use \`curl -fsSL ${CLI_INSTALL_SCRIPT_URL} | sh\`, or Settings in the desktop app.`,
     });
   }
   const { executable, versionsDir, runtimeDir } = runtime.value;

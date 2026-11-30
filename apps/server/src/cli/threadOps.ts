@@ -156,7 +156,9 @@ const makeOrganizeCommand = (
           if (bulkFlags.dryRun) {
             if (flags.json) return yield* printJson(targets);
             for (const threadId of targets) {
-              yield* Console.log(`would ${action}  ${threadId}  ${titles.get(threadId) ?? ""}`);
+              yield* Console.log(
+                `would ${action}  ${threadId}  ${terminalSafe(titles.get(threadId) ?? "")}`,
+              );
             }
             return;
           }
@@ -167,7 +169,7 @@ const makeOrganizeCommand = (
           for (const result of results) {
             const suffix = result.deferred ? " when its turn ends" : "";
             yield* Console.log(
-              `${ORGANIZE_LABEL[action]}${suffix}  ${result.threadId}  ${titles.get(result.threadId) ?? ""}`.trimEnd(),
+              `${ORGANIZE_LABEL[action]}${suffix}  ${result.threadId}  ${terminalSafe(titles.get(result.threadId) ?? "")}`.trimEnd(),
             );
           }
         }),

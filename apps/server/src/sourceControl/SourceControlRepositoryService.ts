@@ -386,6 +386,15 @@ export const make = Effect.gen(function* () {
           detail,
           cause,
         });
+      // git-bare-clone takes the URL as its only argument and has no `--`, so an option-like or
+      // non-URL value must never reach it. A local repository is allowed by absolute path.
+      if (
+        cloneUrl.trim().startsWith("-") ||
+        (cloneUrlProtocol(cloneUrl) === null && !path.isAbsolute(cloneUrl))
+      )
+        return yield* fail(
+          "git-bare-clone needs an SSH or HTTPS repository URL, or an absolute local path.",
+        );
       if (name !== path.basename(destinationPath))
         return yield* fail(
           `git-bare-clone creates a folder named ${name}; choose that destination folder.`,

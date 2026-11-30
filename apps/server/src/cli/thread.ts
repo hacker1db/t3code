@@ -821,7 +821,7 @@ export const finishRun = Effect.fn("cli.thread.finishRun")(function* (
       ...(output === undefined ? {} : { output }),
     });
   } else if (reply !== null) {
-    yield* Console.log(reply);
+    yield* Console.log(terminalSafe(reply));
   }
   if (outcome.type === "needs_input") {
     return yield* new ThreadNeedsInputError({ threadId: input.threadId });
@@ -1076,8 +1076,8 @@ const threadListCommand = Command.make("list", {
         for (const thread of threads) {
           const columns = [thread.threadId, thread.status.padEnd(11)];
           if (flags.all)
-            columns.push((titles.get(thread.projectId) ?? thread.projectId).padEnd(20));
-          columns.push(`${thread.settled ? "· " : ""}${thread.title}`);
+            columns.push(terminalSafe(titles.get(thread.projectId) ?? thread.projectId).padEnd(20));
+          columns.push(`${thread.settled ? "· " : ""}${terminalSafe(thread.title)}`);
           yield* Console.log(columns.join("  "));
         }
       }),
@@ -1319,23 +1319,25 @@ const threadShowCommand = Command.make("show", {
           if (flags.json) {
             return yield* printJson({ thread, messages, error });
           }
-          yield* Console.log(thread.title);
+          yield* Console.log(terminalSafe(thread.title));
           yield* Console.log(
             [thread.threadId, thread.status, `${thread.providerInstanceId}/${thread.model}`].join(
               "  ",
             ),
           );
           if (thread.worktreePath !== null) {
-            yield* Console.log(`${thread.branch ?? "(no branch)"}  ${thread.worktreePath}`);
+            yield* Console.log(
+              terminalSafe(`${thread.branch ?? "(no branch)"}  ${thread.worktreePath}`),
+            );
           }
           if (thread.pendingRequestCount > 0) {
             yield* Console.log(`Waiting for ${thread.pendingRequestCount} answer(s).`);
           }
           if (error !== null) {
-            yield* Console.log(`Error: ${error}`);
+            yield* Console.log(`Error: ${terminalSafe(error)}`);
           }
           for (const entry of messages) {
-            yield* Console.log(`\n[${entry.role}]\n${entry.text}`);
+            yield* Console.log(`\n[${entry.role}]\n${terminalSafe(entry.text)}`);
           }
         }),
       );

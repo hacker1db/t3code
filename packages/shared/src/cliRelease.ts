@@ -7,6 +7,8 @@ import { compareSemverVersions } from "./semver.ts";
 // versions and database migrations differ from the fork's.
 const CLI_RELEASE_REPOSITORY = "hacker1db/t3code";
 export const CLI_RELEASES_PAGE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases`;
+/** The fork's install.sh; upstream's https://t3.codes/install.sh would install upstream's build. */
+export const CLI_INSTALL_SCRIPT_URL = `${CLI_RELEASES_PAGE_URL}/latest/download/install.sh`;
 export const CLI_RELEASE_CHECKSUMS_FILE = "SHA256SUMS";
 export const CLI_RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";
 

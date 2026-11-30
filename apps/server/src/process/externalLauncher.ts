@@ -566,6 +566,12 @@ const resolveEditorLaunch = Effect.fn("resolveEditorLaunch")(function* (
     if (collision) position = {};
   }
 
+  // hacker1db fork: open-file.sh takes FILE as a plain argument, so a target that is not an
+  // absolute path (such as `-x` or `+cmd`) could be read as an option or an nvim command.
+  if (editorDef.id === "nvimtmux" && !target.startsWith("/")) {
+    return yield* new ExternalLauncherUnsupportedTargetError({ editor: editorDef.id });
+  }
+
   if (editorDef.commands) {
     const resolved = yield* resolveEditorCommand(editorDef, env);
     if (Option.isNone(resolved)) {
