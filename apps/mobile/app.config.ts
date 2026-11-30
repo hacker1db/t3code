@@ -297,7 +297,7 @@ const config: ExpoConfig = {
     supportsTablet: true,
     requireFullScreen: process.env.T3_SHOWCASE_CAPTURE_BUILD === "1",
     bundleIdentifier: iosBundleIdentifier,
-    // TestFlight needs a new CFBundleVersion per upload; scripts/fork-mobile-testflight.sh sets it.
+    // TestFlight needs a new CFBundleVersion per upload; scripts/zerobit-mobile-testflight.sh sets it.
     ...(isForkBuild && repoEnv.T3CODE_MOBILE_BUILD_NUMBER
       ? { buildNumber: repoEnv.T3CODE_MOBILE_BUILD_NUMBER }
       : {}),
