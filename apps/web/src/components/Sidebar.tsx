@@ -801,11 +801,14 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
   }
   // Availability gates dragging only; sorting must stay consistent across clients.
   const sortedPinned = sortPinnedThreadsForSidebar(pinned);
-  const sortedActive = sortActiveBySend
-    ? sortWorkingThreadsBySend(active)
-    : workingShelfEnabled
-      ? sortInboxThreadsByReturn(active, inboxObservation.returnedAt)
-      : sortThreadsForSidebar(active);
+  // Working threads sink below idle ones (in each project folder too) and rise again when done.
+  const sortedActive = sinkWorkingThreads(
+    sortActiveBySend
+      ? sortWorkingThreadsBySend(active)
+      : workingShelfEnabled
+        ? sortInboxThreadsByReturn(active, inboxObservation.returnedAt)
+        : sortThreadsForSidebar(active),
+  );
   return {
     pinnedThreads:
       optimisticDrop?.section !== "pinned" || optimisticDrop.order === null
@@ -1005,6 +1008,14 @@ function checkThreadOperations(
     description: m(msg("This connection cannot change one or more selected threads.")),
   });
   return false;
+}
+
+/** Stable: idle and attention threads keep their order, working threads follow in theirs. */
+function sinkWorkingThreads<T extends EnvironmentThreadShell>(threads: readonly T[]): T[] {
+  const idle: T[] = [];
+  const working: T[] = [];
+  for (const thread of threads) (isThreadWorking(thread) ? working : idle).push(thread);
+  return working.length === 0 ? [...threads] : [...idle, ...working];
 }
 
 const SIDEBAR_DRAG_DISTANCE = 6;
