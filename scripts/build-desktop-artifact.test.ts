@@ -612,7 +612,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       const config = yield* createBuildConfig(
         "linux",
         "AppImage",
-        "0.0.37-h1db.1",
+        "0.0.37",
         false,
         false,
         undefined,

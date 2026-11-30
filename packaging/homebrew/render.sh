@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Renders the hacker1db/homebrew-tap cask and formula for one fork release.
+# Renders the hacker1db/homebrew-tap cask and formula for one Zerobit Code release.
 #
 #   packaging/homebrew/render.sh <version> <assets-dir> <output-dir>
 #
-# <assets-dir> holds that release's macOS DMGs (T3-Code-hacker1db-<version>-{arm64,x64}.dmg)
+# <assets-dir> holds that release's macOS DMGs (Zerobit-Code-<version>-{arm64,x64}.dmg)
 # and CLI archives (t3-<version>-{darwin-arm64,linux-x64,linux-arm64}.tar.gz). The result is
-# <output-dir>/Casks/t3-code-hacker1db.rb and <output-dir>/Formula/t3.rb, ready to copy into the
+# <output-dir>/Casks/zerobit-code.rb and <output-dir>/Formula/zerobit.rb, ready to copy into the
 # tap. .github/workflows/fork-release.yml runs this after publishing the GitHub Release.
 set -euo pipefail
 
@@ -19,8 +19,9 @@ assets="$2"
 output="$3"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-h1db\.[0-9]+$ ]]; then
-  echo "Fork versions look like <upstream>-h1db.<n>; got $version." >&2
+# Plain semver, as RELEASE_VERSION_PATTERN in packages/brand/src/index.ts.
+if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Zerobit Code versions are plain semver (0.1.0); got $version." >&2
   exit 1
 fi
 
@@ -37,8 +38,8 @@ sha256_of() {
   fi
 }
 
-dmg_arm64="$(sha256_of "T3-Code-hacker1db-${version}-arm64.dmg")"
-dmg_x64="$(sha256_of "T3-Code-hacker1db-${version}-x64.dmg")"
+dmg_arm64="$(sha256_of "Zerobit-Code-${version}-arm64.dmg")"
+dmg_x64="$(sha256_of "Zerobit-Code-${version}-x64.dmg")"
 cli_darwin_arm64="$(sha256_of "t3-${version}-darwin-arm64.tar.gz")"
 cli_linux_x64="$(sha256_of "t3-${version}-linux-x64.tar.gz")"
 cli_linux_arm64="$(sha256_of "t3-${version}-linux-arm64.tar.gz")"
@@ -59,6 +60,6 @@ render() {
 }
 
 mkdir -p "$output/Casks" "$output/Formula"
-render "$here/t3-code-hacker1db.rb.in" "$output/Casks/t3-code-hacker1db.rb"
-render "$here/t3.rb.in" "$output/Formula/t3.rb"
-echo "Rendered $output/Casks/t3-code-hacker1db.rb and $output/Formula/t3.rb for $version."
+render "$here/zerobit-code.rb.in" "$output/Casks/zerobit-code.rb"
+render "$here/zerobit.rb.in" "$output/Formula/zerobit.rb"
+echo "Rendered $output/Casks/zerobit-code.rb and $output/Formula/zerobit.rb for $version."

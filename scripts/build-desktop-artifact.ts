@@ -27,7 +27,12 @@ import {
   parseDesktopForkChannel,
   type DesktopForkChannel,
 } from "@t3tools/shared/forkIdentity";
-import { DEVELOPMENT_IDENTITY, LINUX_EXECUTABLE_NAME, LINUX_WM_CLASS } from "@t3tools/brand";
+import {
+  DEVELOPMENT_IDENTITY,
+  LINUX_EXECUTABLE_NAME,
+  LINUX_WM_CLASS,
+  RELEASE_REPOSITORY,
+} from "@t3tools/brand";
 import rootPackageJson from "../package.json" with { type: "json" };
 import desktopPackageJson from "../apps/desktop/package.json" with { type: "json" };
 import gnomeCaptureBundle from "../apps/desktop/gnome-extension/bundle.json" with { type: "json" };
@@ -80,8 +85,8 @@ const DesktopForkChannelConfig = Config.String(DESKTOP_FORK_CHANNEL_ENV).pipe(
   Config.withDefault(DEFAULT_DESKTOP_FORK_CHANNEL),
   Config.map(parseDesktopForkChannel),
 );
-/** The only repository a fork build's updater follows; upstream feeds carry other versions. */
-const FORK_UPDATE_REPOSITORY = "hacker1db/t3code";
+/** The only repository a Zerobit build's updater follows; upstream feeds carry other versions. */
+const FORK_UPDATE_REPOSITORY = RELEASE_REPOSITORY;
 const APPLE_TEAM_ID_PATTERN = /^[A-Z0-9]{10}$/u;
 
 const BuildPlatform = Schema.Literals(["mac", "linux", "win"]);

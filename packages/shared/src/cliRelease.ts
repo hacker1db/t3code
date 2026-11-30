@@ -1,11 +1,12 @@
+import { RELEASE_REPOSITORY } from "@t3tools/brand";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { compareSemverVersions } from "./semver.ts";
 
-// The hacker1db fork publishes its own CLI archives; never follow upstream's releases, whose
-// versions and database migrations differ from the fork's.
-const CLI_RELEASE_REPOSITORY = "hacker1db/t3code";
+// Zerobit Code publishes its own CLI archives; never follow upstream's releases, whose
+// versions and database migrations differ from Zerobit's.
+const CLI_RELEASE_REPOSITORY = RELEASE_REPOSITORY;
 export const CLI_RELEASES_PAGE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases`;
 /** The fork's install.sh; upstream's https://t3.codes/install.sh would install upstream's build. */
 export const CLI_INSTALL_SCRIPT_URL = `${CLI_RELEASES_PAGE_URL}/latest/download/install.sh`;
