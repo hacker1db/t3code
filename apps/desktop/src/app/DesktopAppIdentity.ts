@@ -7,7 +7,7 @@ import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 
-import { DEVELOPMENT_IDENTITY } from "@t3tools/brand";
+import { DEVELOPMENT_IDENTITY, UPSTREAM_ATTRIBUTION } from "@t3tools/brand";
 
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as DesktopAssets from "./DesktopAssets.ts";
@@ -105,6 +105,8 @@ export const make = Effect.gen(function* () {
       applicationName: environment.displayName,
       applicationVersion: environment.appVersion,
       version: Option.getOrElse(commitHash, () => "unknown"),
+      // T3 Code's MIT license asks for its notice; this is the app's About surface.
+      credits: UPSTREAM_ATTRIBUTION,
     });
 
     if (environment.platform === "win32") {

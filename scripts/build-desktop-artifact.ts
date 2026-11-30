@@ -1283,6 +1283,10 @@ function normalizePasskeyRpDomain(value: string): string {
   return parsed.hostname;
 }
 
+// The provisioning profile and keychain group must name the bundle this build signs.
+const resolveForkAppId = (env: Readonly<Record<string, string | undefined>>) =>
+  desktopForkIdentity(parseDesktopForkChannel(env[DESKTOP_FORK_CHANNEL_ENV])).appId;
+
 export function resolveMacPasskeySigningConfiguration(
   env: Readonly<Record<string, string | undefined>>,
 ): MacPasskeySigningConfiguration {
@@ -1302,8 +1306,9 @@ export function resolveMacPasskeySigningConfiguration(
     rpDomains = configuredRpDomains.split(",").map(normalizePasskeyRpDomain);
   } else {
     const publishableKey = env.T3CODE_CLERK_PUBLISHABLE_KEY?.trim();
+    // Zerobit Code has no Clerk, so without configured domains the app claims none.
     if (!publishableKey) {
-      throw new MissingMacPasskeyDomainConfigurationError();
+      return { appId: resolveForkAppId(env), teamId, rpDomains: [], provisioningProfilePath };
     }
     let hostname: string;
     try {
@@ -1320,8 +1325,7 @@ export function resolveMacPasskeySigningConfiguration(
   }
 
   return {
-    // The provisioning profile and keychain group must name the bundle this build signs.
-    appId: desktopForkIdentity(parseDesktopForkChannel(env[DESKTOP_FORK_CHANNEL_ENV])).appId,
+    appId: resolveForkAppId(env),
     teamId,
     rpDomains: uniqueRpDomains,
     provisioningProfilePath,
@@ -3020,6 +3024,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       fpm: [
         `${path.join(repoRoot, "apps/desktop/resources/linux/dev.hacker1db.zerobitcode.metainfo.xml")}=/usr/share/metainfo/dev.hacker1db.zerobitcode.metainfo.xml`,
         `${path.join(repoRoot, "LICENSE")}=/usr/share/doc/${LINUX_EXECUTABLE_NAME}/copyright`,
+        `${path.join(repoRoot, "NOTICE")}=/usr/share/doc/${LINUX_EXECUTABLE_NAME}/NOTICE`,
       ],
       // Debian 13 and Ubuntu 24.04 use 64-bit-time names; retain old-name fallbacks.
       depends: [
