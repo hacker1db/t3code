@@ -6,7 +6,7 @@
 #
 #   scripts/fork-disable-upstream-workflows.sh [--dry-run]
 #
-# Keeps the fork's own workflows and release-desktop.yml, which fork-release.yml calls.
+# Keeps the fork's release, CI, and PR moderation workflows.
 set -euo pipefail
 
 repo="${GH_REPO:-hacker1db/t3code}"
@@ -17,6 +17,10 @@ keep=(
   fork-release.yml
   fork-sync-upstream.yml
   release-desktop.yml
+  ci.yml
+  mobile-fingerprint-check.yml
+  agent-context-budget.yml
+  pr-vouch.yml
 )
 
 command -v gh >/dev/null 2>&1 || {

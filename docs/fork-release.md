@@ -232,10 +232,11 @@ scripts/fork-disable-upstream-workflows.sh --dry-run
 scripts/fork-disable-upstream-workflows.sh
 ```
 
-It keeps `fork-release.yml`, `fork-sync-upstream.yml`, and `release-desktop.yml`
-(which `fork-release.yml` calls). The fork uses GitHub-hosted runners for CI and the mobile fingerprint check.
-`release-desktop.yml` also supports `fork_channel`, `timeout_minutes`, and
-`signing_environment` inputs, which default to upstream behavior.
+It keeps the fork release and upstream sync workflows, plus CI, the mobile fingerprint
+check, the agent context budget check, and PR Vouch. CI and the mobile fingerprint check
+use GitHub-hosted runners on the fork. PR Vouch evaluates GitHub permissions and the
+default branch's trust list through GitHub's API. `release-desktop.yml` supports the
+`fork_channel`, `timeout_minutes`, and `signing_environment` inputs.
 
 ### 4. Lock down the repository
 
