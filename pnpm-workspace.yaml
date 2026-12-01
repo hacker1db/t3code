@@ -83,6 +83,8 @@ catalog:
   undici: 8.12.4
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vite-plus: 1.8.0
+  # Lua 5.4 compiled to WASM for ~/.config/zerobit-code/init.lua; see packages/fork-config.
+  wasmoon: 1.16.0
   ws: 8.22.0
   yaml: ^2.9.0
   # Markdown pipeline: the server counts find matches with the same parser the
