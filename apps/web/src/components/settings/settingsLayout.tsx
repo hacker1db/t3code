@@ -33,6 +33,7 @@ import {
   scopedSettingsSource,
 } from "./scopedSettings";
 import { useClearProjectOverrides, useClearScopedSettings } from "./useScopedSettings";
+import { LuaConfigBadge, LuaConfigBanner, useLuaConfigRow } from "./LuaConfigProvenance";
 import {
   SettingInheritance,
   type SettingInheritanceState,
@@ -376,6 +377,7 @@ export function SettingsRow({
               policy !== undefined &&
               lockablePaths.some((path) => isManagedSettingPath(policy, path)),
           )?.organization;
+  const luaConfigRow = useLuaConfigRow(settingKeys);
   const clearOverrides = useClearScopedSettings();
   const clearProjectOverrides = useClearProjectOverrides();
   const isProjectScope =
@@ -462,19 +464,21 @@ export function SettingsRow({
       ? inertControl(managed)
       : managedBy !== undefined && control
         ? inertControl(gt("Managed by {organization}.", { organization: managedBy }))
-        : unavailable && control
-          ? inertControl(
-              !canWriteSettings
-                ? lackingPermissionMessage()
-                : context
-                  ? gt("Reconnect the selected environment to change this setting.")
-                  : PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE,
-            )
-          : environmentWide && control
-            ? inertControl(gt("Environment-wide setting. Select an environment to change it."))
-            : deviceReadOnly && control
-              ? inertControl(gt("Saved on this device. Select All projects to change it."))
-              : control;
+        : luaConfigRow?.source === "locked" && control
+          ? inertControl(gt("Locked by init.lua. Edit it there."))
+          : unavailable && control
+            ? inertControl(
+                !canWriteSettings
+                  ? lackingPermissionMessage()
+                  : context
+                    ? gt("Reconnect the selected environment to change this setting.")
+                    : PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE,
+              )
+            : environmentWide && control
+              ? inertControl(gt("Environment-wide setting. Select an environment to change it."))
+              : deviceReadOnly && control
+                ? inertControl(gt("Saved on this device. Select All projects to change it."))
+                : control;
   const customized =
     context !== null &&
     settingKeys.some((key) =>
@@ -554,6 +558,7 @@ export function SettingsRow({
             <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
               {renderedReset}
             </span>
+            {luaConfigRow ? <LuaConfigBadge row={luaConfigRow} /> : null}
           </div>
           {description ? (
             <p className="max-w-2xl text-pretty text-xs leading-normal text-muted-foreground">
@@ -660,6 +665,7 @@ export function SettingsPageContainer({
       >
         <WorkspacePageContainer width={width} className={cn("gap-8", className)}>
           <SettingsScopeSentence />
+          <LuaConfigBanner />
           {children}
         </WorkspacePageContainer>
       </div>

@@ -13,6 +13,8 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import type { ServerLuaConfig } from "@t3tools/contracts";
+
 import * as ServerConfig from "./config.ts";
 
 export class LuaConfigWriteError extends Schema.TaggedError<LuaConfigWriteError>()(
@@ -65,6 +67,60 @@ const toWriteError = (cause: unknown) =>
         : undefined,
     cause,
   });
+
+const SECTION_TO_SETTINGS_KEY: Readonly<Record<string, string>> = {
+  theme: "defaultTheme",
+  appearance: "defaultAppearance",
+  providers: "providerInstances",
+};
+
+/** `server.x` → `x`, `theme` → `defaultTheme`; client and other sections are not server keys. */
+function settingsKeyOf(path: string): string | undefined {
+  if (path.startsWith("server.")) return path.slice("server.".length);
+  return SECTION_TO_SETTINGS_KEY[path];
+}
+
+/** What Settings needs to badge rows; undefined when there is no init.lua. */
+export function summarizeForClients(state: LuaConfigState): ServerLuaConfig | undefined {
+  if (state.status === "absent") return undefined;
+  const settings: Record<string, ServerLuaConfig["settings"][string]> = {};
+  const locations: Record<string, ServerLuaConfig["locations"][string]> = {};
+  const initValues: Record<string, unknown> = {};
+  for (const [path, source] of Object.entries(state.effective?.provenance ?? {})) {
+    const key = settingsKeyOf(path);
+    if (key !== undefined) settings[key] = source;
+  }
+  for (const [path, location] of Object.entries(state.snapshot?.locations ?? {})) {
+    const key = settingsKeyOf(path);
+    if (key === undefined) continue;
+    locations[key] =
+      location.line === undefined
+        ? { file: location.file }
+        : { file: location.file, line: location.line };
+    const [section, field] = path.split(/\.(.*)/s);
+    const value = state.snapshot?.sections[section as keyof typeof state.snapshot.sections];
+    initValues[key] =
+      field === undefined
+        ? value
+        : value !== null && typeof value === "object"
+          ? (value as Record<string, unknown>)[field]
+          : undefined;
+  }
+  return {
+    status: state.status,
+    entryFile: state.location.entryFile,
+    settings,
+    locations,
+    initValues,
+    diagnostics: state.diagnostics.map((diagnostic) => ({
+      severity: diagnostic.severity,
+      message: diagnostic.message,
+      ...(diagnostic.path === undefined ? {} : { path: diagnostic.path }),
+      ...(diagnostic.file === undefined ? {} : { file: diagnostic.file }),
+      ...(diagnostic.line === undefined ? {} : { line: diagnostic.line }),
+    })),
+  };
+}
 
 export const makeFromController = (controller: LuaConfigController) =>
   LuaConfig.of({

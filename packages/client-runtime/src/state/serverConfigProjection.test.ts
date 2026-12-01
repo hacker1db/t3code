@@ -81,6 +81,47 @@ describe("applyServerConfigProjection settingsUpdated", () => {
   });
 });
 
+describe("applyServerConfigProjection luaConfig", () => {
+  const luaConfig = {
+    status: "loaded" as const,
+    entryFile: "/home/u/.config/zerobit-code/init.lua",
+    settings: { defaultAutoPull: "init.lua" as const },
+    locations: { defaultAutoPull: { file: "/home/u/.config/zerobit-code/init.lua", line: 3 } },
+    initValues: { defaultAutoPull: true },
+    diagnostics: [],
+  };
+  const settings = decodeSettings(encodeSettings(DEFAULT_SERVER_SETTINGS));
+  const current = (withLua: boolean) =>
+    Option.some({
+      config: { settings, ...(withLua ? { luaConfig } : {}) } as unknown as ServerConfig,
+      latestEvent: {} as ServerConfigStreamEvent,
+      source: "live" as const,
+    });
+
+  it("takes init.lua provenance from settings updates and drops it when init.lua goes away", () => {
+    const added = applyServerConfigProjection(current(false), {
+      type: "settingsUpdated",
+      payload: { settings, luaConfig },
+    } as unknown as ServerConfigStreamEvent);
+    expect(Option.getOrThrow(added).config.luaConfig).toEqual(luaConfig);
+
+    const removed = applyServerConfigProjection(current(true), {
+      type: "settingsUpdated",
+      payload: { settings },
+    } as ServerConfigStreamEvent);
+    expect(Option.getOrThrow(removed).config.luaConfig).toBeUndefined();
+  });
+
+  it("keeps the config object when settings and init.lua state repeat", () => {
+    const before = current(true);
+    const next = applyServerConfigProjection(before, {
+      type: "settingsUpdated",
+      payload: { settings, luaConfig: structuredClone(luaConfig) },
+    } as unknown as ServerConfigStreamEvent);
+    expect(Option.getOrThrow(next).config).toBe(Option.getOrThrow(before).config);
+  });
+});
+
 describe("applyServerConfigProjection provider catalogs", () => {
   const provider = (fields: Record<string, unknown>) =>
     ({

@@ -207,6 +207,7 @@ import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as ManagedProviders from "./policy/managedProviders.ts";
 import * as ServerSettings from "./serverSettings.ts";
+import * as LuaConfig from "./luaConfig.ts";
 import { invalidateSettingsSecrets } from "./sourceControl/sourceControlHostSecrets.ts";
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
@@ -1613,6 +1614,11 @@ export const layerWsRpc = (
       const storageCleanup = yield* StorageCleanup.StorageCleanup;
       const databaseStorage = yield* DatabaseStorage.DatabaseStorage;
       const serverSettings = yield* ServerSettings.ServerSettingsService;
+      const luaConfig = yield* Effect.serviceOption(LuaConfig.LuaConfig);
+      const currentLuaConfig = () =>
+        Option.isSome(luaConfig)
+          ? LuaConfig.summarizeForClients(luaConfig.value.currentUnsafe())
+          : undefined;
       const hostEnvironment = yield* HostProcess.Environment;
       const secretResolver = yield* SecretResolver.SecretResolver;
       const peerLinks = yield* PeerLinks.PeerLinks;
@@ -1982,6 +1988,9 @@ export const layerWsRpc = (
           ...(serverSettings.managedPolicy === undefined
             ? {}
             : { managedPolicy: serverSettings.managedPolicy }),
+          ...((luaSummary) => (luaSummary === undefined ? {} : { luaConfig: luaSummary }))(
+            currentLuaConfig(),
+          ),
           shellResumeCompletionMarker: true,
           shellThreadFamilies: true,
           threadLinkMetadata: true,
@@ -3739,11 +3748,15 @@ export const layerWsRpc = (
                 Stream.map((settings) =>
                   ServerSettings.redactServerSettingsForClient(settings, settingsClient),
                 ),
-                Stream.map((settings) => ({
-                  version: 1 as const,
-                  type: "settingsUpdated" as const,
-                  payload: { settings },
-                })),
+                Stream.map((settings) => {
+                  const luaSummary = currentLuaConfig();
+                  return {
+                    version: 1 as const,
+                    type: "settingsUpdated" as const,
+                    payload:
+                      luaSummary === undefined ? { settings } : { settings, luaConfig: luaSummary },
+                  };
+                }),
               );
 
               const liveUpdates = Stream.merge(

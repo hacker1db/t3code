@@ -51,6 +51,38 @@ export type ServerConfigIssue = typeof ServerConfigIssue.Type;
 
 const ServerConfigIssues = ForwardCompatibleArray(ServerConfigIssue);
 
+/** Which layer of the Lua config supplies a setting, for the Settings badges. */
+export const LuaConfigSettingSource = Schema.Literals(["init.lua", "overrides.lua", "locked"]);
+export type LuaConfigSettingSource = typeof LuaConfigSettingSource.Type;
+
+export const ServerLuaConfigDiagnostic = Schema.Struct({
+  severity: Schema.Literals(["error", "warning"]),
+  message: Schema.String,
+  path: Schema.optionalKey(Schema.String),
+  file: Schema.optionalKey(Schema.String),
+  line: Schema.optionalKey(Schema.Number),
+});
+export type ServerLuaConfigDiagnostic = typeof ServerLuaConfigDiagnostic.Type;
+
+/**
+ * The environment's init.lua, when it has one. Keys of `settings`, `locations` and `initValues`
+ * are ServerSettings keys; `status: "error"` means the last edit failed and the previous config
+ * is still in effect.
+ */
+export const ServerLuaConfig = Schema.Struct({
+  status: Schema.Literals(["loaded", "error"]),
+  entryFile: Schema.String,
+  settings: Schema.Record(Schema.String, LuaConfigSettingSource),
+  locations: Schema.Record(
+    Schema.String,
+    Schema.Struct({ file: Schema.String, line: Schema.optionalKey(Schema.Number) }),
+  ),
+  /** init.lua's own value per key, so Reset can drop the app's override. */
+  initValues: Schema.Record(Schema.String, Schema.Unknown),
+  diagnostics: ForwardCompatibleArray(ServerLuaConfigDiagnostic),
+});
+export type ServerLuaConfig = typeof ServerLuaConfig.Type;
+
 export const ServerProviderState = Schema.Literals(["ready", "warning", "error", "disabled"]);
 export type ServerProviderState = typeof ServerProviderState.Type;
 
@@ -774,6 +806,8 @@ export const ServerConfig = Schema.Struct({
   settings: ServerSettings,
   /** Present when an administrator's policy file manages this environment. */
   managedPolicy: Schema.optionalKey(ManagedPolicySummary),
+  /** Present when the environment is configured by init.lua. */
+  luaConfig: Schema.optionalKey(ServerLuaConfig),
   shellResumeCompletionMarker: Schema.optionalKey(Schema.Boolean),
   /**
    * The shell can leave idle subagent children out of snapshots (`omitIdleSubagents`), and
@@ -890,6 +924,8 @@ export type ServerConfigProviderStatusDeltasPayload =
 
 export const ServerConfigSettingsUpdatedPayload = Schema.Struct({
   settings: ServerSettings,
+  /** Sent by servers with init.lua support; absent means the environment has no init.lua. */
+  luaConfig: Schema.optionalKey(ServerLuaConfig),
 });
 export type ServerConfigSettingsUpdatedPayload = typeof ServerConfigSettingsUpdatedPayload.Type;
 

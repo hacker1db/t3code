@@ -177,6 +177,20 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
       ),
     );
 
+    it.effect("summarizes init.lua provenance for Settings badges", () =>
+      Effect.gen(function* () {
+        const service = yield* ServerSettingsModule.ServerSettingsService;
+        yield* service.updateSettings({ defaultAutoPull: false });
+        const summary = LuaConfig.summarizeForClients((yield* LuaConfig.LuaConfig).currentUnsafe());
+        assert.strictEqual(summary?.settings.defaultAutoPull, "overrides.lua");
+        assert.strictEqual(summary?.settings.newWorktreesStartFromOrigin, "locked");
+        assert.strictEqual(summary?.settings.defaultTheme, "init.lua");
+        assert.strictEqual(summary?.settings.providerInstances, "init.lua");
+        assert.strictEqual(summary?.initValues.defaultAutoPull, true);
+        assert.strictEqual(summary?.locations.defaultAutoPull?.line, 3);
+      }).pipe(Effect.provide(layerSettings(INIT))),
+    );
+
     it.effect("loads provider instances from init.lua", () =>
       Effect.gen(function* () {
         const service = yield* ServerSettingsModule.ServerSettingsService;

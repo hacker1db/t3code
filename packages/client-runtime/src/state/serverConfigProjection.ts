@@ -170,11 +170,20 @@ export function applyServerConfigProjection(
     case "settingsUpdated":
       return Option.map(current, (projection) => {
         const settings = reuseUnchanged(projection.config.settings, event.payload.settings);
+        const { luaConfig: previousLuaConfig, ...withoutLuaConfig } = projection.config;
+        const luaConfig =
+          event.payload.luaConfig === undefined
+            ? undefined
+            : reuseUnchanged(previousLuaConfig, event.payload.luaConfig);
         return {
           config:
-            settings === projection.config.settings
+            settings === projection.config.settings && luaConfig === previousLuaConfig
               ? projection.config
-              : { ...projection.config, settings },
+              : {
+                  ...withoutLuaConfig,
+                  settings,
+                  ...(luaConfig === undefined ? {} : { luaConfig }),
+                },
           latestEvent: event,
           source: "live",
         };
