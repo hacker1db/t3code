@@ -21,6 +21,7 @@ import { DatabaseMaintenance } from "../persistence/DatabaseMaintenance.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { acquireServerOwnership } from "../serverOwnership.ts";
 import { makePersistedServerRuntimeState } from "../serverRuntimeState.ts";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 // An empty home, so no boot service unit installed on this machine is read.
 const layerHost = Layer.mergeAll(
@@ -162,7 +163,7 @@ it.effect(
       ).pipe(Effect.flip);
       assert.equal(
         refused.message,
-        `Stop T3 Code server process ${state.pid}, which the background service did not start, before repairing the database.`,
+        `Stop ${PRODUCT_NAME} server process ${state.pid}, which the background service did not start, before repairing the database.`,
       );
       assert.deepEqual(calls, ["pause", "resume"]);
     }).pipe(Effect.provide(layerHost)),

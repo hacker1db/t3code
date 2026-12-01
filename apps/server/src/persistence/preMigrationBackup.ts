@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { BUILD_MIGRATION_HEAD, recordedMigrations } from "./databaseMigrationHead.ts";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 /**
  * Before migrating an existing database forward, copy it and its settings to
@@ -118,7 +119,7 @@ async function backupDatabaseBeforeMigration(input: {
         `Backup taken before migrating ${input.dbPath}`,
         `from schema migration ${fromMigration} to ${toMigration}.`,
         "",
-        "To roll back: quit every T3 Code app and server using this home, then",
+        `To roll back: quit every ${PRODUCT_NAME} app and server using this home, then`,
         `  mv ${input.dbPath} ${input.dbPath}.migrated (and its -wal and -shm files)`,
         `  cp ${NodePath.join(directory, NodePath.basename(input.dbPath))} ${input.dbPath}`,
         `and copy back any of: ${copied.join(", ") || "(no settings files were present)"}.`,

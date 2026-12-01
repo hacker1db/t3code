@@ -5,6 +5,8 @@
  */
 
 export const PRODUCT_NAME = "Zerobit Code";
+/** Stands in for upstream's bare "T3" in copy such as "Zerobit home" and "Zerobit thread". */
+export const PRODUCT_SHORT_NAME = "Zerobit";
 
 /** Shown in About surfaces and release notes. T3 Code's MIT license requires the notice. */
 export const UPSTREAM_PRODUCT_NAME = "T3 Code";
@@ -171,6 +173,16 @@ export const MANAGED_POLICY = {
   macosDomain: BRAND_CHANNELS.stable.appId,
   windowsRegistrySubkey: "SOFTWARE\\Policies\\hacker1db\\ZerobitCode",
 } as const;
+
+/**
+ * Repository folder of Zerobit's app icons, favicons and Icon Composer projects, with a `prod`,
+ * `nightly` and `dev` folder. scripts/lib/brand-assets.ts builds every icon path from it, so
+ * desktop, web and fork mobile builds ship this art instead of stock T3 Code's `assets/prod`.
+ */
+export const BRAND_ASSET_DIRECTORY = "assets/zerobit";
+
+/** Vim keys in the composer and file viewers start on in Zerobit Code; stock T3 Code has no vim mode. */
+export const DEFAULT_COMPOSER_VIM_MODE = true;
 
 /** Linux window class of packaged builds; Electron derives it from the desktop entry name. */
 export const LINUX_WM_CLASS = "dev.hacker1db.ZerobitCode";

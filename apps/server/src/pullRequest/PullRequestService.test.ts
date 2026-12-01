@@ -41,6 +41,7 @@ import * as PullRequestProviderRegistry from "./PullRequestProviderRegistry.ts";
 import * as PullRequestService from "./PullRequestService.ts";
 import * as PullRequestReadCache from "./PullRequestReadCache.ts";
 import { resolveTarget } from "./pullRequestTarget.ts";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 function project(input: {
   readonly id: string;
@@ -2719,7 +2720,7 @@ it.effect.each([
       expect(error).toMatchObject({
         _tag: "PullRequestUnavailableError",
         reason: "repository-without-project",
-        message: `${repository} is not a project in T3 Code. Add it as a project to read its change requests.`,
+        message: `${repository} is not a project in ${PRODUCT_NAME}. Add it as a project to read its change requests.`,
       });
     }
   }),

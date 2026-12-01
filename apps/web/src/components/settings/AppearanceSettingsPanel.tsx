@@ -410,6 +410,35 @@ export function AppearanceSettingsPanel() {
             />
           }
         />
+        {window.desktopBridge?.nowPlaying ? (
+          <SettingsRow
+            {...searchableSetting("title-bar-now-playing")}
+            description={gt(
+              "Show the playing track in the title bar. Click it to play or pause, right-click for the next track.",
+            )}
+            resetAction={
+              settings.titleBarNowPlaying !== DEFAULT_UNIFIED_SETTINGS.titleBarNowPlaying ? (
+                <SettingResetButton
+                  ariaLabel={gt("Reset now playing to default")}
+                  onClick={() =>
+                    updateSettings({
+                      titleBarNowPlaying: DEFAULT_UNIFIED_SETTINGS.titleBarNowPlaying,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.titleBarNowPlaying}
+                onCheckedChange={(checked) =>
+                  updateSettings({ titleBarNowPlaying: Boolean(checked) })
+                }
+                aria-label={gt("Show now playing in the title bar")}
+              />
+            }
+          />
+        ) : null}
         <AdvancedSettings
           targetIds={[
             searchableSetting("panel-animations").id,

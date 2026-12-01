@@ -16,6 +16,7 @@ import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 export type SettingsPath =
   | "/settings/projects"
@@ -440,6 +441,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "panel-animations",
     title: msg("Panel animations"),
     to: "/settings/appearance",
+  },
+  {
+    id: "title-bar-now-playing",
+    title: msg("Show now playing in the title bar"),
+    to: "/settings/appearance",
+    searchTerms: [msg("music song track spotify media player tunes album art play pause")],
+    desktopOnly: true,
   },
   {
     id: "environment-identification",
@@ -870,6 +878,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("composer rich text tiptap bold italic markdown styled wysiwyg")],
   },
   {
+    id: "composer-vim-mode",
+    title: msg("Vim mode"),
+    to: "/settings/chat",
+    searchTerms: [msg("vim vi neovim modal normal insert visual keys hjkl composer viewer diff")],
+  },
+  {
     id: "send-shortcut",
     title: msg("Send shortcut"),
     to: "/settings/chat",
@@ -1278,7 +1292,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "pull-request-links-open-in-app",
-    title: msg("Open pull requests in T3 Code"),
+    title: msg("Open pull requests in {productName}", { productName: PRODUCT_NAME }),
     to: "/settings/diffs",
     searchTerms: [
       `pr commit links ${SOURCE_CONTROL_HOST_LABELS} browser external click default pull request view panel`,

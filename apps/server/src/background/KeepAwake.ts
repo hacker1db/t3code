@@ -17,6 +17,7 @@ import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore
 import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
 import { forkParked } from "../serverActivation.ts";
 import * as Settings from "../serverSettings.ts";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 // Bridges gaps between back-to-back runs, so a long-idle machine does not sleep mid-queue.
 const RELEASE_GRACE = Duration.seconds(60);
@@ -66,7 +67,7 @@ export function inhibitorCommand(
         command: "systemd-inhibit",
         args: [
           "--what=sleep",
-          "--who=T3 Code",
+          `--who=${PRODUCT_NAME}`,
           "--why=Agents are working",
           "--mode=block",
           // systemd-inhibit starts this only after logind grants the lock.

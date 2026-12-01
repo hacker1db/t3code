@@ -281,6 +281,12 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   openSystemSettings: (pane: string) =>
     ipcRenderer.invoke(IpcChannels.OPEN_SYSTEM_SETTINGS_CHANNEL, pane),
   probeRemoteEditors: () => ipcRenderer.invoke(IpcChannels.PROBE_REMOTE_EDITORS_CHANNEL, undefined),
+  listOpenWithApplications: (path) =>
+    ipcRenderer.invoke(IpcChannels.LIST_OPEN_WITH_APPLICATIONS_CHANNEL, { path }),
+  openPathWithApplication: (input) =>
+    ipcRenderer.invoke(IpcChannels.OPEN_PATH_WITH_APPLICATION_CHANNEL, input),
+  chooseOpenWithApplication: (path) =>
+    ipcRenderer.invoke(IpcChannels.CHOOSE_OPEN_WITH_APPLICATION_CHANNEL, { path }),
   pasteAsText: () => ipcRenderer.invoke(IpcChannels.PASTE_AS_TEXT_CHANNEL, undefined),
   onMenuAction: (listener) => {
     const wrappedListener = (_event: Electron.IpcRendererEvent, action: unknown) => {
@@ -362,6 +368,13 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     return () => {
       ipcRenderer.removeListener(IpcChannels.UPDATE_STATE_CHANNEL, wrappedListener);
     };
+  },
+  nowPlaying: {
+    read: (knownArtworkKey) =>
+      ipcRenderer.invoke(IpcChannels.NOW_PLAYING_READ_CHANNEL, { knownArtworkKey }),
+    togglePlayPause: () =>
+      ipcRenderer.invoke(IpcChannels.NOW_PLAYING_CONTROL_CHANNEL, { action: "toggle-play-pause" }),
+    next: () => ipcRenderer.invoke(IpcChannels.NOW_PLAYING_CONTROL_CHANNEL, { action: "next" }),
   },
   webLinks: {
     setReady: (ready) => ipcRenderer.invoke(IpcChannels.WEB_LINK_READY_CHANNEL, ready),

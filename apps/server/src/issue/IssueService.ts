@@ -60,6 +60,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import * as IssueTrackerRegistry from "./IssueTrackerRegistry.ts";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 const DEFAULT_LIST_LIMIT = 50;
 const SCOPE_CONCURRENCY = 4;
@@ -958,7 +959,7 @@ const make = Effect.gen(function* () {
         if (found === null) {
           return yield* new IssueOperationError({
             operation: "resolveUrl",
-            detail: `No project in T3 Code is on ${link.host}. Add any ${link.host} project to read its issues.`,
+            detail: `No project in ${PRODUCT_NAME} is on ${link.host}. Add any ${link.host} project to read its issues.`,
           });
         }
         return found.resolved;

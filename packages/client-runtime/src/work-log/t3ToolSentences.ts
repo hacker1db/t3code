@@ -1,4 +1,5 @@
 import { msg } from "gt-i18n";
+import { PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 /**
  * Whole sentences for each T3 MCP tool row, keyed by the tool's labels from
@@ -245,7 +246,8 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     "Create\nCreating\nCreated\nT3 threads",
     {
       detail: msg(
-        "{status, select, inProgress {Creating T3 threads} completed {Created T3 threads} failed {Failed to create T3 threads} declined {Declined to create T3 threads} stopped {Stopped creating T3 threads} other {Creating T3 threads}}",
+        "{status, select, inProgress {Creating {productShortName} threads} completed {Created {productShortName} threads} failed {Failed to create {productShortName} threads} declined {Declined to create {productShortName} threads} stopped {Stopped creating {productShortName} threads} other {Creating {productShortName} threads}}",
+        { productShortName: PRODUCT_SHORT_NAME },
       ),
     },
   ],
@@ -253,7 +255,8 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     "Start\nStarting\nStarted\na T3 thread",
     {
       detail: msg(
-        "{status, select, inProgress {Starting a T3 thread} completed {Started a T3 thread} failed {Failed to start a T3 thread} declined {Declined to start a T3 thread} stopped {Stopped starting a T3 thread} other {Starting a T3 thread}}",
+        "{status, select, inProgress {Starting a {productShortName} thread} completed {Started a {productShortName} thread} failed {Failed to start a {productShortName} thread} declined {Declined to start a {productShortName} thread} stopped {Stopped starting a {productShortName} thread} other {Starting a {productShortName} thread}}",
+        { productShortName: PRODUCT_SHORT_NAME },
       ),
     },
   ],
@@ -261,7 +264,8 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     "List\nListing\nListed\nT3 threads",
     {
       detail: msg(
-        "{status, select, inProgress {Listing T3 threads} completed {Listed T3 threads} failed {Failed to list T3 threads} declined {Declined to list T3 threads} stopped {Stopped listing T3 threads} other {Listing T3 threads}}",
+        "{status, select, inProgress {Listing {productShortName} threads} completed {Listed {productShortName} threads} failed {Failed to list {productShortName} threads} declined {Declined to list {productShortName} threads} stopped {Stopped listing {productShortName} threads} other {Listing {productShortName} threads}}",
+        { productShortName: PRODUCT_SHORT_NAME },
       ),
     },
   ],
@@ -269,7 +273,8 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     "Read\nReading\nRead\na T3 thread",
     {
       detail: msg(
-        "{status, select, inProgress {Reading a T3 thread} completed {Read a T3 thread} failed {Failed to read a T3 thread} declined {Declined to read a T3 thread} stopped {Stopped reading a T3 thread} other {Reading a T3 thread}}",
+        "{status, select, inProgress {Reading a {productShortName} thread} completed {Read a {productShortName} thread} failed {Failed to read a {productShortName} thread} declined {Declined to read a {productShortName} thread} stopped {Stopped reading a {productShortName} thread} other {Reading a {productShortName} thread}}",
+        { productShortName: PRODUCT_SHORT_NAME },
       ),
     },
   ],
@@ -277,7 +282,8 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     "Send\nSending\nSent\nto a T3 thread",
     {
       detail: msg(
-        "{status, select, inProgress {Sending to a T3 thread} completed {Sent to a T3 thread} failed {Failed to send to a T3 thread} declined {Declined to send to a T3 thread} stopped {Stopped sending to a T3 thread} other {Sending to a T3 thread}}",
+        "{status, select, inProgress {Sending to a {productShortName} thread} completed {Sent to a {productShortName} thread} failed {Failed to send to a {productShortName} thread} declined {Declined to send to a {productShortName} thread} stopped {Stopped sending to a {productShortName} thread} other {Sending to a {productShortName} thread}}",
+        { productShortName: PRODUCT_SHORT_NAME },
       ),
     },
   ],
@@ -285,7 +291,8 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     "Wait\nWaiting\nWaited\nfor a T3 thread",
     {
       detail: msg(
-        "{status, select, inProgress {Waiting for a T3 thread} completed {Waited for a T3 thread} failed {Failed to wait for a T3 thread} declined {Declined to wait for a T3 thread} stopped {Stopped waiting for a T3 thread} other {Waiting for a T3 thread}}",
+        "{status, select, inProgress {Waiting for a {productShortName} thread} completed {Waited for a {productShortName} thread} failed {Failed to wait for a {productShortName} thread} declined {Declined to wait for a {productShortName} thread} stopped {Stopped waiting for a {productShortName} thread} other {Waiting for a {productShortName} thread}}",
+        { productShortName: PRODUCT_SHORT_NAME },
       ),
     },
   ],
@@ -309,7 +316,8 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     "Interrupt\nInterrupting\nRequested an interrupt of\na T3 thread",
     {
       detail: msg(
-        "{status, select, inProgress {Interrupting a T3 thread} completed {Requested an interrupt of a T3 thread} failed {Failed to interrupt a T3 thread} declined {Declined to interrupt a T3 thread} stopped {Stopped interrupting a T3 thread} other {Interrupting a T3 thread}}",
+        "{status, select, inProgress {Interrupting a {productShortName} thread} completed {Requested an interrupt of a {productShortName} thread} failed {Failed to interrupt a {productShortName} thread} declined {Declined to interrupt a {productShortName} thread} stopped {Stopped interrupting a {productShortName} thread} other {Interrupting a {productShortName} thread}}",
+        { productShortName: PRODUCT_SHORT_NAME },
       ),
     },
   ],
@@ -685,7 +693,8 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     "Update\nUpdating\nUpdated\nT3 thread metadata",
     {
       detail: msg(
-        "{status, select, inProgress {Updating T3 thread metadata} completed {Updated T3 thread metadata} failed {Failed to update T3 thread metadata} declined {Declined to update T3 thread metadata} stopped {Stopped updating T3 thread metadata} other {Updating T3 thread metadata}}",
+        "{status, select, inProgress {Updating {productShortName} thread metadata} completed {Updated {productShortName} thread metadata} failed {Failed to update {productShortName} thread metadata} declined {Declined to update {productShortName} thread metadata} stopped {Stopped updating {productShortName} thread metadata} other {Updating {productShortName} thread metadata}}",
+        { productShortName: PRODUCT_SHORT_NAME },
       ),
     },
   ],

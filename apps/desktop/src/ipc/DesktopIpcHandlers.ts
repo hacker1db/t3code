@@ -85,6 +85,8 @@ import {
 import * as PreviewIpc from "./methods/preview.ts";
 import * as AppActivationIpc from "./methods/appActivation.ts";
 import * as WebLinksIpc from "./methods/webLinks.ts";
+import * as NowPlayingIpc from "./methods/nowPlaying.ts";
+import * as OpenWithIpc from "./methods/openWith.ts";
 import {
   completeLegacyLocalStorage,
   takeLegacyLocalStorage,
@@ -181,6 +183,9 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(revealWindow);
   yield* ipc.handle(syncHtmlFullscreen);
   yield* ipc.handle(probeRemoteEditors);
+  yield* ipc.handle(OpenWithIpc.listOpenWithApplications);
+  yield* ipc.handle(OpenWithIpc.openPathWithApplication);
+  yield* ipc.handle(OpenWithIpc.chooseOpenWithApplication);
   yield* ipc.handle(getUpdateState);
   yield* ipc.handle(setUpdateChannel);
   yield* ipc.handle(downloadUpdate);
@@ -190,6 +195,8 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(installCliCommand);
   yield* ipc.handle(uninstallCliCommand);
   yield* ipc.handle(addCliCommandToPath);
+  yield* ipc.handle(NowPlayingIpc.readNowPlaying);
+  yield* ipc.handle(NowPlayingIpc.controlNowPlaying);
   for (const previewMethod of PreviewIpc.methods) {
     // Explicit types preserve the error/service union of these heterogeneous preview methods.
     yield* ipc.handle<

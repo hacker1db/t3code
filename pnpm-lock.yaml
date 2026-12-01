@@ -1146,6 +1146,9 @@ importers:
       '@pierre/words':
         specifier: file:deps/pierre-words-0.2.2-t3.4-7c04b7f1.tgz
         version: file:apps/web/deps/pierre-words-0.2.2-t3.4-7c04b7f1.tgz(@pierre/highlights@0.5.1)(react@19.3.0)
+      '@t3tools/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
       '@t3tools/client-runtime':
         specifier: workspace:*
         version: link:../../packages/client-runtime
@@ -1541,6 +1544,9 @@ importers:
       '@pierre/diffs':
         specifier: 1.7.0-beta.4
         version: 1.7.0-beta.4(patch_hash=7edcdd484a99c7ec0b2667499c4cb21d113ec9bea1f8570c0b0a030d33bbf1cd)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@t3tools/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -1629,6 +1635,9 @@ importers:
 
   packages/contracts:
     dependencies:
+      '@t3tools/brand':
+        specifier: workspace:*
+        version: link:../brand
       effect:
         specifier: 4.1.6
         version: 4.1.6(patch_hash=c13237f64561426c002130285a9832acc5bb6ab42fd81e020b306429757ddda1)
@@ -1742,6 +1751,9 @@ importers:
 
   packages/provider-acp:
     dependencies:
+      '@t3tools/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -1779,6 +1791,9 @@ importers:
       '@noble/hashes':
         specifier: 'catalog:'
         version: 1.8.0
+      '@t3tools/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -1816,6 +1831,9 @@ importers:
 
   packages/provider-core:
     dependencies:
+      '@t3tools/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -1844,6 +1862,9 @@ importers:
       '@cursor/sdk':
         specifier: 1.5.2
         version: 1.5.2(patch_hash=38c103d5c83bd2276fa1b8788747df0b9aedb5ae0006aeb5bc351cd4cd32f95a)(zod@4.6.7)
+      '@t3tools/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -1881,6 +1902,9 @@ importers:
 
   packages/provider-fx:
     dependencies:
+      '@t3tools/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -1918,6 +1942,9 @@ importers:
 
   packages/provider-grok:
     dependencies:
+      '@t3tools/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -1955,6 +1982,9 @@ importers:
 
   packages/provider-kiro:
     dependencies:
+      '@t3tools/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -1995,6 +2025,9 @@ importers:
       '@muse-code/sdk':
         specifier: 1.4.6
         version: 1.4.6(patch_hash=7b495b607fc5d76b444c7c4d58821e839726a30e6f3c53564f0d59f2d5b42101)(@types/node@24.12.4)
+      '@t3tools/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -2038,6 +2071,9 @@ importers:
       '@opencode/schema':
         specifier: 2.0.28
         version: 2.0.28
+      '@t3tools/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -2069,6 +2105,9 @@ importers:
 
   packages/provider-pi:
     dependencies:
+      '@t3tools/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -2447,6 +2486,9 @@ importers:
 
   packages/source-control-forgejo:
     dependencies:
+      '@t3tools/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -2481,6 +2523,9 @@ importers:
 
   packages/source-control-gitcafe:
     dependencies:
+      '@t3tools/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -2515,6 +2560,9 @@ importers:
       '@effect/platform-node':
         specifier: 4.1.6
         version: 4.1.6(bufferutil@4.1.0)(effect@4.1.6(patch_hash=c13237f64561426c002130285a9832acc5bb6ab42fd81e020b306429757ddda1))(redis@6.2.1)(utf-8-validate@6.0.6)
+      '@t3tools/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -2583,6 +2631,9 @@ importers:
 
   packages/source-control-tanstack-source:
     dependencies:
+      '@t3tools/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts

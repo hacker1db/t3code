@@ -1,5 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off - Runs the generated runner in a real shell.
-import { brandDataDirectory } from "@t3tools/brand";
+import { CLI_NAME, PRODUCT_SHORT_NAME, brandDataDirectory } from "@t3tools/brand";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeNet from "node:net";
@@ -346,7 +346,7 @@ describe("ssh tunnel scripts", () => {
           assert.include(result.stderr, "https://github.com/hacker1db/t3code/releases/download");
         } else {
           assert.notInclude(result.stderr, "download attempt");
-          assert.include(result.stderr, "has no t3 release archive.");
+          assert.include(result.stderr, `has no ${CLI_NAME} release archive.`);
         }
       } finally {
         NodeFS.rmSync(root, { recursive: true, force: true });
@@ -374,7 +374,7 @@ describe("ssh tunnel scripts", () => {
         );
         NodeFS.writeFileSync(
           NodePath.join(bin, "zerobit"),
-          `#!/bin/sh\ncase "$1" in --version) echo "zerobit v${installed}"; exit ${status} ;; *) echo "host t3 $*" ;; esac\n`,
+          `#!/bin/sh\ncase "$1" in --version) echo "zerobit v${installed}"; exit ${status} ;; *) echo "host ${CLI_NAME} $*" ;; esac\n`,
           { mode: 0o755 },
         );
         const runner = NodePath.join(root, "run-t3.sh");
@@ -385,10 +385,10 @@ describe("ssh tunnel scripts", () => {
         });
         if (reuses) {
           assert.equal(result.status, 0);
-          assert.equal(result.stdout, "host t3 serve\n");
+          assert.equal(result.stdout, `host ${CLI_NAME} serve\n`);
         } else {
           assert.notEqual(result.status, 0);
-          assert.include(result.stderr, "has no t3 release archive.");
+          assert.include(result.stderr, `has no ${CLI_NAME} release archive.`);
         }
       } finally {
         NodeFS.rmSync(root, { recursive: true, force: true });
@@ -1530,7 +1530,7 @@ server.listen(Number(flag("--port") ?? 0), "127.0.0.1", () => {
       const error = yield* Effect.flip(launch);
       assert.include(
         error.message,
-        `The previous remote T3 server (PID ${pid}) is still shutting down.`,
+        `The previous remote ${PRODUCT_SHORT_NAME} server (PID ${pid}) is still shutting down.`,
       );
       assert.isTrue(yield* isRunning(pid), "the launcher signalled the stopping server");
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),

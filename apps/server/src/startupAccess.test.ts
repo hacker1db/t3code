@@ -23,6 +23,7 @@ import {
   resolveHeadlessConnectionString,
   resolveLocalOrigin,
 } from "./startupAccess.ts";
+import { PRODUCT_NAME, CLI_NAME } from "@t3tools/brand";
 
 const ipv4 = (address: string, internal = false): NodeOS.NetworkInterfaceInfo => ({
   address,
@@ -238,9 +239,9 @@ describe("headlessServeOutput", () => {
       expect(text).not.toContain("oken");
       expect(text).toBe(
         [
-          "T3 Code server is ready.",
+          `${PRODUCT_NAME} server is ready.`,
           "Connection string: http://127.0.0.1:3773",
-          "Run `t3 pair` on this machine to connect a device.",
+          `Run \`${CLI_NAME} pair\` on this machine to connect a device.`,
           "",
         ].join("\n"),
       );

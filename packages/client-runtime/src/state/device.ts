@@ -9,6 +9,7 @@ import {
 } from "./runtime.ts";
 import { mFallback, msg } from "gt-i18n";
 import type { MFunctionType } from "gt-i18n/types";
+import { PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 export function createDeviceEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
@@ -151,5 +152,6 @@ export function deviceToolUpdatePolicy(
       );
 }
 export const deviceToolUpdateOwnership = msg(
-  "This environment's T3 server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.",
+  "This environment's {productShortName} server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.",
+  { productShortName: PRODUCT_SHORT_NAME },
 );

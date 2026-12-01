@@ -29,6 +29,7 @@ import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.t
 import { resolveInteractionMode, resolveRuntimeMode } from "./delegatedTaskModes.ts";
 import { fencingLinkOrigin } from "./linkOrigin.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
+import { PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 const delegatedTaskPrefix = "thread:delegated-task:";
 
@@ -249,7 +250,7 @@ export const resolveProjectId = (context: Caller, projectId: ProjectId | undefin
       : Effect.fail(
           new OrchestratorMcpFailure({
             code: "target_required",
-            message: "Pass projectId: this MCP client is not running inside a T3 thread.",
+            message: `Pass projectId: this MCP client is not running inside a ${PRODUCT_SHORT_NAME} thread.`,
           }),
         );
 
@@ -261,7 +262,7 @@ const resolveThreadId = (context: Caller, threadId: ThreadId | undefined) =>
       : Effect.fail(
           new OrchestratorMcpFailure({
             code: "target_required",
-            message: "Pass threadId: this MCP client is not running inside a T3 thread.",
+            message: `Pass threadId: this MCP client is not running inside a ${PRODUCT_SHORT_NAME} thread.`,
           }),
         );
 

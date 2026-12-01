@@ -309,7 +309,7 @@ jobs:
           merge-multiple: true
           path: release-assets
 
-      # Installers and `t3 update` verify archives against this file;
+      # Installers and `zerobit update` verify archives against this file;
       # scripts/zerobit-install.sh verifies the desktop zip against it too.
       - name: Write release checksums
         shell: bash

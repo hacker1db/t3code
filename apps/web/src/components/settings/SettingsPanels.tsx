@@ -134,6 +134,7 @@ import { downloadLocalUpdate } from "../sidebar/SidebarUpdatePill";
 import { useUpdateEverythingRun } from "../sidebar/updateEverythingRun";
 import { awaitsTrackSwitch, channelSwitchLabel } from "../sidebar/updateEverything.logic";
 import { isHostedByThisApp } from "../sidebar/useUpdateEverything";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 const RESPONSE_STREAMING_MODE_LABELS: Record<ResponseStreamingMode, string> = {
   turn: msg("Wait for the full response"),
@@ -589,6 +590,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.composerRichTextEnabled !== DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled
       ? [gt("Rich text composer")]
       : []),
+    ...(settings.composerVimMode !== DEFAULT_UNIFIED_SETTINGS.composerVimMode
+      ? [gt("Vim mode")]
+      : []),
     ...(settings.sendShortcut !== DEFAULT_UNIFIED_SETTINGS.sendShortcut
       ? [gt("Send shortcut")]
       : []),
@@ -728,6 +732,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       proactivePanelsEnabled: DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled,
       showSkillsInSlashMenu: DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu,
       composerRichTextEnabled: DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled,
+      composerVimMode: DEFAULT_UNIFIED_SETTINGS.composerVimMode,
       sendShortcut: DEFAULT_UNIFIED_SETTINGS.sendShortcut,
       followUpBehavior: DEFAULT_UNIFIED_SETTINGS.followUpBehavior,
       sideThreadOpenTarget: DEFAULT_UNIFIED_SETTINGS.sideThreadOpenTarget,
@@ -1273,6 +1278,29 @@ export function ChatSettingsPanel() {
                 updateSettings({ composerRichTextEnabled: Boolean(checked) })
               }
               aria-label={gt("Rich text composer")}
+            />
+          }
+        />
+        <SettingsRow
+          {...setting("composer-vim-mode")}
+          description={gt(
+            "Use vim keys in the composer (Esc for normal mode) and in file and diff viewers.",
+          )}
+          resetAction={
+            settings.composerVimMode !== DEFAULT_UNIFIED_SETTINGS.composerVimMode ? (
+              <SettingResetButton
+                ariaLabel={gt("Reset vim mode to default")}
+                onClick={() =>
+                  updateSettings({ composerVimMode: DEFAULT_UNIFIED_SETTINGS.composerVimMode })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.composerVimMode}
+              onCheckedChange={(checked) => updateSettings({ composerVimMode: Boolean(checked) })}
+              aria-label={gt("Vim mode")}
             />
           }
         />
@@ -2589,7 +2617,8 @@ export function AboutSettingsPanel() {
           description={
             telemetryOff === undefined
               ? gt(
-                  "How we handle your data, including the pseudonymous product usage data T3 Code collects.",
+                  "How we handle your data, including the pseudonymous product usage data {productName} collects.",
+                  { productName: PRODUCT_NAME },
                 )
               : gt("How we handle your data. {telemetryOff}", { telemetryOff })
           }
@@ -2605,7 +2634,10 @@ export function AboutSettingsPanel() {
         />
         <SettingsRow
           {...setting("open-source-licenses")}
-          description={gt("Notices for dependencies, assets, and optional tools used by T3 Code.")}
+          description={gt(
+            "Notices for dependencies, assets, and optional tools used by {productName}.",
+            { productName: PRODUCT_NAME },
+          )}
           control={
             <Button
               render={<Link to="/settings/open-source-licenses" />}

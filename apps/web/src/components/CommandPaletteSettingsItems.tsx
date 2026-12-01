@@ -1,6 +1,6 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { decodeMsg, useGT, useMessages } from "gt-react";
-import { SettingsIcon } from "lucide-react";
+import { KeyboardIcon, SettingsIcon } from "lucide-react";
 
 import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "./CommandPalette.logic";
 import {
@@ -9,6 +9,7 @@ import {
   SETTINGS_SECTION_LABELS,
 } from "./settings/settingsSearch";
 import { useAvailableSettingsSearchItems } from "./settings/useAvailableSettingsSearchItems";
+import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
 
 const NO_SETTINGS_ITEMS: ReadonlyArray<CommandPaletteActionItem> = [];
 
@@ -25,30 +26,44 @@ export function useCommandPaletteSettingsItems(
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
   const availableSettingsSearchItems = useAvailableSettingsSearchItems();
+  const vimMode = useClientSettings((settings) => settings.composerVimMode);
   if (!searching) return NO_SETTINGS_ITEMS;
-  return settingsForThisPlatform(availableSettingsSearchItems).map((item) => ({
+  const vimModeToggle: CommandPaletteActionItem = {
     kind: "action",
-    value: `setting:${item.id}`,
-    // Matches the English and the displayed language, like the settings search.
-    searchTerms: [
-      item.title,
-      SETTINGS_SECTION_LABELS[item.to],
-      SETTINGS_NAV_LABELS[item.to],
-      ...(item.searchTerms ?? []),
-    ].flatMap((term) => [messages(term), decodeMsg(term)]),
-    title: messages(item.title),
-    description: gt("Settings · {section}", {
-      section: messages(SETTINGS_SECTION_LABELS[item.to]),
+    value: "toggle:composer-vim-mode",
+    searchTerms: ["vim", "vi", "neovim", "modal", gt("Vim mode")],
+    title: vimMode ? gt("Turn off vim mode") : gt("Turn on vim mode"),
+    description: gt("Vim keys in the composer and file viewers"),
+    checked: vimMode,
+    icon: <KeyboardIcon className={ITEM_ICON_CLASS} />,
+    run: () => updateClientSettings({ composerVimMode: !vimMode }),
+  };
+  const settingRows = settingsForThisPlatform(availableSettingsSearchItems).map(
+    (item): CommandPaletteActionItem => ({
+      kind: "action",
+      value: `setting:${item.id}`,
+      // Matches the English and the displayed language, like the settings search.
+      searchTerms: [
+        item.title,
+        SETTINGS_SECTION_LABELS[item.to],
+        SETTINGS_NAV_LABELS[item.to],
+        ...(item.searchTerms ?? []),
+      ].flatMap((term) => [messages(term), decodeMsg(term)]),
+      title: messages(item.title),
+      description: gt("Settings · {section}", {
+        section: messages(SETTINGS_SECTION_LABELS[item.to]),
+      }),
+      ...(item.secondary ? { secondary: true } : {}),
+      icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({
+          to: item.to,
+          hash: item.targetId ?? item.id,
+          replace: pathname === item.to,
+          hashScrollIntoView: false,
+        });
+      },
     }),
-    ...(item.secondary ? { secondary: true } : {}),
-    icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      await navigate({
-        to: item.to,
-        hash: item.targetId ?? item.id,
-        replace: pathname === item.to,
-        hashScrollIntoView: false,
-      });
-    },
-  }));
+  );
+  return [vimModeToggle, ...settingRows];
 }

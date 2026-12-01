@@ -46,6 +46,7 @@ import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts"
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { msg } from "gt-i18n";
 import { m } from "../i18n/messages.ts";
+import { PRODUCT_SHORT_NAME, CLI_NAME, PRODUCT_NAME } from "@t3tools/brand";
 
 const MAX_TCP_PORT = 65_535;
 const DESKTOP_BACKEND_PORT_PROBE_HOSTS = ["127.0.0.1", "0.0.0.0", "::"] as const;
@@ -153,7 +154,7 @@ const handleFatalStartupError = Effect.fn("desktop.startup.handleFatalStartupErr
   const wasQuitting = yield* Ref.getAndSet(state.quitting, true);
   if (!wasQuitting) {
     yield* electronDialog.showErrorBox(
-      m(msg("T3 Code failed to start")),
+      m(msg("{productName} failed to start", { productName: PRODUCT_NAME })),
       `Stage: ${stage}\n${message}${detail}`,
     );
   }
@@ -183,12 +184,14 @@ const stopAllPoolInstances = Effect.fn("desktop.app.stopAllPoolInstances")(
 const attachToHomeOwner = Effect.fn("desktop.app.attachToHomeOwner")(function* (
   owner: DesktopHomeOwner.HomeOwner,
 ) {
-  const kind = owner.serviceManaged ? "The T3 Code background service" : "Another T3 Code server";
+  const kind = owner.serviceManaged
+    ? `The ${PRODUCT_NAME} background service`
+    : `Another ${PRODUCT_NAME} server`;
   const response = yield* (yield* ElectronDialog.ElectronDialog)
     .showMessageBox({
       type: "question",
-      title: "T3 Code is already running",
-      message: `${kind} is using this T3 home (PID ${owner.pid}, port ${owner.port}).`,
+      title: `${PRODUCT_NAME} is already running`,
+      message: `${kind} is using this ${PRODUCT_SHORT_NAME} home (PID ${owner.pid}, port ${owner.port}).`,
       detail:
         "Connect this app to it? The app turns off its Local environment and adds that server as a backend. Turn Local environment back on in Settings > Environments after you stop that server.",
       buttons: ["Connect", "Quit"],
@@ -202,7 +205,9 @@ const attachToHomeOwner = Effect.fn("desktop.app.attachToHomeOwner")(function* (
   if (response !== 0) return false;
   const appLink = yield* DesktopHomeOwner.mintHomeOwnerPairingLink();
   if (Option.isNone(appLink)) {
-    yield* logBootstrapWarning("bootstrap could not pair with the server owning the T3 home");
+    yield* logBootstrapWarning(
+      `bootstrap could not pair with the server owning the ${PRODUCT_SHORT_NAME} home`,
+    );
     return false;
   }
   // Startup continues in remote-only mode only once the setting reads back as off.
@@ -218,9 +223,12 @@ const attachToHomeOwner = Effect.fn("desktop.app.attachToHomeOwner")(function* (
     );
   if (!disabled) return false;
   yield* (yield* DesktopWebLinks.DesktopWebLinks).receive(appLink.value);
-  yield* logBootstrapInfo("bootstrap connecting to the server owning the T3 home", {
-    port: owner.port,
-  });
+  yield* logBootstrapInfo(
+    `bootstrap connecting to the server owning the ${PRODUCT_SHORT_NAME} home`,
+    {
+      port: owner.port,
+    },
+  );
   return true;
 });
 
@@ -292,14 +300,21 @@ const startLocalBackend = Effect.gen(function* () {
     !(yield* DesktopHomeOwner.awaitHomeOwnershipRelease())
   ) {
     const owner = yield* DesktopHomeOwner.readLiveHomeOwner();
-    yield* logBootstrapWarning("bootstrap found another server owning the T3 home", {
-      owner: Option.getOrNull(owner),
-    });
+    yield* logBootstrapWarning(
+      `bootstrap found another server owning the ${PRODUCT_SHORT_NAME} home`,
+      {
+        owner: Option.getOrNull(owner),
+      },
+    );
     if (Option.isSome(owner) && (yield* attachToHomeOwner(owner.value))) {
       return false;
     }
     yield* (yield* ElectronDialog.ElectronDialog).showErrorBox(
-      m(msg("This T3 home is unavailable")),
+      m(
+        msg("This {productShortName} home is unavailable", {
+          productShortName: PRODUCT_SHORT_NAME,
+        }),
+      ),
       DesktopHomeOwner.homeOwnedMessage(owner),
     );
     yield* (yield* ElectronApp.ElectronApp).quit;
@@ -389,7 +404,7 @@ const bootstrap = Effect.fn("desktop.bootstrap")(function* (backendStarted: bool
       Effect.flatMap((found) =>
         found || environment.platform === "win32"
           ? installCli
-          : logBootstrapInfo("skipped installing the t3 command without the shell PATH"),
+          : logBootstrapInfo(`skipped installing the ${CLI_NAME} command without the shell PATH`),
       ),
     ),
   );

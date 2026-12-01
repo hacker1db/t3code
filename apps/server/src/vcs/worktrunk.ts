@@ -5,6 +5,7 @@ import * as Schema from "effect/Schema";
 
 import * as ProcessRunner from "../processRunner.ts";
 import { unsetInheritedRepositoryEnv } from "./VcsProcess.ts";
+import { PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 /** The result `wt switch --format json` prints on stdout. */
 const WorktrunkSwitchResult = Schema.Struct({
@@ -75,7 +76,7 @@ export const worktrunkSwitch = Effect.fn("worktrunkSwitch")(function* (
       Effect.mapError((cause) =>
         fail(
           cause._tag === "ProcessSpawnError"
-            ? "Worktrunk (wt) is not installed or not on PATH. Install it, or set Worktree manager back to T3 in Settings → Worktrees."
+            ? `Worktrunk (wt) is not installed or not on PATH. Install it, or set Worktree manager back to ${PRODUCT_SHORT_NAME} in Settings → Worktrees.`
             : `wt switch failed: ${cause.message}`,
           { cause },
         ),

@@ -36,6 +36,7 @@ import {
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ProjectService from "./ProjectService.ts";
+import { PRODUCT_SHORT_NAME, PRODUCT_NAME } from "@t3tools/brand";
 
 export class ScratchUnavailableError extends Schema.TaggedError<ScratchUnavailableError>()(
   "ScratchUnavailableError",
@@ -48,7 +49,7 @@ export class ScratchUnavailableError extends Schema.TaggedError<ScratchUnavailab
     if (this.repositoryRoot === undefined) {
       return "Threads without a project are not available on this environment.";
     }
-    return `Threads without a project are off because the T3 home ${this.baseDir} is inside the Git repository ${this.repositoryRoot}. If that repository was created by mistake, move ${this.repositoryRoot}/.git out of the way; otherwise point T3CODE_HOME (or --base-dir) at a folder outside it. Then restart T3 Code.`;
+    return `Threads without a project are off because the ${PRODUCT_SHORT_NAME} home ${this.baseDir} is inside the Git repository ${this.repositoryRoot}. If that repository was created by mistake, move ${this.repositoryRoot}/.git out of the way; otherwise point T3CODE_HOME (or --base-dir) at a folder outside it. Then restart ${PRODUCT_NAME}.`;
   }
 }
 
@@ -208,7 +209,7 @@ function namedProjectReadme(name: string): string {
     "",
     `# ${name}`,
     "",
-    "Created in [T3 Code](https://t3.codes).",
+    `Created in [${PRODUCT_NAME}](https://t3.codes).`,
     "",
   ].join("\n");
 }
@@ -298,7 +299,7 @@ const make = Effect.gen(function* () {
         .repositoryRoot(root)
         .pipe(Effect.catchIf(isGitMissing, () => Effect.succeed(null)));
       return repositoryRoot === null ? null : `it is inside the Git repository ${repositoryRoot}`;
-    }).pipe(Effect.orElseSucceed(() => "T3 cannot create or write to it"));
+    }).pipe(Effect.orElseSucceed(() => `${PRODUCT_SHORT_NAME} cannot create or write to it`));
     if (problem !== null) {
       yield* Effect.logWarning(
         `The scratch folder ${root} is not used because ${problem}; No project threads use ${defaultScratchRoot}.`,

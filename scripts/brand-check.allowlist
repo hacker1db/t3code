@@ -55,3 +55,8 @@ apps/server/scripts/t3-sqlite-state.ts             # refuses to mutate the share
 packages/shared/src/devHome.ts                     # per-worktree dev home <worktree>/.t3
 packages/ssh/src/launcherTestHarness.ts            # test harness fixture port
 vite.config.ts                                     # excludes **/.t3/** dev homes from tests
+
+# User-visible copy rule only (the files hold no runtime identity).
+apps/mobile/src/lib/productName.ts                 # gated names: upstream mobile builds keep stock T3 Code's
+apps/mobile/src/widgets/AgentActivityWidget.tsx    # widget functions run in the extension and cannot import the gated name
+apps/mobile/src/widgets/SubscriptionUsage.tsx      # widget functions run in the extension and cannot import the gated name

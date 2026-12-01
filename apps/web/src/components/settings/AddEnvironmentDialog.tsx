@@ -68,6 +68,7 @@ import {
   formatDesktopSshConnectionError,
 } from "./ConnectionsSettings.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { CLI_NAME } from "@t3tools/brand";
 
 const SSH_PROTOCOL_NAME = "SSH";
 const EMPTY_DISCOVERED_SSH_HOSTS: ReadonlyArray<DesktopDiscoveredSshHost> = [];
@@ -702,8 +703,8 @@ export function AddEnvironmentDialog({
                 )
               : prefill
                 ? gt(
-                    "Create a pairing code on {environment}, in its Settings → Sharing & access or with `t3 auth pairing create`, and enter it here.",
-                    { environment: prefill.label },
+                    "Create a pairing code on {environment}, in its Settings → Sharing & access or with `{cliName} auth pairing create`, and enter it here.",
+                    { cliName: CLI_NAME, environment: prefill.label },
                   )
                 : gt("Pair another environment to this client.")}
           </DialogDescription>

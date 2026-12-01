@@ -39,6 +39,7 @@ import { splitEnvironmentSections } from "./environmentSections";
 import { leaveSettingsPage } from "../settings/settings-navigation";
 import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
 import { m } from "../../i18n/messages";
+import { CLI_NAME } from "../../lib/productName";
 
 type ConnectionsNewRouteParams = {
   readonly mode?: string;
@@ -281,8 +282,8 @@ function PairingForm({
               {pairingConnectionError ??
                 (linked
                   ? gt(
-                      "Create a pairing code on {environment}, in its Settings → Sharing & access or with `t3 auth pairing create`, and enter it here.",
-                      { environment: linked.label },
+                      "Create a pairing code on {environment}, in its Settings → Sharing & access or with `{cliName} auth pairing create`, and enter it here.",
+                      { cliName: CLI_NAME, environment: linked.label },
                     )
                   : gt(
                       "For machines on your local network or tailnet. The machine keeps its own provider credentials.",
@@ -384,7 +385,7 @@ function PairingScanCard(props: {
         </View>
         <Text className={cn("text-center text-sm", light ? "text-black/70" : "text-white/80")}>
           {gt("Scan the code from {command} or desktop Connections settings", {
-            command: "t3 pair",
+            command: `${CLI_NAME} pair`,
           })}
         </Text>
       </View>

@@ -1,6 +1,5 @@
 import {
   AuthOrchestrationOperateScope,
-  EDITORS,
   EditorId,
   EnvironmentAuthorizationError,
   EnvironmentId,
@@ -18,6 +17,7 @@ import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-react";
 import { getLocalStorageItem, setLocalStorageItem, useLocalStorage } from "./hooks/useLocalStorage";
 import { m } from "./i18n/messages";
+import { resolveDefaultEditor, resolvePreferredEditor } from "./defaultEditor";
 import { shellEnvironment } from "./state/shell";
 import { useAtomCommand } from "./state/use-atom-command";
 import { readEnvironmentScope } from "./state/session";
@@ -60,10 +60,7 @@ export class PreferredEditorUnavailableError extends Schema.TaggedError<Preferre
 export function usePreferredEditor(availableEditors: ReadonlyArray<EditorId>) {
   const [lastEditor, setLastEditor] = useLocalStorage(LAST_EDITOR_KEY, null, EditorId);
 
-  const effectiveEditor =
-    lastEditor && availableEditors.includes(lastEditor)
-      ? lastEditor
-      : (EDITORS.find((editor) => availableEditors.includes(editor.id))?.id ?? null);
+  const effectiveEditor = resolvePreferredEditor(lastEditor, availableEditors);
 
   return [effectiveEditor, setLastEditor] as const;
 }
@@ -77,7 +74,7 @@ function resolveAndPersistPreferredEditor(availableEditors: readonly EditorId[])
     console.warn("Could not read the preferred editor.", error);
   }
   if (stored && availableEditorIds.has(stored)) return stored;
-  const editor = EDITORS.find((editor) => availableEditorIds.has(editor.id))?.id ?? null;
+  const editor = resolveDefaultEditor(availableEditors);
   if (editor) {
     try {
       setLocalStorageItem(LAST_EDITOR_KEY, editor, EditorId);

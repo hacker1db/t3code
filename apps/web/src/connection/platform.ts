@@ -65,6 +65,7 @@ import * as ConnectionStorage from "./storage";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
 import { clientPresentationMetadata } from "./clientMetadata";
 import { m } from "../i18n/messages";
+import { PRODUCT_SHORT_NAME, PRODUCT_NAME } from "@t3tools/brand";
 
 let nextObservedRpcRequestId = 0;
 
@@ -276,8 +277,10 @@ export const provisionDesktopSshEnvironment = Effect.fn(
         reason: "configuration",
         detail: m(
           msg(
-            "{label} runs T3 Code {serverVersion}, but this desktop is {appVersion}, and that server could not accept its pairing. Restart the T3 server on {label} so it runs {appVersion}, then retry.",
+            "{label} runs {productName} {serverVersion}, but this desktop is {appVersion}, and that server could not accept its pairing. Restart the {productShortName} server on {label} so it runs {appVersion}, then retry.",
             {
+              productShortName: PRODUCT_SHORT_NAME,
+              productName: PRODUCT_NAME,
               label: descriptor.label,
               serverVersion: descriptor.serverVersion,
               appVersion: APP_VERSION,

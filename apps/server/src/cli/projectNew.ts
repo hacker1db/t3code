@@ -17,6 +17,7 @@ import {
   withThreadTools,
   type ThreadTools,
 } from "./thread.ts";
+import { PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 const CreatedProject = Schema.Struct({
   id: Schema.String,
@@ -64,14 +65,14 @@ export const projectNewCommand = Command.make("new", {
   title: Argument.String("title").pipe(Argument.withDescription("Project title.")),
   path: Flag.String("path").pipe(
     Flag.withDescription(
-      "Folder for the project; created when missing. Omit for a new git repository in T3's projects folder.",
+      `Folder for the project; created when missing. Omit for a new git repository in ${PRODUCT_SHORT_NAME}'s projects folder.`,
     ),
     Flag.optional,
   ),
   json: jsonFlag,
 }).pipe(
   Command.withDescription(
-    "Create a new project. Without --path, T3 makes a git repository with a README and first commit.",
+    `Create a new project. Without --path, ${PRODUCT_SHORT_NAME} makes a git repository with a README and first commit.`,
   ),
   Command.withHandler((flags) =>
     withThreadTools(

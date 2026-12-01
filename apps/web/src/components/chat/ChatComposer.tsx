@@ -4071,6 +4071,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   "relative transition-opacity duration-150",
                   composerSendHeld && "opacity-65",
                 )}
+                // Vim mode leaves Esc to the held send's cancel.
+                data-composer-send-held={composerSendHeld ? "true" : undefined}
               >
                 {previewFile ? (
                   <ComposerFilePreviewDialog

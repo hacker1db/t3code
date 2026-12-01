@@ -32,6 +32,7 @@ import {
   type UpdateEverythingRun,
   type UpdateRunMachine,
 } from "./updateEverything.logic";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 const updateEverythingRunAtom = Atom.make<UpdateEverythingRun | null>(null).pipe(
   Atom.keepAlive,
@@ -444,10 +445,10 @@ export function startDesktopUpdateLaunchNotice(): () => void {
           type: "error",
           title: m(msg("Update did not apply")),
           description: m(
-            msg("T3 Code is still on {current}. Install {version} again from the update button.", {
-              current: APP_VERSION,
-              version: notAppliedVersion,
-            }),
+            msg(
+              "{productName} is still on {current}. Install {version} again from the update button.",
+              { productName: PRODUCT_NAME, current: APP_VERSION, version: notAppliedVersion },
+            ),
           ),
         }),
       );

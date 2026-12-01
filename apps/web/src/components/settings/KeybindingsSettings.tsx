@@ -24,7 +24,7 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { T, useGT, useMessages } from "gt-react";
+import { Var, T, useGT, useMessages } from "gt-react";
 import {
   AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
@@ -103,6 +103,7 @@ import { keybindingSearchAnchorId, useSearchableSetting } from "./settingsSearch
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 function KeybindingPill({ shortcut }: { shortcut: KeybindingShortcut }) {
   const parts = formatShortcutKeyParts(shortcut);
@@ -265,8 +266,8 @@ function UnknownWhenVariableWarning({
   return (
     <WarningTooltipIcon label={label} focusable={focusable} className="size-4.5">
       <T>
-        T3 Code does not recognize this condition yet. It can still be saved, but it may not match
-        unless the runtime provides it.
+        <Var>{PRODUCT_NAME}</Var> does not recognize this condition yet. It can still be saved, but
+        it may not match unless the runtime provides it.
       </T>
     </WarningTooltipIcon>
   );

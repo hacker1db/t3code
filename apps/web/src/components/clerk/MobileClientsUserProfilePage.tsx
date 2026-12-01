@@ -1,5 +1,5 @@
 import type { RelayClientDeviceRecord } from "@t3tools/contracts/relay";
-import { T, useGT, useMessages } from "gt-react";
+import { Var, T, useGT, useMessages } from "gt-react";
 import { SmartphoneIcon } from "lucide-react";
 
 import { useManagedRelayDevices } from "../../cloud/managedRelayState";
@@ -17,6 +17,7 @@ import {
   ClerkUserProfileRefreshButton,
   ClerkUserProfileRow,
 } from "./ClerkUserProfilePage";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 const MOBILE_CLIENT_SKELETON_ROWS = ["primary", "secondary"] as const;
 
@@ -107,8 +108,8 @@ function EmptyMobileClients() {
         </EmptyTitle>
         <EmptyDescription>
           <T>
-            Install T3 Code on your phone and sign in to T3 Connect to get push notifications and
-            Live Activities.
+            Install <Var>{PRODUCT_NAME}</Var> on your phone and sign in to T3 Connect to get push
+            notifications and Live Activities.
           </T>
         </EmptyDescription>
       </EmptyHeader>

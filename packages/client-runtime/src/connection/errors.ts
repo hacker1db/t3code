@@ -16,6 +16,7 @@ import {
   type ConnectionAttemptError,
   ConnectionTransientError,
 } from "./model.ts";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 export function profileMissingError(connectionId: string): ConnectionBlockedError {
   return new ConnectionBlockedError({
@@ -55,8 +56,8 @@ export function environmentMismatchError(input: {
     reason: "configuration",
     ...translatableDetail(
       msg(
-        "This address now runs a different T3 Code install ({actual}, not {expected}). Remove this connection and add it again.",
-        { actual: input.actual, expected: input.expected },
+        "This address now runs a different {productName} install ({actual}, not {expected}). Remove this connection and add it again.",
+        { productName: PRODUCT_NAME, actual: input.actual, expected: input.expected },
       ),
     ),
   });

@@ -12,6 +12,7 @@ import { msg } from "gt-react";
 import { APP_VERSION } from "./branding";
 import { getLocalStorageItem, setLocalStorageItem } from "./hooks/useLocalStorage";
 import { m, type MessageResolver } from "./i18n/messages";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 export interface VersionMismatch {
   readonly clientVersion: string;
@@ -77,7 +78,10 @@ export function resolveVersionMismatch(
     clientVersion: normalizedClientVersion,
     serverVersion: normalizedServerVersion,
     hint: resolve(
-      msg("Version mismatch. Try syncing the client and server to the same T3 Code version."),
+      msg(
+        "Version mismatch. Try syncing the client and server to the same {productName} version.",
+        { productName: PRODUCT_NAME },
+      ),
     ),
   };
 }

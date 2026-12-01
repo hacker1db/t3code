@@ -91,6 +91,7 @@ import * as RunExecutionService from "./RunExecutionService.ts";
 import * as ProviderUsageAnalytics from "../telemetry/ProviderUsageAnalytics.ts";
 import * as RuntimePolicy from "./RuntimePolicy.ts";
 import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 const isDomainEvent = Schema.is(OrchestrationV2DomainEvent);
 
@@ -1594,8 +1595,7 @@ effectIt.effect(
           title: "Turn failed to start",
           failure: {
             class: "unknown",
-            message:
-              "T3 Code could not start this turn. Send the message again; if it keeps failing, check the server logs.",
+            message: `${PRODUCT_NAME} could not start this turn. Send the message again; if it keeps failing, check the server logs.`,
           },
         },
       ]);

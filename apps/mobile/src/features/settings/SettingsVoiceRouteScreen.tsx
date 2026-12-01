@@ -45,6 +45,7 @@ import {
   deviceMicrophoneOrder,
   localVoiceTranscriberAtom,
 } from "../voice-input/VoiceInputProvider";
+import { PRODUCT_NAME } from "../../lib/productName";
 
 type MicrophonePermission = "checking" | "granted" | "ask" | "denied";
 
@@ -358,7 +359,7 @@ export function SettingsVoiceRouteScreen() {
               {permission === "ask"
                 ? gt("Allow microphone access to record and to see your microphones.")
                 : gt("Turn on microphone access for {product} in Settings to use voice input.", {
-                    product: "T3 Code",
+                    product: PRODUCT_NAME,
                   })}
             </Text>
           </>

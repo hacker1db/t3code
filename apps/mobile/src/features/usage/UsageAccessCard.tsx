@@ -28,6 +28,7 @@ import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "../settings/components/SettingsSection";
+import { PRODUCT_NAME } from "../../lib/productName";
 
 export interface UsageAccessPrompt extends UsageAccessRequest {
   readonly environmentId: EnvironmentId;
@@ -102,7 +103,10 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
       <EmptyState
         variant="plain"
         title={gt("Show agent usage?")}
-        detail={gt("T3 Code reads these from each agent, system-wide. Pick which agents to allow.")}
+        detail={gt(
+          "{productName} reads these from each agent, system-wide. Pick which agents to allow.",
+          { productName: PRODUCT_NAME },
+        )}
       />
       <View className="gap-5">
         <SettingsSection

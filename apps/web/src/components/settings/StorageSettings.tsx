@@ -50,6 +50,7 @@ import {
   useUpdateScopedSettings,
 } from "./useScopedSettings";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
+import { PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 export function WorktreesDirectoryRow() {
   const setting = useSearchableSetting();
@@ -73,7 +74,8 @@ export function WorktreesDirectoryRow() {
     <SettingsRow
       {...setting("storage-worktrees-location")}
       description={gt(
-        "Folder where new worktrees are created, on any drive, such as D:\\worktrees or ~/worktrees. Existing worktrees stay where they are. Leave empty to use the T3 home folder, or, for a folder holding a bare repository and its worktrees (such as repo/.bare), the folder beside its other worktrees.",
+        "Folder where new worktrees are created, on any drive, such as D:\\worktrees or ~/worktrees. Existing worktrees stay where they are. Leave empty to use the {productShortName} home folder, or, for a folder holding a bare repository and its worktrees (such as repo/.bare), the folder beside its other worktrees.",
+        { productShortName: PRODUCT_SHORT_NAME },
       )}
       serverScoped
       settingKeys={["worktreesDirectory"]}
@@ -158,11 +160,11 @@ export function WorktreeManagerRow() {
                 : settings.worktreeManager === "worktrunk"
                   ? // oxlint-disable-next-line t3code/no-untranslated-copy -- product name
                     "Worktrunk"
-                  : "T3"}
+                  : PRODUCT_SHORT_NAME}
             </SelectValue>
           </SelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
-            <SelectItem value="t3">T3</SelectItem>
+            <SelectItem value="t3">{PRODUCT_SHORT_NAME}</SelectItem>
             <SelectItem value="worktrunk">
               {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product name */}
               Worktrunk
@@ -196,7 +198,8 @@ export function ScratchDirectoryRow() {
     <SettingsRow
       {...setting("scratch-folder-location")}
       description={gt(
-        "Folder where threads without a project get their own folders, such as ~/scratch. It must be an absolute folder T3 can write, outside any Git repository; otherwise the default is used. Existing folders stay where they are. Leave empty to use the scratch folder in the T3 home folder.",
+        "Folder where threads without a project get their own folders, such as ~/scratch. It must be an absolute folder {productShortName} can write, outside any Git repository; otherwise the default is used. Existing folders stay where they are. Leave empty to use the scratch folder in the {productShortName} home folder.",
+        { productShortName: PRODUCT_SHORT_NAME },
       )}
       serverScoped
       settingKeys={["scratchDirectory"]}

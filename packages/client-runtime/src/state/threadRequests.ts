@@ -21,6 +21,7 @@ import type { AtomCommandResult } from "./runtime.ts";
 import type { ThreadStructure, ThreadStructureVisibleTurnItem } from "./models.ts";
 import { mFallback, msg } from "gt-i18n";
 import type { MFunctionType } from "gt-i18n/types";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 export type ApprovalResponder = (
   requestId: RuntimeRequestId,
@@ -325,7 +326,8 @@ export function fullAccessOverrideExplanation(
       )
     : resolve(
         msg(
-          "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. T3 Code can't turn these off, so check the request and approve it if it's what you expect.",
+          "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. {productName} can't turn these off, so check the request and approve it if it's what you expect.",
+          { productName: PRODUCT_NAME },
         ),
       );
 }

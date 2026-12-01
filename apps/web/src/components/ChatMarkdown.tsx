@@ -153,6 +153,7 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { hostEnvironmentIdAtom, sameMachineEnvironmentIdsAtom } from "../state/primaryEnvironment";
 import { cn } from "../lib/utils";
 import { resolveRemoteOpenState, useRemoteOpenResolution } from "../remoteOpen";
+import { useOpenWithEnabled } from "../openWith";
 import { rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
 import { useOpenIssueLink } from "../lib/openIssueLink";
 import { issueTrackerEnvironment } from "../state/issueTrackers";
@@ -676,6 +677,7 @@ function useChatMarkdownState(
   const canUseShellActions =
     canOperateHost &&
     canUseMarkdownFileShellActions(environmentId, remoteOpen.state.mode, remoteOpen.isResolved);
+  const canOpenWith = useOpenWithEnabled(environmentId) && canUseShellActions;
   const openMarkdownMedia = (
     source: string,
     resolvedFilePath?: string,
@@ -1104,6 +1106,11 @@ function useChatMarkdownState(
             : undefined
         }
         revealLabel={revealInFileManagerLabel}
+        openWithPath={
+          canOpenWith && !isAppBundle
+            ? async () => (await resolveHostPath()).absolutePath
+            : undefined
+        }
         onDownload={
           downloadFile && cwd && !isAppBundle
             ? () =>

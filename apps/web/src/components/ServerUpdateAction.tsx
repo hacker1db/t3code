@@ -43,6 +43,7 @@ import { crossesReleaseTrack } from "@t3tools/shared/cliRelease";
 import { Button } from "./ui/button";
 import { toastManager } from "./ui/toast";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { CLI_NAME, PRODUCT_NAME } from "@t3tools/brand";
 
 const UPDATE_STAGE_LABELS: Record<ServerUpdateStage, string> = {
   downloading: msg("Downloading…"),
@@ -222,8 +223,11 @@ export function ServerUpdatesAction({
         const confirmed =
           (await requestConfirmDialog(
             gt(
-              "Update the T3 Code desktop apps on {servers}? They will close and relaunch on those machines.",
-              { servers: desktopTargets.map((target) => target.serverLabel).join(", ") },
+              "Update the {productName} desktop apps on {servers}? They will close and relaunch on those machines.",
+              {
+                productName: PRODUCT_NAME,
+                servers: desktopTargets.map((target) => target.serverLabel).join(", "),
+              },
             ),
             { initialFocus: "confirm" },
           )) ?? true;
@@ -323,13 +327,13 @@ export function ServerUpdateAction({
         type: "success",
         title: updatesInstall ? gt("Update command copied") : gt("Relaunch command copied"),
         description: updatesInstall
-          ? gt("Run `{command}` on {serverLabel}, then restart t3 with your usual options.", {
-              command,
-              serverLabel,
-            })
+          ? gt(
+              "Run `{command}` on {serverLabel}, then restart {cliName} with your usual options.",
+              { cliName: CLI_NAME, command, serverLabel },
+            )
           : gt(
-              "Stop t3 on {serverLabel}, then relaunch with `{command}` using the same subcommand and options. This does not update an installed t3 command.",
-              { command, serverLabel },
+              "Stop {cliName} on {serverLabel}, then relaunch with `{command}` using the same subcommand and options. This does not update an installed {cliName} command.",
+              { cliName: CLI_NAME, command, serverLabel },
             ),
       });
     },
@@ -353,8 +357,8 @@ export function ServerUpdateAction({
       const confirmed =
         (await requestConfirmDialog(
           gt(
-            "Update the T3 Code desktop app that runs the {serverLabel}? It will close and relaunch on that machine.",
-            { serverLabel },
+            "Update the {productName} desktop app that runs the {serverLabel}? It will close and relaunch on that machine.",
+            { productName: PRODUCT_NAME, serverLabel },
           ),
           { initialFocus: "confirm" },
         )) ?? true;

@@ -19,6 +19,7 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { reportProjectFailure } from "./useProjectGroupUpdate";
 import { useNewThreadHandler } from "./useHandleNewThread";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 /**
  * Opens a folder on this computer as a project in this computer's environment: an
@@ -74,7 +75,9 @@ export function useOpenLocalWorkspace() {
           const error = squashAtomCommandFailure(result);
           throw error instanceof Error
             ? error
-            : new Error(m(msg("T3 Code could not add the project.")));
+            : new Error(
+                m(msg("{productName} could not add the project.", { productName: PRODUCT_NAME })),
+              );
         }
         return projectId;
       },

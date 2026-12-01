@@ -51,6 +51,7 @@ import * as CursorAgentSdk from "./CursorAgentSdk.ts";
 import * as CursorSdk from "./CursorSdk.ts";
 import { loadCursorSdk } from "./sdk.ts";
 import { cursorWorkspaceMcpServers } from "./workspaceMcpServers.ts";
+import { PRODUCT_NAME, PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 // The SDK reads CURSOR_BACKEND_URL once when it loads, before any test body runs.
 const cursorBackendUrl = await vi.hoisted(async () => {
@@ -1157,8 +1158,8 @@ describe("CursorAdapterV2", () => {
         ).length;
         const sent = sentMessages.at(-1)!;
         return {
-          orchestration: sent.includes("## T3 Code orchestration"),
-          devices: sent.includes("## T3 Code devices"),
+          orchestration: sent.includes(`## ${PRODUCT_NAME} orchestration`),
+          devices: sent.includes(`## ${PRODUCT_NAME} devices`),
           runtime: sent.includes("<runtime_info>"),
         };
       });
@@ -1304,7 +1305,7 @@ describe("CursorAdapterV2", () => {
       assert.deepEqual(
         yield* send(false, false),
         told(false, false, true),
-        "a turn without T3's server leaves out its instructions",
+        `a turn without ${PRODUCT_SHORT_NAME}'s server leaves out its instructions`,
       );
       assert.isUndefined(sentServers.at(-1));
       assert.property(sentServers.at(-2), "t3-code");

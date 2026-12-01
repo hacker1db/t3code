@@ -272,6 +272,6 @@ that file out for you to resolve.
 ```sh
 scripts/fork-headless.sh strip     # keep apps/server, apps/web, packages, and tooling
 scripts/fork-headless.sh install   # dependencies, with the committed lockfile untouched
-scripts/fork-headless.sh link      # `t3h`: this checkout's CLI on PATH, next to the installed `t3`
+scripts/fork-headless.sh link      # `t3h`: this checkout's CLI on PATH, next to the installed `zerobit`
 scripts/fork-headless.sh full      # back to everything
 ```

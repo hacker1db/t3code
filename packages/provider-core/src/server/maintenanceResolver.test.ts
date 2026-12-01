@@ -40,6 +40,7 @@ import {
   type ProviderMaintenanceCapabilities,
 } from "./maintenanceResolver.ts";
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 const driver = (value: string) => ProviderDriverKind.make(value);
 // Shell stubs use POSIX paths; Windows temp paths cannot split on colon.
@@ -759,8 +760,7 @@ it.layer(
       latestVersion: "2.1.117",
       updateCommand: null,
       canUpdate: false,
-      message:
-        "Version 2.1.117 is out. T3 Code runs /Applications/Tool.app/Contents/Resources/bin/package-tool; update it with the app or tool that installed it.",
+      message: `Version 2.1.117 is out. ${PRODUCT_NAME} runs /Applications/Tool.app/Contents/Resources/bin/package-tool; update it with the app or tool that installed it.`,
     });
   });
 

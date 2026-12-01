@@ -7,7 +7,7 @@ import { useAtomValue } from "@effect/atom-react";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { T, useGT } from "gt-react-native";
+import { Var, T, useGT } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,6 +31,7 @@ import {
   parseStartupCrashRecords,
   type StartupCrashRecord,
 } from "./crash-log-model";
+import { PRODUCT_NAME } from "../../lib/productName";
 
 // expo-updates retains only seven days of logs.
 const LOG_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -202,8 +203,8 @@ function CrashReportsSetting() {
       <Text className="px-2 text-sm leading-normal text-foreground-muted">
         <T>
           When the app crashes or hits an error, it sends the error message, the stack trace, the
-          app version, and the device model and OS version to the T3 Code team. Each launch also
-          sends startup timings. Reports carry a random ID for this install.
+          app version, and the device model and OS version to the <Var>{PRODUCT_NAME}</Var> team.
+          Each launch also sends startup timings. Reports carry a random ID for this install.
         </T>
       </Text>
     </View>
@@ -219,8 +220,8 @@ function ConnectionTracesSetting() {
       </SettingsSection>
       <Text className="px-2 text-sm leading-normal text-foreground-muted">
         {gt(
-          "When the app connects to a computer through {product}, it sends the T3 Code team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code.",
-          { product: "T3 Connect" },
+          "When the app connects to a computer through {product}, it sends the {productName} team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code.",
+          { productName: PRODUCT_NAME, product: "T3 Connect" },
         )}
       </Text>
     </View>

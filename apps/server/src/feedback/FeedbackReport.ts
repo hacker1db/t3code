@@ -3,6 +3,7 @@ import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
+import { PRODUCT_SHORT_NAME, PRODUCT_NAME } from "@t3tools/brand";
 
 // Code points, as the scrubber caps them, so a valid input stays a valid report after redaction.
 const FeedbackText = Schema.String.check(Schema.isMaxCodePoints(300));
@@ -12,7 +13,9 @@ export const FEEDBACK_TRACE_TURNS = 5;
 
 const reportFields = {
   kind: AgentFeedbackKind,
-  subject: Schema.String.annotate({ description: "T3 tool name, `t3` command, or `general`." }),
+  subject: Schema.String.annotate({
+    description: `${PRODUCT_SHORT_NAME} tool name, \`t3\` command, or \`general\`.`,
+  }),
   expected: FeedbackText,
   actual: FeedbackText,
   workaround: FeedbackText.annotate({ description: "What you did instead, or empty." }),
@@ -65,8 +68,7 @@ export const FeedbackAwaitingApproval = Schema.Struct({
 });
 export type FeedbackAwaitingApproval = typeof FeedbackAwaitingApproval.Type;
 
-export const FEEDBACK_OFF_MESSAGE =
-  "Agent feedback is off. Turn it on in T3 Code under Settings > Labs, then try again.";
+export const FEEDBACK_OFF_MESSAGE = `Agent feedback is off. Turn it on in ${PRODUCT_NAME} under Settings > Labs, then try again.`;
 
 export class FeedbackOffError extends Schema.TaggedError<FeedbackOffError>()(
   "FeedbackOffError",
@@ -238,8 +240,7 @@ export const T3_CLI_COMMANDS: ReadonlyArray<string> = [
 export type FeedbackInput = typeof FeedbackInput.Type;
 export type FeedbackReport = typeof FeedbackReport.Type;
 
-export const FEEDBACK_SUBJECT_MESSAGE =
-  "Set subject to the exact T3 tool name, the t3 command, or `general`.";
+export const FEEDBACK_SUBJECT_MESSAGE = `Set subject to the exact ${PRODUCT_SHORT_NAME} tool name, the t3 command, or \`general\`.`;
 
 // The shared resolver knows the presented tools; the prefix covers the rest, such as these.
 // Codex also registers `t3-code-direct` for T3 tools it keeps out of Code Mode.

@@ -20,6 +20,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { useForceStopThread } from "../chat/useForceStopThread";
 import { Button, InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 type GT = ReturnType<typeof useGT>;
 type Strained = {
@@ -131,8 +132,8 @@ function kindExplanation(gt: GT, kind: HostPressureKind, pressure: HostPressure 
       return pressure === null || pressure.diskFreeBytes === null
         ? gt("Agents fail once the disk is full. Remove worktrees you no longer need.")
         : gt(
-            "{free} left where T3 Code keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need.",
-            { free: formatBytes(pressure.diskFreeBytes) },
+            "{free} left where {productName} keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need.",
+            { productName: PRODUCT_NAME, free: formatBytes(pressure.diskFreeBytes) },
           );
     case "cpu":
       return gt("Work waits for a free CPU most of the time, so agents and builds run slowly.");

@@ -61,6 +61,7 @@ import {
 } from "./SnapShotAttachmentDetails";
 import { prepareVideoFirstFrame } from "../../lib/videoFirstFrame";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { VimViewerScope } from "~/vim/VimViewerScope";
 
 function ComposerAttachmentUploadProgress({
   id,
@@ -582,27 +583,29 @@ export function ComposerFilePreviewDialog({
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">{file.name}</DialogTitle>
-        <AttachmentFilePreview
-          key={file.id}
-          name={file.name}
-          mimeType={file.mimeType}
-          sizeBytes={file.sizeBytes}
-          file={file.file}
-          origin={gt("Draft", { $context: "where an attachment comes from: the unsent message" })}
-          {...(file.uploadedAttachmentId && file.uploadEnvironmentId
-            ? {
-                asset: {
-                  environmentId: file.uploadEnvironmentId,
-                  attachmentId: file.uploadedAttachmentId,
-                },
-              }
-            : {})}
-          onRemove={() => {
-            onRemove(file.id);
-            onClose();
-          }}
-          onClose={onClose}
-        />
+        <VimViewerScope onClose={onClose}>
+          <AttachmentFilePreview
+            key={file.id}
+            name={file.name}
+            mimeType={file.mimeType}
+            sizeBytes={file.sizeBytes}
+            file={file.file}
+            origin={gt("Draft", { $context: "where an attachment comes from: the unsent message" })}
+            {...(file.uploadedAttachmentId && file.uploadEnvironmentId
+              ? {
+                  asset: {
+                    environmentId: file.uploadEnvironmentId,
+                    attachmentId: file.uploadedAttachmentId,
+                  },
+                }
+              : {})}
+            onRemove={() => {
+              onRemove(file.id);
+              onClose();
+            }}
+            onClose={onClose}
+          />
+        </VimViewerScope>
       </DialogPopup>
     </Dialog>
   );

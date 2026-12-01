@@ -18,6 +18,7 @@ import * as Stream from "effect/Stream";
 
 import type { WebhookRequest } from "./triggers.ts";
 import type * as WorkflowStore from "./WorkflowStore.ts";
+import { PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 /** Hook ids of workflows start with this; a scheduled task's hook id never does. */
 export const HOOK_PREFIX = "wf-";
@@ -206,8 +207,7 @@ export class Workflows extends Context.Service<
 
 const refuse = Effect.fn("Workflows.disabled")(function* () {
   return yield* new WorkflowInputError({
-    problem:
-      "This server defines no workflows yet. Add a file to the workflows folder of its T3 home.",
+    problem: `This server defines no workflows yet. Add a file to the workflows folder of its ${PRODUCT_SHORT_NAME} home.`,
   });
 });
 

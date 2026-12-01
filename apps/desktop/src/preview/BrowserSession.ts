@@ -19,6 +19,7 @@ import * as SynchronizedRef from "effect/SynchronizedRef";
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import { m } from "../i18n/messages.ts";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 const PREVIEW_PARTITION_PREFIX = "persist:t3code-preview-";
 /** Ephemeral partitions omit persist: but retain a product prefix so the webview gate recognizes them. */
@@ -195,10 +196,18 @@ const mediaRequestMessage = (devices: ReadonlyArray<MediaDevice>, origin: string
 
 const mediaBlockedMessage = (devices: ReadonlyArray<MediaDevice>): string =>
   devices.length === 2
-    ? m(msg("macOS blocked T3 Code from using your camera and microphone"))
+    ? m(
+        msg("macOS blocked {productName} from using your camera and microphone", {
+          productName: PRODUCT_NAME,
+        }),
+      )
     : devices[0] === "microphone"
-      ? m(msg("macOS blocked T3 Code from using your microphone"))
-      : m(msg("macOS blocked T3 Code from using your camera"));
+      ? m(
+          msg("macOS blocked {productName} from using your microphone", {
+            productName: PRODUCT_NAME,
+          }),
+        )
+      : m(msg("macOS blocked {productName} from using your camera", { productName: PRODUCT_NAME }));
 
 /**
  * macOS gates capture devices per app and lists an app under Privacy & Security
@@ -601,7 +610,8 @@ export const make = Effect.gen(function* BrowserSessionMake() {
                           m(msg("Could not trust the certificate for {host}"), { host }),
                           m(
                             msg(
-                              "T3 Code could not save this approval, so the page stays blocked. Check that the disk is not full and its data folder is writable, then try again.",
+                              "{productName} could not save this approval, so the page stays blocked. Check that the disk is not full and its data folder is writable, then try again.",
+                              { productName: PRODUCT_NAME },
                             ),
                           ),
                         ),
@@ -814,7 +824,8 @@ export const make = Effect.gen(function* BrowserSessionMake() {
                             message: mediaBlockedMessage(blocked),
                             detail: m(
                               msg(
-                                "Allow T3 Code in System Settings › Privacy & Security, then restart T3 Code.",
+                                "Allow {productName} in System Settings › Privacy & Security, then restart {productName}.",
+                                { productName: PRODUCT_NAME },
                               ),
                             ),
                           },

@@ -13,11 +13,12 @@ import { m } from "../../i18n/messages";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
+import { CLI_NAME, PRODUCT_NAME } from "@t3tools/brand";
 
 const FAILURE_TITLES = {
-  install: msg("Could not install t3"),
-  uninstall: msg("Could not remove t3"),
-  addToPath: msg("Could not add t3 to PATH"),
+  install: msg("Could not install {cliName}", { cliName: CLI_NAME }),
+  uninstall: msg("Could not remove {cliName}", { cliName: CLI_NAME }),
+  addToPath: msg("Could not add {cliName} to PATH", { cliName: CLI_NAME }),
 } as const;
 
 /** The desktop `t3` command's state, and its actions with a toast on failure. */
@@ -62,12 +63,18 @@ export function CliCommandSettingsRow() {
   const installed = state.installedPath !== null;
   const description = state.shadowedBy
     ? resolve(
-        msg("Another t3 at {path} runs first in a new terminal. Remove it to use T3 Code's.", {
-          path: state.shadowedBy,
-        }),
+        msg(
+          "Another {cliName} at {path} runs first in a new terminal. Remove it to use {productName}'s.",
+          { cliName: CLI_NAME, productName: PRODUCT_NAME, path: state.shadowedBy },
+        ),
       )
     : !installed
-      ? resolve(msg("Run T3 Code's CLI as `t3` from any terminal."))
+      ? resolve(
+          msg("Run {productName}'s CLI as `{cliName}` from any terminal.", {
+            cliName: CLI_NAME,
+            productName: PRODUCT_NAME,
+          }),
+        )
       : state.onPath
         ? resolve(
             msg("Installed at {path}. Open a new terminal to use it.", {
@@ -89,8 +96,8 @@ export function CliCommandSettingsRow() {
               )
             : resolve(
                 msg(
-                  "Installed at {path}, which is not on your PATH yet. Add its folder to your PATH to run `t3`.",
-                  { path: state.installedPath },
+                  "Installed at {path}, which is not on your PATH yet. Add its folder to your PATH to run `{cliName}`.",
+                  { cliName: CLI_NAME, path: state.installedPath },
                 ),
               );
 

@@ -14,6 +14,7 @@ import * as NativeTelemetryClient from "../resourceTelemetry/NativeTelemetryClie
 import * as ResourceAttribution from "../resourceTelemetry/ResourceAttribution.ts";
 import * as ResourceTelemetry from "../resourceTelemetry/ResourceTelemetry.ts";
 import * as ProcessDiagnostics from "./ProcessDiagnostics.ts";
+import { PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 // ProcessDiagnostics treats process.pid as the server, so the fixture PID is an
 // offset from it. A fixed PID collides whenever the test worker is assigned it.
@@ -232,7 +233,9 @@ describe("ProcessDiagnostics", () => {
         pid: CHILD_PID,
         signal: "SIGKILL",
         signaled: false,
-        message: Option.some(`Process ${CHILD_PID} is not a signalable T3 backend descendant.`),
+        message: Option.some(
+          `Process ${CHILD_PID} is not a signalable ${PRODUCT_SHORT_NAME} backend descendant.`,
+        ),
       });
 
       const diagnostics = yield* Effect.service(ProcessDiagnostics.ProcessDiagnostics).pipe(

@@ -1,7 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 
-import { MOBILE_VARIANTS } from "../../packages/brand/src/index.ts";
-import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
+import { MOBILE_VARIANTS, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
+import { BRAND_ASSET_PATHS, UPSTREAM_BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 
 type AppVariant = "development" | "preview" | "production";
@@ -16,6 +16,8 @@ const isIosPersonalTeamBuild = repoEnv.T3CODE_IOS_PERSONAL_TEAM === "1";
 // Zerobit Code (the hacker1db fork): its own iOS identity, signed with APPLE_TEAM_ID, with no T3
 // cloud services. See docs/fork-release.md ("Mobile app"). Upstream builds never set either.
 const isForkBuild = repoEnv.ZEROBIT_MOBILE === "1" || repoEnv.T3CODE_FORK_MOBILE === "1";
+// Product name in permission prompts and widget descriptions; upstream builds keep their own.
+const productName = isForkBuild ? PRODUCT_NAME : "T3 Code";
 const runtimeVersionPolicy =
   process.env.MOBILE_VERSION_POLICY ??
   (APP_VARIANT === "development" ? "appVersion" : "fingerprint");
@@ -44,9 +46,9 @@ if (
 }
 
 const DEVELOPMENT_ASSETS = {
-  appIcon: fromRepoRoot(BRAND_ASSET_PATHS.developmentIosIconPng),
-  iosIcon: fromRepoRoot(BRAND_ASSET_PATHS.developmentIconComposerProject),
-  splashIcon: fromRepoRoot(BRAND_ASSET_PATHS.developmentIosIconPng),
+  appIcon: fromRepoRoot(UPSTREAM_BRAND_ASSET_PATHS.developmentIosIconPng),
+  iosIcon: fromRepoRoot(UPSTREAM_BRAND_ASSET_PATHS.developmentIconComposerProject),
+  splashIcon: fromRepoRoot(UPSTREAM_BRAND_ASSET_PATHS.developmentIosIconPng),
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor: "#347FF8",
   androidAdaptiveBackgroundImage: "./assets/android-icon-background-dev.png",
@@ -57,9 +59,9 @@ const DEVELOPMENT_ASSETS = {
 } as const;
 
 const PREVIEW_ASSETS = {
-  appIcon: fromRepoRoot(BRAND_ASSET_PATHS.nightlyIosIconPng),
-  iosIcon: fromRepoRoot(BRAND_ASSET_PATHS.nightlyIconComposerProject),
-  splashIcon: fromRepoRoot(BRAND_ASSET_PATHS.nightlyIosIconPng),
+  appIcon: fromRepoRoot(UPSTREAM_BRAND_ASSET_PATHS.nightlyIosIconPng),
+  iosIcon: fromRepoRoot(UPSTREAM_BRAND_ASSET_PATHS.nightlyIconComposerProject),
+  splashIcon: fromRepoRoot(UPSTREAM_BRAND_ASSET_PATHS.nightlyIosIconPng),
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor: "#111533",
   androidAdaptiveBackgroundImage: "./assets/android-icon-background-nightly.png",
@@ -70,9 +72,9 @@ const PREVIEW_ASSETS = {
 } as const;
 
 const RELEASE_ASSETS = {
-  appIcon: fromRepoRoot(BRAND_ASSET_PATHS.productionIosIconPng),
-  iosIcon: fromRepoRoot(BRAND_ASSET_PATHS.productionIconComposerProject),
-  splashIcon: fromRepoRoot(BRAND_ASSET_PATHS.productionIosIconPng),
+  appIcon: fromRepoRoot(UPSTREAM_BRAND_ASSET_PATHS.productionIosIconPng),
+  iosIcon: fromRepoRoot(UPSTREAM_BRAND_ASSET_PATHS.productionIconComposerProject),
+  splashIcon: fromRepoRoot(UPSTREAM_BRAND_ASSET_PATHS.productionIosIconPng),
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor: "#000000",
   androidAdaptiveBackgroundImage: undefined,
@@ -112,6 +114,27 @@ const VARIANT_CONFIG = {
 // Distinct schemes and bundle IDs (from @t3tools/brand) let Zerobit's app sit beside upstream's.
 const FORK_VARIANT_CONFIG = MOBILE_VARIANTS;
 
+// Zerobit Code's iOS icons (assets/zerobit). Android keeps upstream's artwork: the fork ships iOS only.
+const forkIosAssets = (iosIconPng: string, iconComposerProject: string) => ({
+  appIcon: fromRepoRoot(iosIconPng),
+  iosIcon: fromRepoRoot(iconComposerProject),
+  splashIcon: fromRepoRoot(iosIconPng),
+});
+const FORK_IOS_ASSETS = {
+  development: forkIosAssets(
+    BRAND_ASSET_PATHS.developmentIosIconPng,
+    BRAND_ASSET_PATHS.developmentIconComposerProject,
+  ),
+  preview: forkIosAssets(
+    BRAND_ASSET_PATHS.nightlyIosIconPng,
+    BRAND_ASSET_PATHS.nightlyIconComposerProject,
+  ),
+  production: forkIosAssets(
+    BRAND_ASSET_PATHS.productionIosIconPng,
+    BRAND_ASSET_PATHS.productionIconComposerProject,
+  ),
+} as const;
+
 const APPLE_TEAM_ID_PATTERN = /^[A-Z0-9]{10}$/;
 
 function resolveForkAppleTeamId(value: string | undefined): string | undefined {
@@ -144,7 +167,11 @@ function resolveAppVariant(value: string | undefined): AppVariant {
 
 const upstreamVariant = VARIANT_CONFIG[APP_VARIANT];
 const variant = isForkBuild
-  ? { ...upstreamVariant, ...FORK_VARIANT_CONFIG[APP_VARIANT] }
+  ? {
+      ...upstreamVariant,
+      ...FORK_VARIANT_CONFIG[APP_VARIANT],
+      assets: { ...upstreamVariant.assets, ...FORK_IOS_ASSETS[APP_VARIANT] },
+    }
   : upstreamVariant;
 const appleTeamId = isForkBuild ? resolveForkAppleTeamId(repoEnv.APPLE_TEAM_ID) : "ARK85ZXQ4Z";
 // The fork has no relay, Clerk or traces; ignore any such values in the repository's .env files.
@@ -179,7 +206,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
       {
         name: "SubscriptionUsage",
         displayName: "Subscription usage",
-        description: "Subscription quotas from your connected T3 Code environments.",
+        description: `Subscription quotas from your connected ${productName} environments.`,
         ios: {
           configuration: {
             title: "Subscription usage",
@@ -231,7 +258,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
       {
         name: "AgentActivity",
         displayName: "Agent Activity",
-        description: "Shows the current state of active T3 Code agents.",
+        description: `Shows the current state of active ${productName} agents.`,
         android: null,
         ios: {
           supportedFamilies: ["systemSmall", "systemMedium", "accessoryRectangular"],
@@ -243,6 +270,11 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
     ],
   },
 ];
+
+// The widget logo: Zerobit Code's mark in fork builds.
+const widgetLogoPlugin: NonNullable<ExpoConfig["plugins"]>[number] = isForkBuild
+  ? ["./plugins/withWidgetLogoAsset.cjs", { sourceSvgName: "ZerobitMark.svg" }]
+  : "./plugins/withWidgetLogoAsset.cjs";
 
 const sharingPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
   "expo-sharing",
@@ -327,11 +359,10 @@ const config: ExpoConfig = {
       NSAppTransportSecurity: {
         NSAllowsArbitraryLoads: true,
       },
-      NSLocalNetworkUsageDescription:
-        "Allow T3 Code to connect to T3 Code servers on your local network or tailnet.",
+      NSLocalNetworkUsageDescription: `Allow ${productName} to connect to ${productName} servers on your local network or tailnet.`,
       // Built with the iOS 27 SDK, only view controllers can hide or style the status bar.
       UIViewControllerBasedStatusBarAppearance: true,
-      NSPhotoLibraryAddUsageDescription: "Allow T3 Code to save images to your photo library.",
+      NSPhotoLibraryAddUsageDescription: `Allow ${productName} to save images to your photo library.`,
       // System picture in picture needs background audio to start and survive outside the app.
       UIBackgroundModes: ["audio"],
       ITSAppUsesNonExemptEncryption: false,
@@ -459,7 +490,7 @@ const config: ExpoConfig = {
     [
       "expo-audio",
       {
-        microphonePermission: "Allow T3 Code to use your microphone for voice input.",
+        microphonePermission: `Allow ${productName} to use your microphone for voice input.`,
         recordAudioAndroid: true,
         enableBackgroundPlayback: false,
         enableBackgroundRecording: false,
@@ -468,7 +499,7 @@ const config: ExpoConfig = {
     [
       "expo-camera",
       {
-        cameraPermission: "Allow T3 Code to access your camera so you can scan pairing QR codes.",
+        cameraPermission: `Allow ${productName} to access your camera so you can scan pairing QR codes.`,
         microphonePermission: false,
         barcodeScannerEnabled: true,
         recordAudioAndroid: false,
@@ -479,7 +510,7 @@ const config: ExpoConfig = {
       {
         photosPermission: false,
         // `false` makes this plugin add RECORD_AUDIO to blockedPermissions, breaking Android dictation.
-        microphonePermission: "Allow T3 Code to use your microphone for voice input.",
+        microphonePermission: `Allow ${productName} to use your microphone for voice input.`,
       },
     ],
     [
@@ -526,7 +557,7 @@ const config: ExpoConfig = {
     // Compile out the unused pedometer to avoid an iOS motion purpose string.
     ["expo-sensors", { motionPermission: false }],
     // Mods run in reverse order; expo-widgets must create and wipe the target before assets are added.
-    ...(!isIosPersonalTeamBuild ? ["./plugins/withWidgetLogoAsset.cjs", widgetsPlugin] : []),
+    ...(!isIosPersonalTeamBuild ? [widgetLogoPlugin, widgetsPlugin] : []),
     "./plugins/withAndroidNetworkSecurityConfig.cjs",
     "./plugins/withAndroidGradleHeap.cjs",
     "./plugins/withAndroidInputBackground.cjs",

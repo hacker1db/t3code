@@ -22,6 +22,7 @@ import * as ModelManifest from "../provider/ModelManifest.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 const driver = ProviderDriverKind.make("codex");
 const personalId = ProviderInstanceId.make("codex_personal");
@@ -115,7 +116,10 @@ it.effect("refuses a session only when a fresh probe still rates the version bro
   Effect.gen(function* () {
     const opened = { ...personalAdapter, openSession: () => Effect.succeed({} as never) };
     const refused = yield* openOn(makeInstance(personalId, opened, "0.100.0"));
-    assert.include(JSON.stringify(refused), "0.100.0 does not work with this T3 Code release");
+    assert.include(
+      JSON.stringify(refused),
+      `0.100.0 does not work with this ${PRODUCT_NAME} release`,
+    );
     // Updated since the last probe.
     assert.isTrue(
       Exit.isSuccess(yield* openOn(makeInstance(personalId, opened, "0.100.0", "0.200.0"))),

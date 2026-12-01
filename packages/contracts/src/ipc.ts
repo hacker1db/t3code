@@ -15,6 +15,12 @@ import { AdvertisedEndpoint } from "./remoteAccess.ts";
 import { ExecutionEnvironmentDescriptor } from "./environment.ts";
 import { type ClientSettings, type QuitConfirmationMode, SnapShotShortcut } from "./settings.ts";
 import type { EditorId } from "./editor.ts";
+import type { NowPlayingReadResult } from "./nowPlaying.ts";
+import type {
+  DiscoveredOpenWithApplication,
+  OpenPathWithApplicationInput,
+  OpenWithApplication,
+} from "./openWith.ts";
 import { KeybindingShortcut, type PreviewForwardedShortcut } from "./keybindings.ts";
 
 import type {
@@ -1240,6 +1246,12 @@ export interface DesktopBridge {
   openSystemSettings: (pane: SystemSettingsPane) => Promise<boolean>;
   checkSystemPermission: (pane: SystemSettingsPane) => Promise<boolean>;
   probeRemoteEditors: () => Promise<readonly EditorId[]>;
+  /** Applications Launch Services offers for a local path (macOS); empty elsewhere. Absent on older builds. */
+  listOpenWithApplications?: (path: string) => Promise<readonly DiscoveredOpenWithApplication[]>;
+  /** Opens a local path with an application, or with its default one; false when refused. */
+  openPathWithApplication?: (input: OpenPathWithApplicationInput) => Promise<boolean>;
+  /** Asks for an application in a native picker and opens the path with it. */
+  chooseOpenWithApplication?: (path: string) => Promise<OpenWithApplication | null>;
   pasteAsText: () => Promise<void>;
   onMenuAction: (listener: (action: string) => void) => () => void;
   onSnapShotEvent: (listener: (event: DesktopSnapShotEvent) => void) => () => void;
@@ -1258,6 +1270,13 @@ export interface DesktopBridge {
   /** With a version, installs only that downloaded build. */
   installUpdate: (expectedVersion?: string) => Promise<DesktopUpdateActionResult>;
   onUpdateState: (listener: (state: DesktopUpdateState) => void) => () => void;
+  /** System Now Playing for the title bar chip (macOS, Linux with playerctl). Absent on older builds. */
+  nowPlaying?: {
+    /** Reads the current track; artwork is omitted when it matches `knownArtworkKey`. */
+    read: (knownArtworkKey: string | null) => Promise<NowPlayingReadResult>;
+    togglePlayPause: () => Promise<boolean>;
+    next: () => Promise<boolean>;
+  };
   cliCommand: {
     getState: () => Promise<DesktopCliCommandState>;
     install: () => Promise<DesktopCliCommandState>;

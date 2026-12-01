@@ -6,6 +6,7 @@ import { useEnvironment } from "~/state/environments";
 import { ContextChip, ContextChipLabel } from "./ContextChip";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 /**
  * Inline chip for a mentioned machine, in the composer and in sent messages. Prefers the
@@ -33,7 +34,11 @@ export function EnvironmentContextChip(props: {
           <ContextChipLabel>{label}</ContextChipLabel>
         </ContextChip>
       }
-      label={environment ? gt("T3 Code environment") : gt("Machine not in this app")}
+      label={
+        environment
+          ? gt("{productName} environment", { productName: PRODUCT_NAME })
+          : gt("Machine not in this app")
+      }
     />
   );
 }

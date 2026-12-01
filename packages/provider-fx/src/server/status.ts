@@ -38,6 +38,7 @@ import {
   resolveProviderProbeTimeoutMs,
   spawnAndCollect,
 } from "@t3tools/provider-core/server/snapshotProbe";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 const fxPresentation = (fullAccess: boolean) => ({
   displayName: "fx",
@@ -145,7 +146,7 @@ export const buildInitialFxProviderSnapshot = (
       auth: { status: "unknown" },
       message: settings.enabled
         ? "Checking fx CLI availability..."
-        : "fx is disabled in T3 Code settings.",
+        : `fx is disabled in ${PRODUCT_NAME} settings.`,
     }),
   );
 
@@ -298,7 +299,7 @@ export const checkFxProviderStatus = Effect.fn("checkFxProviderStatus")(function
       version: null,
       status: "warning",
       auth: { status: "unknown" },
-      message: "fx is disabled in T3 Code settings.",
+      message: `fx is disabled in ${PRODUCT_NAME} settings.`,
     });
   }
 

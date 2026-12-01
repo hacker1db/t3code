@@ -51,6 +51,7 @@ import { type CliAuthLocationFlags, projectLocationFlags, resolveCliAuthConfig }
 import { projectCloneCommand, projectNewCommand } from "./projectNew.ts";
 import * as RunningServer from "./runningServer.ts";
 import { launchModelSelection, terminalSafe } from "./thread.ts";
+import { PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 type ProjectMutationTarget = {
   readonly id: ProjectId;
@@ -943,7 +944,7 @@ const projectProvidersCommand = Command.make("providers", {
   json: projectJsonFlag,
 }).pipe(
   Command.withDescription(
-    "Show or set which provider instances (profiles) a project may run. T3 refuses to start a turn on a blocked instance, from any client.",
+    `Show or set which provider instances (profiles) a project may run. ${PRODUCT_SHORT_NAME} refuses to start a turn on a blocked instance, from any client.`,
   ),
   Command.withHandler((flags) =>
     runProjectMutation(

@@ -51,6 +51,8 @@ import {
 } from "./threadDetailsPanelStyles";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { useComposerMenuState } from "./useComposerMenuState";
+import { OpenWithMenuItems } from "./OpenWithMenuItems";
+import { useOpenWithEnabled } from "../../openWith";
 
 type OpenInOption = EditorIconOption & { label: string };
 
@@ -108,6 +110,7 @@ export const OpenInPicker = memo(function OpenInPicker({
   const [menuOpen, setMenuOpen] = useComposerMenuState(isHostEditorDenied);
   const remoteCapableEditors = useRemoteCapableEditors();
   const [remoteHintSeen, markRemoteHintSeen] = useRemoteOpenHint();
+  const openWithEnabled = useOpenWithEnabled(environmentId) && canOpenEditor;
   const environmentLabel = useEnvironment(environmentId)?.label ?? null;
   // Remote editors run on the viewing machine; only desktop can probe that PATH.
   const effectiveEditors = remote.mode === "local-exec" ? availableEditors : remoteCapableEditors;
@@ -219,6 +222,12 @@ export const OpenInPicker = memo(function OpenInPicker({
                   })
                 : gt("Opens over SSH. Needs your key on this machine")}
             </MenuItem>
+          )}
+          {openWithEnabled && openInCwd && (
+            <OpenWithMenuItems
+              path={openInCwd}
+              density={presentation === "menu" ? "touch" : "default"}
+            />
           )}
         </>
       )}

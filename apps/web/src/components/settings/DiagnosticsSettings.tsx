@@ -55,6 +55,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { TelemetryExportSettings } from "./TelemetryExportSettings";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 const NUMBER_FORMAT = new Intl.NumberFormat();
 
@@ -1061,7 +1062,8 @@ function DiagnosticsSettingsBody() {
             label={gt("CPU Time")}
             value={resourceData ? formatCpuTime(resourceData.totalCpuSecondsApprox, m) : "..."}
             tooltip={gt(
-              "Approximate active CPU time for the T3 server root process and its descendants during the selected window. It grows only while sampled processes use CPU and older samples leave as the window moves.",
+              "Approximate active CPU time for the {productShortName} server root process and its descendants during the selected window. It grows only while sampled processes use CPU and older samples leave as the window moves.",
+              { productShortName: PRODUCT_SHORT_NAME },
             )}
           />
           <StatBlock

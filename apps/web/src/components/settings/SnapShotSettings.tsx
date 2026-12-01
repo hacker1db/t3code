@@ -63,6 +63,7 @@ import {
   captureSetupShouldDisableOnClose,
   type CaptureSetupStep,
 } from "./SnapShotSetupDialog.logic";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 const soundOptionRowClassName = "grid grid-cols-[1fr_auto]";
 
@@ -268,7 +269,8 @@ export function SnapShotSettings() {
   const shortcutStatus = recording
     ? gt("Press your shortcut. Esc cancels.")
     : candidateConflict
-      ? gt('T3 Code already uses this for "{command}".', {
+      ? gt('{productName} already uses this for "{command}".', {
+          productName: PRODUCT_NAME,
           command: commandLabel(candidateConflict, messages),
         })
       : shortcutCheck.status === "checking"

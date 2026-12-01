@@ -1,4 +1,4 @@
-import { CLI_NAME, PRODUCT_NAME } from "@t3tools/brand";
+import { PRODUCT_SHORT_NAME, CLI_NAME, PRODUCT_NAME } from "@t3tools/brand";
 import * as NodeUtil from "node:util";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -192,7 +192,7 @@ function formatServiceStatus(
   if (status.otherBaseDir !== undefined) {
     return [
       `${PRODUCT_NAME} service`,
-      "  Status: installed for another T3 home",
+      `  Status: installed for another ${PRODUCT_SHORT_NAME} home`,
       `  Base dir: ${status.otherBaseDir}`,
       `  Next: Pass \`${BootService.formatBootServiceBaseDirOption(status.otherBaseDir)}\` to manage it.`,
     ].join("\n");
@@ -313,7 +313,7 @@ const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe
               : status.otherBaseDir !== undefined
                 ? `The ${PRODUCT_NAME} service serves ${status.otherBaseDir}, so it was not restarted. Pass \`${BootService.formatBootServiceBaseDirOption(status.otherBaseDir)}\` to restart it.`
                 : status.installed
-                  ? `A ${PRODUCT_NAME} service definition was found, but its T3 home could not be determined, so it was not restarted. Check ${status.unitPath}.`
+                  ? `A ${PRODUCT_NAME} service definition was found, but its ${PRODUCT_SHORT_NAME} home could not be determined, so it was not restarted. Check ${status.unitPath}.`
                   : `${PRODUCT_NAME} service is not installed.`,
         );
       }),

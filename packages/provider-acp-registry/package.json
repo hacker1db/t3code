@@ -34,6 +34,7 @@
   },
   "dependencies": {
     "@noble/hashes": "catalog:",
+    "@t3tools/brand": "workspace:*",
     "@t3tools/contracts": "workspace:*",
     "@t3tools/provider-acp": "workspace:*",
     "@t3tools/provider-core": "workspace:*",

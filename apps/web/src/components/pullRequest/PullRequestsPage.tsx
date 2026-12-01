@@ -140,6 +140,7 @@ import {
 } from "./pullRequestProjectAssignment.logic";
 
 import { changeRequestTermKind } from "./changeRequestTerm";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 function getShortcutContext() {
   return {
@@ -1273,7 +1274,9 @@ export function PullRequestsPage() {
       ) : !pullRequestsSupported ? (
         <PullRequestsUnavailableState
           title={gt("Pull requests unavailable")}
-          error={gt("Update your T3 Code servers to browse pull requests.")}
+          error={gt("Update your {productName} servers to browse pull requests.", {
+            productName: PRODUCT_NAME,
+          })}
         />
       ) : firstLoad ? (
         <PullRequestListGhost rows={7} caption={gt("Loading pull requests…")} />

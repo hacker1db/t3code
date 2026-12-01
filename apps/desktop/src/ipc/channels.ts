@@ -9,6 +9,9 @@ export const OPEN_EXTERNAL_CHANNEL = "desktop:open-external";
 export const READ_MEDIA_CHANNEL = "desktop:read-media";
 export const OPEN_SYSTEM_SETTINGS_CHANNEL = "desktop:open-system-settings";
 export const PROBE_REMOTE_EDITORS_CHANNEL = "desktop:probe-remote-editors";
+export const LIST_OPEN_WITH_APPLICATIONS_CHANNEL = "desktop:list-open-with-applications";
+export const OPEN_PATH_WITH_APPLICATION_CHANNEL = "desktop:open-path-with-application";
+export const CHOOSE_OPEN_WITH_APPLICATION_CHANNEL = "desktop:choose-open-with-application";
 export const MENU_ACTION_CHANNEL = "desktop:menu-action";
 export const PASTE_AS_TEXT_CHANNEL = "desktop:paste-as-text";
 export const REVEAL_WINDOW_CHANNEL = "desktop:reveal-window";
@@ -158,3 +161,6 @@ export const COMPLETE_LEGACY_LOCAL_STORAGE_CHANNEL = "desktop:complete-legacy-lo
 export const RESTART_AUDIO_SERVICE_CHANNEL = "desktop:restart-audio-service";
 
 export const START_FILE_DRAG_CHANNEL = "desktop:start-file-drag";
+
+export const NOW_PLAYING_READ_CHANNEL = "desktop:now-playing-read";
+export const NOW_PLAYING_CONTROL_CHANNEL = "desktop:now-playing-control";

@@ -20,13 +20,21 @@ const APP_BUNDLE_ID = isDevelopment
   : "dev.hacker1db.zerobitcode";
 const APP_PROTOCOL_SCHEMES = isDevelopment ? ["zerobit-dev"] : ["zerobit"];
 const LAUNCHER_VERSION = 21;
+// Zerobit Code's macOS icons (assets/zerobit, see scripts/lib/brand-assets.ts).
 const developmentMacIconPngPath = NodePath.join(
   repoRoot,
   "assets",
+  "zerobit",
   "dev",
-  "blueprint-macos-1024.png",
+  "macos-1024.png",
 );
-const productionMacIconPngPath = NodePath.join(repoRoot, "assets", "prod", "black-macos-1024.png");
+const productionMacIconPngPath = NodePath.join(
+  repoRoot,
+  "assets",
+  "zerobit",
+  "prod",
+  "macos-1024.png",
+);
 // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher script has no Effect runtime.
 const hostPlatform = NodeOS.platform();
 
@@ -268,9 +276,8 @@ function resolveMacBundleInfoPlistStrings(executableName) {
     CFBundleIdentifier: APP_BUNDLE_ID,
     CFBundleExecutable: executableName,
     CFBundleIconFile: "icon.icns",
-    NSScreenCaptureUsageDescription:
-      "T3 Code captures the active window when you use the snapshot shortcut.",
-    NSDocumentsFolderUsageDescription: "T3 Code reads project files you open in the desktop app.",
+    NSScreenCaptureUsageDescription: `${APP_DISPLAY_NAME} captures the active window when you use the snapshot shortcut.`,
+    NSDocumentsFolderUsageDescription: `${APP_DISPLAY_NAME} reads project files you open in the desktop app.`,
   };
 }
 

@@ -17,6 +17,7 @@ import {
   ThreadUsageError,
   withThreadTools,
 } from "./thread.ts";
+import { CLI_NAME } from "@t3tools/brand";
 
 const RunResult = Schema.Struct({ run: WorkflowRun, steps: Schema.Array(WorkflowStep) });
 const RunsResult = Schema.Struct({ runs: Schema.Array(WorkflowRun) });
@@ -284,7 +285,7 @@ const signalCommand = Command.make("signal", {
             );
       yield* withThreadTools(
         // Named on the answer to a question it sends.
-        { ...flags, json: false, clientLabel: threadTitle || "t3 workflow signal" },
+        { ...flags, json: false, clientLabel: threadTitle || `${CLI_NAME} workflow signal` },
         Effect.fn("cli.workflow.signal")(function* (tools) {
           const { delivery } = yield* tools.call(
             "t3_workflow",

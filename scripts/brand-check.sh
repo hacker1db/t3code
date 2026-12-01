@@ -2,7 +2,8 @@
 # Checks that Zerobit Code carries none of stock T3 Code's runtime identity, so both install and
 # run side by side. Values belong in packages/brand/src/index.ts.
 #
-#   scripts/brand-check.sh                      source mode: scan tracked files
+#   scripts/brand-check.sh                      source mode: scan tracked files (identity and copy)
+#   scripts/brand-check.sh --copy               only the user-visible copy rule
 #   scripts/brand-check.sh --built [--app <Zerobit Code.app>] [--cli <command>]
 #                                               built mode: a packaged app, the rendered service
 #                                               units, the resolved defaults and `zerobit --help`
@@ -11,6 +12,11 @@
 # dev.hacker1db.t3code, the old -h1db. version suffix and t3code-hacker1db names outside
 # packages/brand, tests and scripts/brand-check.allowlist. It does not flag @t3tools/* package
 # names or other t3code substrings, which are not runtime identity.
+#
+# It also fails on user-visible copy that names stock T3 Code: a "T3 Code" or whole "T3Code"
+# string, or a quoted `t3 <subcommand>` / `npx t3` command, in UI, CLI and server sources outside
+# comments, tests, attribution and the allowlist. Copy takes the name from packages/brand
+# (PRODUCT_NAME, PRODUCT_SHORT_NAME, CLI_NAME).
 set -euo pipefail
 
 repo_root="$(CDPATH='' cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -81,11 +87,106 @@ source_mode() {
   echo "brand-check: source OK (no stock T3 Code identity outside packages/brand and the allowlist)."
 }
 
+# User-visible copy: where it is scanned, what it flags, and what may keep stock names.
+COPY_PATHS=(
+  'apps/web/src' 'apps/web/index.html' 'apps/web/public/manifest.webmanifest'
+  'apps/desktop/src' 'apps/desktop/scripts' 'apps/server/src' 'apps/mobile/src' 'packages/*/src'
+  'scripts/build-desktop-artifact.ts'
+)
+# shellcheck disable=SC2016
+COPY_PATTERNS=(
+  'T3 Code'
+  "[\"'\`]T3Code[\"'\`]"
+  "[\"'\`]t3 [a-z<-]"
+  'npx t3[ @]'
+)
+# Lines that may keep them: attribution, names of upstream's own services, agent protocol markers,
+# i18n disambiguation context, identifiers inside strings, and a trailing `// brand-check: allow -- <why>`.
+# shellcheck disable=SC2016
+COPY_ALLOWED=(
+  'based on T3 Code' 'T3 Code by Ping' 'T3 Code for GitHub' 'T3 Code GitHub App' 'give the T3 Code$'
+  'T3 Code Relay API' '\[T3 Code: ' "T3 Code's tools, not from the user" '\$context'
+  '"T3Code", PRODUCT_NAME' '(ref|name)="(SUPPORTED_)?T3Code"' 't3 checkpoint'
+)
+copy_excluded() {
+  case "$1" in
+    */i18n/translations/* | packages/brand/* | packages/provider-testing/* | *.testkit.ts) return 0 ;;
+    apps/server/src/feedback/FeedbackReport.ts) return 0 ;; # upstream's command list for reports to the T3 team
+    apps/web/src/components/settings/settingsSearch.ts) return 0 ;; # search terms ("t3 connect" finds T3 Connect)
+  esac
+  excluded "$1"
+}
+
+copy_check() {
+  local joined allowed failures=0 hit file text comment_re='^[[:space:]]*(//|/[*]|[*]|#|<!--)'
+  joined="$(IFS='|'; printf '%s' "${COPY_PATTERNS[*]}")"
+  allowed="$(IFS='|'; printf '%s' "${COPY_ALLOWED[*]}")"
+  while IFS= read -r hit; do
+    file="${hit%%:*}"
+    text="${hit#*:*:}"
+    copy_excluded "$file" && continue
+    allowed "$file" && continue
+    # Comments are not copy: whole-line comments, and a trailing ` // ...`.
+    [[ "$text" =~ $comment_re ]] && continue
+    [[ "$text" == *"brand-check: allow"* ]] && continue
+    text="${text%% // *}"
+    printf '%s' "$text" | grep -qE -e "$joined" || continue
+    printf '%s' "$text" | grep -qE -e "$allowed" && continue
+    printf '%s\n' "$hit"
+    failures=$((failures + 1))
+  done < <(git -C "$repo_root" grep -nIE -e "$joined" -- "${COPY_PATHS[@]}" || true)
+  if ((failures > 0)); then
+    printf '\nbrand-check: %d user-visible string(s) still name stock T3 Code or its t3 command.\n' "$failures" >&2
+    printf 'Use PRODUCT_NAME, PRODUCT_SHORT_NAME or CLI_NAME from @t3tools/brand (i18n: {productName},\n' >&2
+    printf '{productShortName}, {cliName}), or allowlist the file with a reason in %s.\n' \
+      "scripts/brand-check.allowlist" >&2
+    return 1
+  fi
+  echo "brand-check: copy OK (no user-visible T3 Code name or t3 command outside the allowlist)."
+}
+
 FAILED=0
 check() {
   # check <name> <condition result 0|1> <detail>
   if [[ "$2" == 0 ]]; then printf '  PASS  %s: %s\n' "$1" "$3"
   else printf '  FAIL  %s: %s\n' "$1" "$3"; FAILED=1; fi
+}
+
+# An .icns built from a 1024px PNG exactly as scripts/build-desktop-artifact.ts builds it.
+macos_icns_from_png() {
+  local png="$1" icns="$2" work size
+  work="$(mktemp -d)"
+  mkdir "$work/icon.iconset"
+  for size in 16 32 128 256 512; do
+    sips -z "$size" "$size" "$png" --out "$work/icon.iconset/icon_${size}x${size}.png" >/dev/null
+    sips -z $((size * 2)) $((size * 2)) "$png" --out "$work/icon.iconset/icon_${size}x${size}@2x.png" >/dev/null
+  done
+  iconutil -c icns "$work/icon.iconset" -o "$icns"
+  rm -rf "$work"
+}
+
+# The packaged icon must be built from Zerobit's art (assets/zerobit), never stock T3 Code's.
+app_icon_check() {
+  local app="$1" plist="$2" icon_file icns work art app_hash hash match="" stock=""
+  icon_file="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$plist" 2>/dev/null || true)"
+  icns="$app/Contents/Resources/${icon_file%.icns}.icns"
+  if [[ -z "$icon_file" || ! -f "$icns" ]] || ! command -v iconutil >/dev/null; then
+    check "app icon" 1 "no icns at ${icns} (or iconutil missing)"
+    return
+  fi
+  app_hash="$(shasum -a 256 "$icns" | cut -d' ' -f1)"
+  work="$(mktemp -d)"
+  for art in assets/zerobit/prod/macos-1024.png assets/zerobit/nightly/macos-1024.png \
+    assets/prod/black-macos-1024.png assets/nightly/nightly-macos-1024.png; do
+    macos_icns_from_png "$repo_root/$art" "$work/reference.icns"
+    hash="$(shasum -a 256 "$work/reference.icns" | cut -d' ' -f1)"
+    [[ "$hash" != "$app_hash" ]] && continue
+    if [[ "$art" == assets/zerobit/* ]]; then match="$art"; else stock="$art"; fi
+  done
+  rm -rf "$work"
+  local rc=0
+  [[ -n "$match" && -z "$stock" ]] || rc=1
+  check "app icon" "$rc" "${icns##*/} built from ${match:-${stock:-unknown art}}"
 }
 
 built_mode() {
@@ -114,6 +215,7 @@ built_mode() {
     [[ " $schemes " == *" zerobit "* || " $schemes " == *" zerobit-nightly "* ]] || rc=1
     [[ " $schemes " != *" t3code"* ]] || rc=1
     check "url schemes" "$rc" "${schemes:-none}"
+    app_icon_check "$app" "$plist"
   else
     echo "  SKIP  app: pass --app <Zerobit Code.app> to check a packaged build"
   fi
@@ -178,7 +280,8 @@ built_mode() {
 
 case "${1:-}" in
   --built) shift; built_mode "$@" ;;
-  "" | --source) source_mode ;;
-  -h | --help) sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+  "" | --source) rc=0; source_mode || rc=$?; copy_check || rc=$?; exit "$rc" ;;
+  --copy) load_allowlist; copy_check ;;
+  -h | --help) sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
   *) echo "brand-check: unknown argument $1" >&2; exit 2 ;;
 esac

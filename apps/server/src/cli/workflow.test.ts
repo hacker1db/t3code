@@ -20,6 +20,7 @@ import {
   persistServerRuntimeState,
 } from "../serverRuntimeState.ts";
 import { workflowCommand } from "./workflow.ts";
+import { PRODUCT_NAME, CLI_NAME } from "@t3tools/brand";
 
 /** The label of each MCP session the CLI opened, in order. */
 const sessionLabels: Array<string> = [];
@@ -158,7 +159,7 @@ it.effect("reports what the server refused instead of calling it unreachable", (
     const refused = yield* runCli(["start", "review", "--key", "r1"], () =>
       Effect.fail(
         new McpBridge.AcpMcpBridgeError({
-          message: "T3 Code MCP tools/call failed.",
+          message: `${PRODUCT_NAME} MCP tools/call failed.`,
           rpcError: {
             code: -32602,
             message: 'Expected a non-blank string\n  at ["idempotencyKey"]',
@@ -231,7 +232,7 @@ it.effect("signal from an agent's shell answers in the name of the agent's threa
       sessionLabels.length = 0;
       const { error } = yield* runCli(answer, call, env);
       assert.isUndefined(error);
-      assert.strictEqual(sessionLabels.at(-1), "t3 workflow signal");
+      assert.strictEqual(sessionLabels.at(-1), `${CLI_NAME} workflow signal`);
     }
   }),
 );

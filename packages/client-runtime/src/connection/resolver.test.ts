@@ -33,6 +33,7 @@ import {
   pullRequestRoutingConnectionKey,
   makePullRequestRoutingPermissions,
 } from "./pullRequestRoutingPermissions.ts";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 const ENVIRONMENT_ID = EnvironmentId.make("environment-1");
 const ENDPOINT = {
@@ -185,7 +186,7 @@ describe("ConnectionResolver", () => {
       const error = yield* Effect.flip(broker.prepare(catalogEntry(target)));
 
       expect(error).toMatchObject({ reason: "unsupported" });
-      expect(error.message).toContain("Update T3 Code on Compatible environment");
+      expect(error.message).toContain(`Update ${PRODUCT_NAME} on Compatible environment`);
     }),
   );
 

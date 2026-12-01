@@ -39,6 +39,7 @@ import * as RpcSession from "./session.ts";
 import { toServerClock } from "../clock.ts";
 import { makeEnvironmentServerConfigState } from "../state/server.ts";
 import { applyServerConfigProjection } from "../state/serverConfigProjection.ts";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 type SocketEventType = "open" | "message" | "close" | "error";
 type SocketEvent = {
@@ -1111,8 +1112,7 @@ describe("RpcSessionFactory", () => {
       const error = yield* Fiber.join(readyFiber);
       expect(error).toMatchObject({
         reason: "configuration",
-        message:
-          "This address now runs a different T3 Code install (environment-2, not environment-1). Remove this connection and add it again.",
+        message: `This address now runs a different ${PRODUCT_NAME} install (environment-2, not environment-1). Remove this connection and add it again.`,
       });
       expect((yield* Fiber.join(configFiber))._tag).toBe("RpcClientError");
       expect((yield* Fiber.join(customConfigFiber))._tag).toBe("RpcClientError");

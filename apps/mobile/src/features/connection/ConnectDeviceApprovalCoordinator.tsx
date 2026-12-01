@@ -22,6 +22,7 @@ import {
   createApprovalPromptQueue,
   describeConnectDevice,
 } from "./connectDeviceApproval";
+import { PRODUCT_NAME } from "../../lib/productName";
 
 /**
  * Asks to approve T3 Connect devices waiting on hosts that require it and this phone manages,
@@ -102,14 +103,14 @@ const newDeviceNotices = createApprovalPromptQueue<NewDeviceNotice>((notice, ans
       unseen.length === 1
         ? m(
             msg(
-              "{device} connected through {product}. If this was not you, remove it in Settings → Access in T3 Code on that computer.",
-              { device: firstDevice, product: "T3 Connect" },
+              "{device} connected through {product}. If this was not you, remove it in Settings → Access in {productName} on that computer.",
+              { productName: PRODUCT_NAME, device: firstDevice, product: "T3 Connect" },
             ),
           )
         : m(
             msg(
-              "{count, plural, one {{count} device} other {{count} devices}} connected through {product}. If this was not you, remove them in Settings → Access in T3 Code on that computer.",
-              { count: unseen.length, product: "T3 Connect" },
+              "{count, plural, one {{count} device} other {{count} devices}} connected through {product}. If this was not you, remove them in Settings → Access in {productName} on that computer.",
+              { productName: PRODUCT_NAME, count: unseen.length, product: "T3 Connect" },
             ),
           ),
       [

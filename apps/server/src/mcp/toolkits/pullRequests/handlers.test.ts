@@ -47,6 +47,7 @@ import * as McpToolAccessTestkit from "../../McpToolAccess.testkit.ts";
 import { listThreadPullRequests } from "./handlers.ts";
 import * as PullRequestsHandlers from "./handlers.ts";
 import { CHILD_PULL_REQUEST_REPORT_NEXT, PullRequestsToolkit } from "./tools.ts";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 const PROJECT_ID = ProjectId.make("project-1");
 const THREAD_ID = ThreadId.make("thread-1");
@@ -1814,8 +1815,7 @@ describe("source control tools", () => {
     );
 
     describe("in a thread whose adapter shows the request to the person", () => {
-      const UNCONFIRMED =
-        "T3 Code has no approval from the person for this repository's push hooks. Nothing was pushed and no PR was opened. Call again to ask.";
+      const UNCONFIRMED = `${PRODUCT_NAME} has no approval from the person for this repository's push hooks. Nothing was pushed and no PR was opened. Call again to ask.`;
       const question = (branch = "tools") =>
         `Push ${branch} and run this repository's hook file .husky/pre-push (contents digest-1)?`;
       /** The thread's requests, kept for an adapter that passes on what the person answered. */

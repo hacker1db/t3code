@@ -20,6 +20,8 @@
     "i18n:check": "node scripts/i18n-check.ts",
     "licenses:sync": "node scripts/sync-third-party-license-notices.ts",
     "icons:export:android": "node scripts/export-android-icons.ts",
+    "icons:zerobit": "node scripts/export-zerobit-icons.ts",
+    "icons:zerobit:check": "node scripts/export-zerobit-icons.ts --check",
     "build": "vp run --filter './apps/*' build",
     "build:desktop": "vp run --filter @t3tools/desktop --filter t3 build",
     "build:desktop:bundle": "vp run --filter @t3tools/desktop build:bundle",

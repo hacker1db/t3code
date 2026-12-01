@@ -33,6 +33,7 @@ import { useThreadSelectionStore } from "../threadSelectionStore";
 import { resolveThreadRouteTarget } from "../threadRoutes";
 import { useUiStateStore } from "../uiStateStore";
 import { type CommandHandler, registerCommands } from "./dispatcher";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 const CHAT_ROUTE_ID = "/_chat";
 
@@ -174,7 +175,11 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
             stackedThreadToast({
               type: "info",
               title: m(msg("Preview is desktop-only")),
-              description: m(msg("Open T3 Code in the desktop app to use the in-app preview.")),
+              description: m(
+                msg("Open {productName} in the desktop app to use the in-app preview.", {
+                  productName: PRODUCT_NAME,
+                }),
+              ),
             }),
           );
           return;

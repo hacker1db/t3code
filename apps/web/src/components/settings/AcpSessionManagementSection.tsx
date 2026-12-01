@@ -30,6 +30,7 @@ import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { toastManager } from "../ui/toast";
 import { SettingsRow } from "./settingsLayout";
+import { PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 interface AcpSessionProject {
   readonly id: ProjectId;
@@ -415,7 +416,9 @@ function InstanceSessionManagement(
     <div className="grid gap-3">
       <SettingsRow
         title={gt("Native sessions")}
-        description={gt("Resume agent-owned conversations as T3 threads.")}
+        description={gt("Resume agent-owned conversations as {productShortName} threads.", {
+          productShortName: PRODUCT_SHORT_NAME,
+        })}
         status={
           canList && props.projects.length === 0
             ? gt("Add a project before importing sessions.")

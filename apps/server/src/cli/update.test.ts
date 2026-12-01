@@ -34,6 +34,7 @@ import {
   resolveNewestVersion,
   runUpdate,
 } from "./update.ts";
+import { PRODUCT_NAME, CLI_NAME, PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 // lsof listing one process, so prune sees a process list in which no runtime is running.
 const unrelatedLsof = ProcessRunner.ProcessRunner.of({
@@ -158,7 +159,7 @@ it.layer(NodeServices.layer)("t3 update under a managed policy", (it) => {
   it.effect("refuses to update when updates are off", () =>
     Effect.gen(function* () {
       const error = yield* runWithPolicy({ mode: "off" });
-      assert.equal(error.message, "Example Corp manages T3 Code updates.");
+      assert.equal(error.message, `Example Corp manages ${PRODUCT_NAME} updates.`);
     }),
   );
 
@@ -175,7 +176,7 @@ it.layer(NodeServices.layer)("t3 update under a managed policy", (it) => {
       for (const error of [byChannel, byVersion]) {
         assert.equal(
           error.message,
-          "Example Corp manages T3 Code updates. Only stable releases can be installed.",
+          `Example Corp manages ${PRODUCT_NAME} updates. Only stable releases can be installed.`,
         );
       }
     }),
@@ -456,11 +457,11 @@ it.layer(NodeServices.layer)("t3 update launcher", (it) => {
             ...fs,
             writeFileString: (path, data, options) =>
               step === "recording" && path === launchersFile
-                ? Effect.die("t3 update was killed")
+                ? Effect.die(`${CLI_NAME} update was killed`)
                 : fs.writeFileString(path, data, options),
             rename: (from, to) =>
               step === "repointing" && to === launcher
-                ? Effect.die("t3 update was killed")
+                ? Effect.die(`${CLI_NAME} update was killed`)
                 : fs.rename(from, to),
           }),
           Effect.exit,
@@ -635,7 +636,7 @@ it.layer(NodeServices.layer)("t3 update with a background service", (it) => {
 
       assert.include(
         output,
-        `Background service still running the version before ${version}. Run \`t3 service restart\` when you are ready to switch it to ${version}.`,
+        `Background service still running the version before ${version}. Run \`${CLI_NAME} service restart\` when you are ready to switch it to ${version}.`,
       );
     }).pipe(
       Effect.provideService(HostProcess.Platform, "linux"),
@@ -710,10 +711,10 @@ it.layer(NodeServices.layer)("t3 update with a service whose home it cannot read
         ),
       );
 
-      assert.notInclude(output, "another T3 home");
+      assert.notInclude(output, `another ${PRODUCT_SHORT_NAME} home`);
       assert.include(
         output,
-        `A background service definition was found, but its T3 home could not be determined, so it was left unchanged. Check ${unitPath}.`,
+        `A background service definition was found, but its ${PRODUCT_SHORT_NAME} home could not be determined, so it was left unchanged. Check ${unitPath}.`,
       );
     }).pipe(
       Effect.provideService(HostProcess.Platform, "linux"),
@@ -759,8 +760,7 @@ it.layer(NodeServices.layer)("t3 update checks the database before switching", (
       targetVersion: "0.1.8",
       launcherProtocol: 3,
       preflight: preflightOutput("", 1),
-      failure:
-        "t3@0.1.8 could not confirm it supports this database (its check exited with code 1), so t3 did not switch to it.",
+      failure: `t3@0.1.8 could not confirm it supports this database (its check exited with code 1), so ${CLI_NAME} did not switch to it.`,
     },
     {
       // Newer builds keep accepting the current launcher protocol, which may drop 3.
@@ -804,7 +804,7 @@ it.layer(NodeServices.layer)("t3 update checks the database before switching", (
           }
           // A target's --version always answers, whatever its database support.
           return input.args?.includes("--version") === true
-            ? Effect.succeed(preflightOutput(`t3 v${targetVersion}\n`))
+            ? Effect.succeed(preflightOutput(`${CLI_NAME} v${targetVersion}\n`))
             : unrelatedLsof.run(input);
         },
       });

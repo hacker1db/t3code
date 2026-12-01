@@ -27,6 +27,7 @@ import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../
 import { ThemeSearchSection } from "./ThemeSearchSection";
 import { msg, T, useGT } from "gt-react";
 import { m } from "../../i18n/messages";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 /**
  * The guard runs on the size before the bytes are ever read: a large file
@@ -542,7 +543,8 @@ function ThemeImportBody({
                   <T>Theme file</T>
                 </p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {fileName ?? gt("Drop T3 Code or VS Code .json files")}
+                  {fileName ??
+                    gt("Drop {productName} or VS Code .json files", { productName: PRODUCT_NAME })}
                 </p>
               </div>
               {chooseButton()}

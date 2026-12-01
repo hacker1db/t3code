@@ -18,6 +18,7 @@ import {
   PersistedServerRuntimeState,
 } from "../serverRuntimeState.ts";
 import { describeRunningServer } from "./policy.ts";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 const encodeState = Schema.encodeEffect(Schema.fromJsonString(PersistedServerRuntimeState));
 
@@ -47,14 +48,17 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))((it) => {
           return yield* describeRunningServer(statePath, current);
         });
 
-      assert.include(yield* describeRunningServer(statePath, installed), "No T3 Code server");
+      assert.include(
+        yield* describeRunningServer(statePath, installed),
+        `No ${PRODUCT_NAME} server`,
+      );
       assert.include(yield* running(installed), "loaded this policy.");
       assert.include(
         yield* running(yield* loaded("Other Corp")),
         "loaded Other Corp's policy from /etc/t3code/policy.json",
       );
-      assert.include(yield* running(null), "loaded no policy. Restart T3 Code");
-      assert.include(yield* running(installed, null), "Restart T3 Code to apply");
+      assert.include(yield* running(null), `loaded no policy. Restart ${PRODUCT_NAME}`);
+      assert.include(yield* running(installed, null), `Restart ${PRODUCT_NAME} to apply`);
       assert.include(yield* running(null, null), "runs without a policy, as installed");
       assert.include(yield* running(undefined), "does not report which policy it loaded");
     }),

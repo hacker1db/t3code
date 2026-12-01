@@ -14,6 +14,7 @@ import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
 import { serviceCommand } from "./service.ts";
+import { PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -185,7 +186,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
           ),
         ),
       );
-      expect(output).toContain("T3 home could not be determined, so it was not restarted");
+      expect(output).toContain(
+        `${PRODUCT_SHORT_NAME} home could not be determined, so it was not restarted`,
+      );
       expect(output).toContain(status.unitPath);
     }),
   );

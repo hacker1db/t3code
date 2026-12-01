@@ -12,6 +12,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as DesktopCliCommand from "./DesktopCliCommand.ts";
 import * as DesktopCliShim from "./DesktopCliShim.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
+import { PRODUCT_NAME, CLI_NAME } from "@t3tools/brand";
 
 const environmentFor = (
   path: Path.Path,
@@ -25,7 +26,7 @@ const environmentFor = (
     baseDir: input.baseDir,
     stateDir: path.join(input.baseDir, "userdata"),
     desktopSettingsPath: path.join(input.baseDir, "userdata", "desktop-settings.json"),
-    serverRoot: "/opt/T3 Code/resources/app.asar",
+    serverRoot: `/opt/${PRODUCT_NAME}/resources/app.asar`,
     appImagePath: Option.none(),
   } as unknown as DesktopEnvironment.DesktopEnvironment["Service"]);
 
@@ -172,14 +173,14 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       const command = yield* commandIn({ home, env });
       const theirs = path.join(home, ".local", "bin", "zerobit");
       yield* fs.makeDirectory(path.dirname(theirs), { recursive: true });
-      yield* fs.writeFileString(theirs, "npm's t3\n");
+      yield* fs.writeFileString(theirs, `npm's ${CLI_NAME}\n`);
       yield* fs.makeDirectory(path.join(home, "bin"), { recursive: true });
       yield* fs.symlink(path.join(home, "gone"), path.join(home, "bin", "zerobit"));
 
       const error = yield* Effect.flip(command.install);
-      expect(error.message).toContain("Another t3 command is already in");
+      expect(error.message).toContain(`Another ${CLI_NAME} command is already in`);
       yield* command.uninstall;
-      expect(yield* fs.readFileString(theirs)).toBe("npm's t3\n");
+      expect(yield* fs.readFileString(theirs)).toBe(`npm's ${CLI_NAME}\n`);
       expect(yield* fs.readLink(path.join(home, "bin", "zerobit"))).toBe(path.join(home, "gone"));
 
       // A fresh install beside someone else's t3 (even off PATH or a dangling link) adds no second
@@ -190,18 +191,18 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         yield* fs.makeDirectory(path.dirname(other), { recursive: true });
         yield* dangling
           ? fs.symlink(path.join(besideHome, "gone"), other)
-          : fs.writeFileString(other, "npm's t3\n");
+          : fs.writeFileString(other, `npm's ${CLI_NAME}\n`);
         yield* (yield* commandIn({ home: besideHome })).installOnFirstLaunch;
         expect(yield* fs.exists(path.join(besideHome, "bin", "zerobit"))).toBe(false);
       }
 
       const launcher = path.join(home, ".t3", "bin", "zerobit");
-      yield* fs.writeFileString(launcher, "npm's t3\n");
+      yield* fs.writeFileString(launcher, `npm's ${CLI_NAME}\n`);
       env.PATH = path.dirname(launcher);
       expect(yield* command.state).toMatchObject({ onPath: false, shadowedBy: launcher });
       expect((yield* Effect.flip(command.install)).message).toContain("Could not set up");
       yield* command.uninstall;
-      expect(yield* fs.readFileString(launcher)).toBe("npm's t3\n");
+      expect(yield* fs.readFileString(launcher)).toBe(`npm's ${CLI_NAME}\n`);
     }),
   );
 

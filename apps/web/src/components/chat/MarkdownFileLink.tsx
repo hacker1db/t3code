@@ -29,6 +29,8 @@ import {
 } from "./MarkdownFileLink.logic";
 import { reportMarkdownActionFailure } from "./markdownActionFailure";
 import { WorkspaceEntryTooltip } from "./WorkspaceEntryIcon";
+import { getClientSettings } from "../../hooks/useSettings";
+import { openWithContextMenu } from "../../openWith";
 
 interface MarkdownFileLinkProps {
   environmentId: EnvironmentId | null;
@@ -53,6 +55,8 @@ interface MarkdownFileLinkProps {
   onReveal?: (() => Promise<AtomCommandResult<unknown, unknown>>) | undefined;
   revealLabel?: string | undefined;
   onDownload?: (() => void) | undefined;
+  /** Resolves the local path for the Open with submenu; only set when the file is on this machine. */
+  openWithPath?: (() => Promise<string>) | undefined;
 }
 
 const MARKDOWN_FILE_LINK_CLASS_NAME = "chat-markdown-file-link";
@@ -80,6 +84,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   onDownload,
   resolveCopyPaths,
   resolveDragPath,
+  openWithPath,
 }: MarkdownFileLinkProps) {
   const gt = useGT();
   const nativeDrag = useNativeFileDrag(environmentId, resolveDragPath);
@@ -260,10 +265,23 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
 
     try {
       const copyItems = markdownFileCopyMenuItems({ targetPath, workspaceRelativePath });
+      const openWith = openWithPath
+        ? await openWithPath()
+            .then((path) =>
+              openWithContextMenu(path, getClientSettings().openWithApplications, {
+                openWith: gt("Open with"),
+                defaultApplication: gt("Default application"),
+                chooseApplication: gt("Choose application…"),
+                clearRecent: gt("Clear recent applications"),
+              }),
+            )
+            .catch(() => null)
+        : null;
       const clicked = await api.contextMenu.show(
         [
           ...(onOpenMedia ? ([{ id: "preview-media", label: gt("Preview media") }] as const) : []),
           ...(onOpen ? ([{ id: "open", label: openInEditorMenuLabel }] as const) : []),
+          ...(openWith ? [openWith.item] : []),
           ...(onOpenInBrowser
             ? ([{ id: "open-in-browser", label: gt("Open in integrated browser") }] as const)
             : []),
@@ -279,6 +297,11 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
         source,
       );
 
+      const openedWith = await openWith?.select(clicked);
+      if (openedWith === false) {
+        toastManager.add(stackedThreadToast({ type: "error", title: gt("Unable to open file") }));
+      }
+      if (openedWith !== undefined && openedWith !== null) return;
       if (clicked === "preview-media") {
         onOpenMedia?.();
         return;
@@ -449,7 +472,8 @@ function areMarkdownFileLinkPropsEqual(
     previous.resolveCopyPaths === next.resolveCopyPaths &&
     previous.resolveDragPath === next.resolveDragPath &&
     previous.revealLabel === next.revealLabel &&
-    previous.onDownload === next.onDownload
+    previous.onDownload === next.onDownload &&
+    previous.openWithPath === next.openWithPath
   );
 }
 

@@ -68,6 +68,7 @@ import {
   type PlanStatusValue,
   type PlansSearch,
 } from "./plansSearch.logic";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 const SORT_OPTIONS = [
   { value: "updated", label: msg("Recently updated"), Icon: ClockIcon },
@@ -133,7 +134,9 @@ export function PlansPage() {
     environmentId === null ? (
       <PlansEmpty
         title={gt("No environment")}
-        description={gt("Connect to a T3 Code server to see plans.")}
+        description={gt("Connect to a {productName} server to see plans.", {
+          productName: PRODUCT_NAME,
+        })}
       />
     ) : list.data === null && list.error === null ? (
       <PullRequestListGhost />

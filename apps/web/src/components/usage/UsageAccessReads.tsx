@@ -1,5 +1,6 @@
 import type { ProviderDriverKind } from "@t3tools/contracts";
-import { T } from "gt-react";
+import { Var, T } from "gt-react";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 /** What turning on usage access lets T3 Code read for this agent. Keep in step with its usage reader. */
 export function UsageAccessReads({ driver }: { readonly driver: ProviderDriverKind }) {
@@ -18,7 +19,12 @@ export function UsageAccessReads({ driver }: { readonly driver: ProviderDriverKi
     case "antigravity":
       return <T>Reads its conversation history.</T>;
     case "cursor":
-      return <T>Asks Cursor for your account's usage, using the API key you gave T3 Code.</T>;
+      return (
+        <T>
+          Asks Cursor for your account's usage, using the API key you gave <Var>{PRODUCT_NAME}</Var>
+          .
+        </T>
+      );
     default:
       return <T>Reads its session history.</T>;
   }

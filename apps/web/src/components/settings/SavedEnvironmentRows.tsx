@@ -80,6 +80,7 @@ import {
 } from "../ServerUpdateAction";
 import { CloudEnvironmentConnectRows } from "../cloud/CloudEnvironmentConnectList";
 import { useT3ConnectAuthPrompt } from "../clerk/useT3ConnectAuthPrompt";
+import { CLI_NAME, PRODUCT_NAME } from "@t3tools/brand";
 
 type SavedBackendListRowProps = {
   environment: EnvironmentPresentation;
@@ -849,13 +850,17 @@ function ConfiguredCloudLinkRow({
         <SettingsRow
           title={setting("t3-connect").title}
           description={gt(
-            "This environment was removed from T3 Connect. Run `t3 connect link` on the host to link it again.",
+            "This environment was removed from T3 Connect. Run `{cliName} connect link` on the host to link it again.",
+            { cliName: CLI_NAME },
           )}
         />
       ) : (
         <SettingsRow
           title={setting("t3-connect").title}
-          description={gt("Run `t3 connect link` on the host, then restart T3 Code there.")}
+          description={gt(
+            "Run `{cliName} connect link` on the host, then restart {productName} there.",
+            { cliName: CLI_NAME, productName: PRODUCT_NAME },
+          )}
         />
       )}
       {signedOut && showSwitch ? null : (

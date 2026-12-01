@@ -4,6 +4,7 @@ import { TRIAGE_CLI_COMMAND } from "~/hooks/useStartTriage";
 
 import { InlineButton } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 /**
  * The empty-draft hero for a triage session, in place of "What should we work on?".
@@ -32,8 +33,8 @@ export function TriageDraftHero(props: {
           label={
             <>
               <T>
-                The agent reads T3 Code's logs and source here, and asks before it applies a fix or
-                posts anything.
+                The agent reads <Var>{PRODUCT_NAME}</Var>'s logs and source here, and asks before it
+                applies a fix or posts anything.
               </T>
             </>
           }

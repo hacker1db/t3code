@@ -13,6 +13,7 @@ import * as CodexInstallation from "./CodexInstallation.ts";
 import { makeCodexChatGptAuth } from "./CodexChatGptAuth.ts";
 import { COMMAND_TIMEOUT_MS } from "./CodexManagedTokenProtocol.ts";
 import { materializeCodexShadowHome } from "./Drivers/CodexHomeLayout.ts";
+import { PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 export interface CodexEffectiveRuntime {
   readonly config: CodexSettings;
@@ -69,8 +70,7 @@ export const makeCodexManagedRuntime = Effect.fn("makeCodexManagedRuntime")(func
           new ProviderSetupError({
             instanceId: options.instanceId,
             operation: "runtime",
-            detail:
-              "Could not prepare the private managed Codex token listener. Restart T3 and retry.",
+            detail: `Could not prepare the private managed Codex token listener. Restart ${PRODUCT_SHORT_NAME} and retry.`,
             cause,
           }),
       ),

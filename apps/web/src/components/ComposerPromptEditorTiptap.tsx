@@ -162,6 +162,7 @@ import {
 } from "./composerAttachmentInsertion";
 import type { ComposerDraftContextRecords } from "./composerContextPresentation";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { ComposerVimModeLabel, useComposerVimMode } from "~/vim/useComposerVimMode";
 
 export interface ComposerPromptEditorHandle {
   focus: () => void;
@@ -1709,6 +1710,7 @@ function ComposerPromptEditorTiptapInner(
     },
     [],
   );
+  const vimMode = useComposerVimMode(editor);
 
   const onClipboardPasteCapture = (event: React.ClipboardEvent<HTMLElement>) => {
     onPaste(event, (plainTextOnly) => {
@@ -2175,6 +2177,7 @@ function ComposerPromptEditorTiptapInner(
                 {placeholderSuffix}
               </div>
             ) : null}
+            <ComposerVimModeLabel mode={vimMode} />
           </div>
         </ComposerCitationCommentContext>
       </ComposerContextRecordsContext>

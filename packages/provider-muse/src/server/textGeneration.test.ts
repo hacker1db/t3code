@@ -12,6 +12,7 @@ import { vi } from "vite-plus/test";
 import type { MuseSdkHost } from "./sdk.ts";
 import { museModelCapabilities } from "./modelCatalog.ts";
 import { makeMuseTextGeneration } from "./textGeneration.ts";
+import { PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 const settings = Schema.decodeSync(MuseSettings)({ enabled: true });
 const modelSelection = createModelSelection(
@@ -241,7 +242,7 @@ it.layer(NodeServices.layer)("Muse text generation", (it) => {
         },
         {
           error: { kind: "authRequired" },
-          detail: "Muse Code is not signed in. Run `muse login` on this T3 server host.",
+          detail: `Muse Code is not signed in. Run \`muse login\` on this ${PRODUCT_SHORT_NAME} server host.`,
         },
         {
           error: { kind: "modelError" },
@@ -249,8 +250,7 @@ it.layer(NodeServices.layer)("Muse text generation", (it) => {
         },
         {
           error: { kind: "stepLimit" },
-          detail:
-            "Muse Code text generation failed. Check Muse login and availability on this T3 server host.",
+          detail: `Muse Code text generation failed. Check Muse login and availability on this ${PRODUCT_SHORT_NAME} server host.`,
         },
         {
           reason: "upstream 429: quota exceeded for this key",
@@ -258,8 +258,7 @@ it.layer(NodeServices.layer)("Muse text generation", (it) => {
         },
         {
           reason: "raw provider refusal",
-          detail:
-            "Muse Code text generation failed. Check Muse login and availability on this T3 server host.",
+          detail: `Muse Code text generation failed. Check Muse login and availability on this ${PRODUCT_SHORT_NAME} server host.`,
         },
       ];
       for (const { error, reason, detail } of cases) {

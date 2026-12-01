@@ -26,6 +26,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as ServerRuntimeStartup from "../serverRuntimeStartup.ts";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
+import { PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 export const importedThreadId = (input: {
   readonly driver: ProviderDriverKind;
@@ -247,7 +248,7 @@ const make = Effect.gen(function* () {
       if (racedOwner !== null) return { threadId: racedOwner, imported: false } as const;
       return yield* new AcpRegistryOperationError({
         reason: "session_import_failed",
-        message: "Could not create a T3 thread for the ACP session.",
+        message: `Could not create a ${PRODUCT_SHORT_NAME} thread for the ACP session.`,
         cause: launched.failure,
       });
     }

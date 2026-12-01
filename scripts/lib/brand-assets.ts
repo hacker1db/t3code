@@ -1,4 +1,10 @@
-export const BRAND_ASSET_PATHS = {
+import { BRAND_ASSET_DIRECTORY } from "@t3tools/brand";
+
+/**
+ * Stock T3 Code's art. Zerobit Code never ships it; only upstream's ungated mobile config and
+ * upstream's Icon Composer exporter (scripts/export-brand-icons.ts) still read these paths.
+ */
+export const UPSTREAM_BRAND_ASSET_PATHS = {
   developmentIconComposerProject: "assets/dev/app-icon.icon",
   developmentIosIconPng: "assets/dev/blueprint-ios-1024.png",
   developmentUniversalIconPng: "assets/dev/blueprint-universal-1024.png",
@@ -36,6 +42,76 @@ export const BRAND_ASSET_PATHS = {
   developmentWebIcon192Png: "assets/dev/blueprint-web-icon-192x192.png",
   developmentWebIcon512Png: "assets/dev/blueprint-web-icon-512x512.png",
 } as const;
+
+/** Zerobit's icon folder per art variant, under `BRAND_ASSET_DIRECTORY` from packages/brand. */
+export const ZEROBIT_ICON_VARIANT_DIRECTORIES = {
+  development: `${BRAND_ASSET_DIRECTORY}/dev`,
+  nightly: `${BRAND_ASSET_DIRECTORY}/nightly`,
+  production: `${BRAND_ASSET_DIRECTORY}/prod`,
+} as const;
+
+/** File names inside each Zerobit variant folder; scripts/export-zerobit-icons.ts writes them. */
+export const ZEROBIT_ICON_FILE_NAMES = {
+  iconComposerProject: "app-icon.icon",
+  iosPng: "ios-1024.png",
+  universalPng: "universal-1024.png",
+  macPng: "macos-1024.png",
+  windowsIco: "windows.ico",
+  webFaviconIco: "web-favicon.ico",
+  webFavicon16Png: "web-favicon-16x16.png",
+  webFavicon32Png: "web-favicon-32x32.png",
+  webAppleTouchIconPng: "web-apple-touch-180.png",
+  webIcon192Png: "web-icon-192x192.png",
+  webIcon512Png: "web-icon-512x512.png",
+} as const;
+
+const zerobitIcon = (
+  variant: keyof typeof ZEROBIT_ICON_VARIANT_DIRECTORIES,
+  file: keyof typeof ZEROBIT_ICON_FILE_NAMES,
+) => `${ZEROBIT_ICON_VARIANT_DIRECTORIES[variant]}/${ZEROBIT_ICON_FILE_NAMES[file]}`;
+
+/**
+ * The icons every desktop, web and fork mobile build ships: Zerobit Code's. Same keys as
+ * upstream's table, so upstream consumers pick up Zerobit's art without changes.
+ */
+export const BRAND_ASSET_PATHS = {
+  developmentIconComposerProject: zerobitIcon("development", "iconComposerProject"),
+  developmentIosIconPng: zerobitIcon("development", "iosPng"),
+  developmentUniversalIconPng: zerobitIcon("development", "universalPng"),
+
+  productionIconComposerProject: zerobitIcon("production", "iconComposerProject"),
+  productionIosIconPng: zerobitIcon("production", "iosPng"),
+  productionMacIconPng: zerobitIcon("production", "macPng"),
+  productionLinuxIconPng: zerobitIcon("production", "universalPng"),
+  productionWindowsIconIco: zerobitIcon("production", "windowsIco"),
+  productionWebFaviconIco: zerobitIcon("production", "webFaviconIco"),
+  productionWebFavicon16Png: zerobitIcon("production", "webFavicon16Png"),
+  productionWebFavicon32Png: zerobitIcon("production", "webFavicon32Png"),
+  productionWebAppleTouchIconPng: zerobitIcon("production", "webAppleTouchIconPng"),
+  productionWebIcon192Png: zerobitIcon("production", "webIcon192Png"),
+  productionWebIcon512Png: zerobitIcon("production", "webIcon512Png"),
+
+  nightlyIconComposerProject: zerobitIcon("nightly", "iconComposerProject"),
+  nightlyIosIconPng: zerobitIcon("nightly", "iosPng"),
+  nightlyMacIconPng: zerobitIcon("nightly", "macPng"),
+  nightlyLinuxIconPng: zerobitIcon("nightly", "universalPng"),
+  nightlyWindowsIconIco: zerobitIcon("nightly", "windowsIco"),
+  nightlyWebFaviconIco: zerobitIcon("nightly", "webFaviconIco"),
+  nightlyWebFavicon16Png: zerobitIcon("nightly", "webFavicon16Png"),
+  nightlyWebFavicon32Png: zerobitIcon("nightly", "webFavicon32Png"),
+  nightlyWebAppleTouchIconPng: zerobitIcon("nightly", "webAppleTouchIconPng"),
+  nightlyWebIcon192Png: zerobitIcon("nightly", "webIcon192Png"),
+  nightlyWebIcon512Png: zerobitIcon("nightly", "webIcon512Png"),
+
+  developmentDesktopIconPng: zerobitIcon("development", "macPng"),
+  developmentWindowsIconIco: zerobitIcon("development", "windowsIco"),
+  developmentWebFaviconIco: zerobitIcon("development", "webFaviconIco"),
+  developmentWebFavicon16Png: zerobitIcon("development", "webFavicon16Png"),
+  developmentWebFavicon32Png: zerobitIcon("development", "webFavicon32Png"),
+  developmentWebAppleTouchIconPng: zerobitIcon("development", "webAppleTouchIconPng"),
+  developmentWebIcon192Png: zerobitIcon("development", "webIcon192Png"),
+  developmentWebIcon512Png: zerobitIcon("development", "webIcon512Png"),
+} as const satisfies Record<keyof typeof UPSTREAM_BRAND_ASSET_PATHS, string>;
 
 export type WebAssetBrand = "development" | "nightly" | "production";
 

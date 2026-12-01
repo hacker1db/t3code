@@ -33,6 +33,7 @@ import {
   respondPendingRequest,
   terminalSafe,
 } from "./threadOps.ts";
+import { CLI_NAME } from "@t3tools/brand";
 
 const REFRESH_MS = 3_000;
 const ESC = "\u001b[";
@@ -208,7 +209,9 @@ export const tuiCommand = Command.make("tui", {
       { ...flags, json: false },
       Effect.fn("cli.tui")(function* (tools) {
         if (!process.stdin.isTTY || !process.stdout.isTTY) {
-          return yield* new ThreadUsageError({ detail: "t3 tui needs an interactive terminal." });
+          return yield* new ThreadUsageError({
+            detail: `${CLI_NAME} tui needs an interactive terminal.`,
+          });
         }
         let scope: { id: ProjectId; title: string } | undefined = Option.isSome(flags.project)
           ? yield* resolveProject(tools, flags.project.value)

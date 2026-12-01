@@ -45,6 +45,7 @@ import * as DeviceService from "./DeviceService.ts";
 import * as SshDeviceHost from "./SshDeviceHost.ts";
 import { agentDeviceSession, releaseAgentDeviceSession } from "./AgentDeviceTarget.ts";
 import { ensureDeviceHub } from "./DeviceToolchain.ts";
+import { PRODUCT_NAME, PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 const decodeJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const decodeBootError = Schema.decodeUnknownSync(Schema.fromJsonString(DeviceBootError));
@@ -543,15 +544,13 @@ describe("device setup consent", () => {
       name: "a Windows host",
       exitCode: 1,
       stderr: "private diagnostics",
-      expected:
-        "Connected over SSH, but this host runs Windows, and SSH device hosts currently need macOS or Linux. To use this machine's devices, run T3 Code on it and connect to that environment.",
+      expected: `Connected over SSH, but this host runs Windows, and SSH device hosts currently need macOS or Linux. To use this machine's devices, run ${PRODUCT_NAME} on it and connect to that environment.`,
     },
     {
       name: "a Windows host returning 9009",
       exitCode: 9009,
       stderr: "private diagnostics",
-      expected:
-        "Connected over SSH, but this host runs Windows, and SSH device hosts currently need macOS or Linux. To use this machine's devices, run T3 Code on it and connect to that environment.",
+      expected: `Connected over SSH, but this host runs Windows, and SSH device hosts currently need macOS or Linux. To use this machine's devices, run ${PRODUCT_NAME} on it and connect to that environment.`,
     },
     {
       name: "missing Node on a Windows host with a POSIX shell",
@@ -806,8 +805,7 @@ it.effect.each([
     name: "untrusted host key",
     exitCode: 255,
     stderr: "Host key verification failed.\r\n",
-    reason:
-      "SSH encountered an untrusted host key while connecting to probe.test from the machine running this T3 Code server. Connect once with ssh from there to identify the host and verify its key before accepting it.",
+    reason: `SSH encountered an untrusted host key while connecting to probe.test from the machine running this ${PRODUCT_NAME} server. Connect once with ssh from there to identify the host and verify its key before accepting it.`,
   },
   {
     name: "unrecognized SSH failure",
@@ -2046,7 +2044,7 @@ it.effect.each(["exit", "missing"] as const)(
       expect(error.message).toBe(
         failure === "exit"
           ? "Device update device tool failed: The device command failed (exit code 243)."
-          : "Device update device tool failed: Device support needs npm, which is not on the T3 server's PATH. Install npm (it comes with Node.js from nodejs.org), restart T3 Code, then retry.",
+          : `Device update device tool failed: Device support needs npm, which is not on the ${PRODUCT_SHORT_NAME} server's PATH. Install npm (it comes with Node.js from nodejs.org), restart ${PRODUCT_NAME}, then retry.`,
       );
     }).pipe(
       Effect.provide(

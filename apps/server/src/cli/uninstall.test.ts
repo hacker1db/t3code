@@ -22,6 +22,7 @@ import {
   spawnWindowsRemoval,
   uninstallCommand,
 } from "./uninstall.ts";
+import { PRODUCT_SHORT_NAME, PRODUCT_NAME, CLI_NAME } from "@t3tools/brand";
 
 vi.mock("node:child_process", { spy: true });
 
@@ -117,7 +118,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("t3 uninstall com
       installedBaseDir: "/home/me/.t3",
       otherFromRead: 2,
       removed: [],
-      output: "Left the background service: it now serves another T3 home.",
+      output: `Left the background service: it now serves another ${PRODUCT_SHORT_NAME} home.`,
     },
     {
       // A unit that names no home T3 Code can read, such as a quoted Environment= line.
@@ -125,8 +126,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("t3 uninstall com
       installedBaseDir: undefined,
       otherFromRead: Infinity,
       removed: [],
-      output:
-        "A T3 Code service definition was found, but its T3 home could not be determined, so it was not removed. Check /home/me/.config/systemd/user/zerobitd.service.",
+      output: `A ${PRODUCT_NAME} service definition was found, but its ${PRODUCT_SHORT_NAME} home could not be determined, so it was not removed. Check /home/me/.config/systemd/user/zerobitd.service.`,
     },
   ])("$label", (input) =>
     Effect.gen(function* () {
@@ -311,7 +311,7 @@ it.live.runIf(HostProcess.Platform.defaultValue() === "win32")(
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-uninstall-" });
-      const runtimeDir = path.join(root, "t3 home %COMSPEC% !COMSPEC! & data", "runtime");
+      const runtimeDir = path.join(root, `${CLI_NAME} home %COMSPEC% !COMSPEC! & data`, "runtime");
       yield* fs.makeDirectory(path.join(runtimeDir, "versions", "1.0.0"), { recursive: true });
       yield* fs.writeFileString(path.join(runtimeDir, "versions", "1.0.0", "t3.exe"), "");
 
