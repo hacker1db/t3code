@@ -5,6 +5,8 @@ import {
   CLI_RELEASE_CHANNELS,
   cliReleaseIndexPageUrl,
   cliReleaseChannelOf,
+  forkChannelOfVersion,
+  forkCliCommandNames,
   newestCliReleaseVersion,
   releaseAssetUrl,
   updateFeedFileName,
@@ -393,6 +395,17 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
   if (input.requestedVersion !== undefined && !isExactServiceVersion(input.requestedVersion)) {
     return yield* new CliUpdateError({
       reason: `'${input.requestedVersion}' is not an exact ${CLI_NAME} version.`,
+    });
+  }
+  // Stable and Nightly are separate Zerobit Code installs (data home, port, commands), so an update
+  // never moves this one onto the other's releases.
+  const requestedChannel =
+    input.requestedVersion === undefined ? channel : cliReleaseChannelOf(input.requestedVersion);
+  const runningFork = forkChannelOfVersion(currentVersion);
+  if (requestedChannel !== "preview" && requestedChannel !== runningFork) {
+    const otherProduct = requestedChannel === "nightly" ? `${PRODUCT_NAME} Nightly` : PRODUCT_NAME;
+    return yield* new CliUpdateError({
+      reason: `This ${forkCliCommandNames(runningFork)[0]} follows ${runningFork} releases only. ${otherProduct} is a separate install: get it with \`install.sh --channel ${requestedChannel}\` and run \`${forkCliCommandNames(requestedChannel)[0]}\`.`,
     });
   }
   const progress = createUpdateProgress();

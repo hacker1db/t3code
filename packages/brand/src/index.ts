@@ -19,11 +19,18 @@ export const RELEASE_REPOSITORY = "hacker1db/t3code";
 export const RELEASES_PAGE_URL = `https://github.com/${RELEASE_REPOSITORY}/releases`;
 
 /**
- * Release tags are plain semver (`v0.1.0`, `v0.2.3`). They never collide with upstream's tags in
- * practice because the fork never follows an upstream feed; the upstream base a release was synced
- * from goes in its release notes.
+ * Stable release tags are plain semver (`v0.1.0`, `v0.2.3`). They never collide with upstream's
+ * tags in practice because the fork never follows an upstream feed; the upstream base a release was
+ * synced from goes in its release notes.
  */
 export const RELEASE_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+/**
+ * Nightly release tags (`v0.1.0-nightly.20261201.1`) build Zerobit Code Nightly. They are semver
+ * prereleases, so a nightly sorts below the stable release of the same version, and
+ * electron-updater takes `nightly` from them as the update channel. scripts/fork-release-meta.sh
+ * tells the two apart.
+ */
+export const NIGHTLY_VERSION_PATTERN = /^\d+\.\d+\.\d+-nightly\.\d{8}\.\d+$/;
 export const RELEASE_TAG_GLOB = "v[0-9]*";
 
 /** Commands. `zb` is a short alias for `zerobit`; `zerobitd` names the background server. */

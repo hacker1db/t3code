@@ -3,9 +3,14 @@
 #
 #   packaging/homebrew/render.sh <version> <assets-dir> <output-dir>
 #
-# <assets-dir> holds that release's macOS DMGs (Zerobit-Code-<version>-{arm64,x64}.dmg)
-# and CLI archives (t3-<version>-{darwin-arm64,linux-x64,linux-arm64}.tar.gz). The result is
-# <output-dir>/Casks/zerobit-code.rb and <output-dir>/Formula/zerobit.rb, ready to copy into the
+# The version picks the channel:
+#
+#   stable   <x.y.z>                          Casks/zerobit-code.rb, Formula/zerobit.rb
+#   nightly  <x.y.z>-nightly.<YYYYMMDD>.<n>   Casks/zerobit-code-nightly.rb, Formula/zerobit-nightly.rb
+#
+# so a nightly never changes the stable cask or formula. <assets-dir> holds that release's macOS
+# DMGs (<Zerobit-Code|Zerobit-Code-Nightly>-<version>-{arm64,x64}.dmg) and CLI archives
+# (t3-<version>-{darwin-arm64,linux-x64,linux-arm64}.tar.gz). The result is ready to copy into the
 # tap. .github/workflows/fork-release.yml runs this after publishing the GitHub Release.
 set -euo pipefail
 
@@ -19,9 +24,13 @@ assets="$2"
 output="$3"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Plain semver, as RELEASE_VERSION_PATTERN in packages/brand/src/index.ts.
-if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "Zerobit Code versions are plain semver (0.1.0); got $version." >&2
+# RELEASE_VERSION_PATTERN and NIGHTLY_VERSION_PATTERN in packages/brand/src/index.ts.
+if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  cask=zerobit-code formula=zerobit dmg_prefix=Zerobit-Code
+elif [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]{8}\.[0-9]+$ ]]; then
+  cask=zerobit-code-nightly formula=zerobit-nightly dmg_prefix=Zerobit-Code-Nightly
+else
+  echo "Zerobit Code versions are 0.1.0 (stable) or 0.1.0-nightly.20261201.1 (nightly); got $version." >&2
   exit 1
 fi
 
@@ -38,8 +47,8 @@ sha256_of() {
   fi
 }
 
-dmg_arm64="$(sha256_of "Zerobit-Code-${version}-arm64.dmg")"
-dmg_x64="$(sha256_of "Zerobit-Code-${version}-x64.dmg")"
+dmg_arm64="$(sha256_of "${dmg_prefix}-${version}-arm64.dmg")"
+dmg_x64="$(sha256_of "${dmg_prefix}-${version}-x64.dmg")"
 cli_darwin_arm64="$(sha256_of "t3-${version}-darwin-arm64.tar.gz")"
 cli_linux_x64="$(sha256_of "t3-${version}-linux-x64.tar.gz")"
 cli_linux_arm64="$(sha256_of "t3-${version}-linux-arm64.tar.gz")"
@@ -60,6 +69,6 @@ render() {
 }
 
 mkdir -p "$output/Casks" "$output/Formula"
-render "$here/zerobit-code.rb.in" "$output/Casks/zerobit-code.rb"
-render "$here/zerobit.rb.in" "$output/Formula/zerobit.rb"
-echo "Rendered $output/Casks/zerobit-code.rb and $output/Formula/zerobit.rb for $version."
+render "$here/$cask.rb.in" "$output/Casks/$cask.rb"
+render "$here/$formula.rb.in" "$output/Formula/$formula.rb"
+echo "Rendered $output/Casks/$cask.rb and $output/Formula/$formula.rb for $version."

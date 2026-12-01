@@ -10,7 +10,7 @@
 #   - Actions: only GitHub-owned actions and the external actions the fork's own workflows use
 #     (computed from fork-release.yml, release-desktop.yml, fork-sync-upstream.yml and
 #     .github/actions/**), each pinned to a full commit SHA.
-#   - Environment `release`: the repository owner must approve, and only v* release tags deploy (Zerobit Code uses plain v<semver>).
+#   - Environment `release`: the repository owner must approve, and only v* release tags deploy (stable v<x.y.z> and nightly v<x.y.z>-nightly.<YYYYMMDD>.<n> both match).
 #     fork-release.yml's macOS jobs sign inside it; move the signing secrets there with
 #     scripts/fork-signing-secrets.sh push --env release, then cleanup-repo-secrets.
 #   - Tag ruleset on refs/tags/v*: only repository admins create, move or delete release tags.

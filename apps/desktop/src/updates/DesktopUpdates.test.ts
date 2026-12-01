@@ -1546,3 +1546,25 @@ describe("DesktopUpdates under a managed policy", () => {
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
 });
+
+describe("Zerobit Code Nightly", () => {
+  it.effect("follows only the nightly track, never a stable release", () => {
+    const harness = makeHarness({
+      appVersion: "0.1.0-nightly.20261201.1",
+      // The real release feed, not the mock server that serves both tracks.
+      env: { T3CODE_DESKTOP_MOCK_UPDATES: "false" },
+    });
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        assert.equal((yield* updates.getState).channel, "nightly");
+
+        const error = yield* updates.setChannel("latest").pipe(Effect.flip);
+        assert.equal(error._tag, "DesktopUpdateChannelManagedError");
+        assert.equal((yield* updates.getState).channel, "nightly");
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
+});

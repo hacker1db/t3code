@@ -2784,6 +2784,11 @@ export const resolveGitHubPublishConfig = Effect.fn("resolveGitHubPublishConfig"
   };
 });
 
+/** The electron-updater channel a Zerobit Code fork channel publishes and follows. */
+export function forkChannelUpdateChannel(forkChannel: DesktopForkChannel): "latest" | "nightly" {
+  return forkChannel === "nightly" ? "nightly" : "latest";
+}
+
 export function resolveDesktopUpdateChannel(version: string): "latest" | "nightly" {
   return /-nightly\.\d{8}\.\d+$/.test(version) ? "nightly" : "latest";
 }
@@ -2893,10 +2898,13 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   const updateChannel = resolveDesktopUpdateChannel(version);
   // Missing publish config infers a GitHub feed from tokens; staging has no repository, so manifest generation would crash.
   buildConfig.publish = null;
-  // Only the stable fork channel has a release feed; the nightly is built and installed by hand.
+  // Each fork channel follows only its own feed: stable `latest-*.yml` on releases, nightly
+  // `nightly-*.yml` on prereleases. A build whose version is on the other track gets no feed.
   if (!isDesktopPreviewVersion(version)) {
     const publishConfig =
-      forkChannel === "stable" ? yield* resolveGitHubPublishConfig(updateChannel) : undefined;
+      forkChannelUpdateChannel(forkChannel) === updateChannel
+        ? yield* resolveGitHubPublishConfig(updateChannel)
+        : undefined;
     if (publishConfig) {
       buildConfig.publish = [publishConfig];
     } else if (mockUpdates) {

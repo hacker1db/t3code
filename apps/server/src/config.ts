@@ -8,7 +8,8 @@ import * as Path from "effect/Path";
 import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
-import { DEFAULT_PORT as BRAND_DEFAULT_PORT } from "@t3tools/brand";
+import { brandChannelIdentity } from "@t3tools/brand";
+import { forkChannelOfVersion } from "@t3tools/shared/cliRelease";
 import type { OtlpEndpointSource } from "@t3tools/contracts";
 import { sweepStalePendingAttachments } from "./attachmentStore.ts";
 import { markNoCopyOnWrite } from "./noCopyOnWrite.ts";
@@ -28,8 +29,11 @@ declare const __T3CODE_TELEMETRY_CHANNEL__: ReleaseChannel | undefined;
 export const telemetryChannel: ReleaseChannel =
   typeof __T3CODE_TELEMETRY_CHANNEL__ === "undefined" ? "dev" : __T3CODE_TELEMETRY_CHANNEL__;
 
-// Zerobit Code's port, not stock T3 Code's, so both servers run side by side.
-export const DEFAULT_PORT = BRAND_DEFAULT_PORT;
+// Zerobit Code's port, not stock T3 Code's, so both servers run side by side. A nightly runtime
+// (Zerobit Code Nightly) starts from its own port, so it runs beside the stable one too.
+export const DEFAULT_PORT = brandChannelIdentity(
+  forkChannelOfVersion(packageJson.version),
+).defaultPort;
 
 export const RuntimeMode = Schema.Literals(["web", "desktop"]);
 export type RuntimeMode = typeof RuntimeMode.Type;

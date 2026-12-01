@@ -7,11 +7,19 @@
 #   scripts/zerobit-install.sh status [--json]      one-screen summary
 #   scripts/zerobit-install.sh uninstall [--yes]    remove Zerobit's app, commands and service
 #
+# every command:
+#   --channel <name>        stable (default) or nightly; also ZEROBIT_CHANNEL. Nightly is Zerobit Code
+#                           Nightly, a separate install: "Zerobit Code Nightly.app"
+#                           (dev.hacker1db.zerobitcode.nightly), zerobit-nightly / zb-nightly, its
+#                           own data home, and v<x.y.z>-nightly.<YYYYMMDD>.<n> prereleases. It has
+#                           no background service (the service unit is stable's), so it never
+#                           touches the stable install.
+#
 # install flags:
 #   --headless              CLI and service only; no desktop app (fleet hosts). Implied on Linux.
 #   --app-from <path>       app to install: a .app, .zip, or .dmg (default: the latest release)
 #   --cli-from <path>       CLI from a local release archive (.tar.gz) or unpacked folder
-#   --version <x.y.z>       release to install (default: the latest)
+#   --version <x.y.z>       release to install (default: the channel's newest)
 #   --allow-unsigned-app    test builds only: skip the Developer ID / notarization check of the app
 #   --no-service            do not install the background service
 #   --dry-run               print what would change and change nothing
@@ -29,14 +37,43 @@ EXIT_USAGE=2
 EXIT_REFUSED=3
 EXIT_STEP_FAILED=4
 
-# Identity; keep in sync with packages/brand/src/index.ts.
+# The channel comes first: every identity value below depends on it.
+CHANNEL="${ZEROBIT_CHANNEL:-stable}"
+for ((i = 1; i <= $#; i++)); do
+  case "${!i}" in
+    --channel) j=$((i + 1)); CHANNEL="${!j:-}" ;;
+    --channel=*) CHANNEL="${!i#*=}" ;;
+  esac
+done
+case "$CHANNEL" in
+  stable | nightly) ;;
+  *) echo "zerobit-install: unknown channel '${CHANNEL}'; use stable or nightly" >&2; exit "$EXIT_USAGE" ;;
+esac
+
+# Identity; keep in sync with packages/brand/src/index.ts (BRAND_CHANNELS).
 REPO="${ZEROBIT_INSTALL_REPO:-hacker1db/t3code}"
-APP_NAME="Zerobit Code"
-BUNDLE_ID="dev.hacker1db.zerobitcode"
-ARTIFACT_PREFIX="Zerobit-Code"
 LAUNCHD_LABEL="dev.hacker1db.zerobitd"
 SYSTEMD_UNIT="zerobitd.service"
-CLI_NAMES=(zerobit zb)
+if [[ "$CHANNEL" == nightly ]]; then
+  APP_NAME="Zerobit Code Nightly"
+  BUNDLE_ID="dev.hacker1db.zerobitcode.nightly"
+  ARTIFACT_PREFIX="Zerobit-Code-Nightly"
+  HOME_NAME_DARWIN="Zerobit Code Nightly"
+  HOME_NAME_LINUX="zerobit-code-nightly"
+  CLI_NAMES=(zerobit-nightly zb-nightly)
+  # zerobitd's label and unit name are the stable install's; the nightly never installs a service.
+  HAS_SERVICE=false
+else
+  APP_NAME="Zerobit Code"
+  BUNDLE_ID="dev.hacker1db.zerobitcode"
+  ARTIFACT_PREFIX="Zerobit-Code"
+  HOME_NAME_DARWIN="Zerobit Code"
+  HOME_NAME_LINUX="zerobit-code"
+  CLI_NAMES=(zerobit zb)
+  HAS_SERVICE=true
+fi
+CLI="${CLI_NAMES[0]}"
+ALIAS="${CLI_NAMES[1]}"
 # The Apple team that signs Zerobit Code (scripts/fork-signing-secrets.sh, APPLE_TEAM_ID).
 TEAM_ID="${ZEROBIT_INSTALL_TEAM_ID:-DYY5WB84FX}"
 # Signature checks call these, so a fake-home test can stub them.
@@ -62,11 +99,11 @@ esac
 
 # Every path is overridable so the whole flow can run against a fake home.
 if [[ "$OS" == darwin ]]; then
-  default_home="$HOME/Library/Application Support/Zerobit Code"
+  default_home="$HOME/Library/Application Support/$HOME_NAME_DARWIN"
 elif [[ "${XDG_DATA_HOME:-}" == /* ]]; then
-  default_home="$XDG_DATA_HOME/zerobit-code"
+  default_home="$XDG_DATA_HOME/$HOME_NAME_LINUX"
 else
-  default_home="$HOME/.local/share/zerobit-code"
+  default_home="$HOME/.local/share/$HOME_NAME_LINUX"
 fi
 ZB_HOME="${ZEROBIT_HOME:-$default_home}"
 ZB_HOME="${ZB_HOME%/}"
@@ -157,7 +194,14 @@ json_field() {
   sed -n "s/.*\"$2\"[[:space:]]*:[[:space:]]*\"\\{0,1\\}\\([^\",}]*\\)\"\\{0,1\\}.*/\\1/p" "$1" | head -n 1
 }
 
-is_release_version() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; }
+# Keep in sync with RELEASE_VERSION_PATTERN and NIGHTLY_VERSION_PATTERN in packages/brand.
+is_release_version() {
+  if [[ "$CHANNEL" == nightly ]]; then
+    [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]{8}\.[0-9]+$ ]]
+  else
+    [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+  fi
+}
 
 with_timeout() {
   local secs="$1"
@@ -217,9 +261,9 @@ http_status() {
 # ---- detection -------------------------------------------------------------------------------
 
 detect() {
-  D_CLI_VERSION="$(zerobit_version_of "$LOCAL_BIN/zerobit")"
+  D_CLI_VERSION="$(zerobit_version_of "$LOCAL_BIN/$CLI")"
   D_ALIAS=false
-  if ours "$LOCAL_BIN/zb"; then D_ALIAS=true; fi
+  if ours "$LOCAL_BIN/$ALIAS"; then D_ALIAS=true; fi
   D_APP_BUNDLE=""
   D_APP_VERSION=""
   if [[ -d "$APP_PATH" ]]; then
@@ -228,7 +272,7 @@ detect() {
   fi
   D_SVC_INSTALLED=false
   D_SVC_RUNNING=false
-  if [[ -f "$SERVICE_FILE" ]]; then
+  if "$HAS_SERVICE" && [[ -f "$SERVICE_FILE" ]]; then
     D_SVC_INSTALLED=true
     if [[ "$OS" == darwin ]]; then
       launchctl print "gui/$(id -u)/$LAUNCHD_LABEL" >/dev/null 2>&1 && D_SVC_RUNNING=true
@@ -243,8 +287,8 @@ detect() {
 }
 
 print_status_json() {
-  printf '{"home":%s,"cli":%s,"alias":%s,"app":{"path":%s,"bundle":%s,"version":%s},' \
-    "$(json_str "$ZB_HOME")" "$(json_str "$D_CLI_VERSION")" "$(json_bool "$D_ALIAS")" \
+  printf '{"channel":%s,"home":%s,"cli":%s,"alias":%s,"app":{"path":%s,"bundle":%s,"version":%s},' \
+    "$(json_str "$CHANNEL")" "$(json_str "$ZB_HOME")" "$(json_str "$D_CLI_VERSION")" "$(json_bool "$D_ALIAS")" \
     "$(json_str "$APP_PATH")" "$(json_str "$D_APP_BUNDLE")" "$(json_str "$D_APP_VERSION")"
   printf '"service":{"file":%s,"installed":%s,"running":%s},"server":{"origin":%s,"alive":%s}}\n' \
     "$(json_str "$SERVICE_FILE")" "$(json_bool "$D_SVC_INSTALLED")" "$(json_bool "$D_SVC_RUNNING")" \
@@ -254,10 +298,10 @@ print_status_json() {
 cmd_status() {
   detect
   if "$json_mode"; then print_status_json; return 0; fi
-  log "Zerobit Code on this machine"
+  log "$APP_NAME on this machine"
   log "  Data home: $ZB_HOME"
-  log "  CLI:       ${D_CLI_VERSION:+zerobit $D_CLI_VERSION ($LOCAL_BIN/zerobit)}${D_CLI_VERSION:-not installed}"
-  log "  Alias zb:  $D_ALIAS"
+  log "  CLI:       ${D_CLI_VERSION:+$CLI $D_CLI_VERSION ($LOCAL_BIN/$CLI)}${D_CLI_VERSION:-not installed}"
+  log "  Alias $ALIAS:  $D_ALIAS"
   if [[ "$OS" == darwin ]]; then
     log "  App:       ${D_APP_VERSION:+$APP_PATH $D_APP_VERSION}${D_APP_VERSION:-not installed}"
   fi
@@ -279,10 +323,10 @@ run_verify() {
   detect
   log ""
   log "Verify:"
-  if is_release_version "$D_CLI_VERSION"; then v_check cli PASS "$LOCAL_BIN/zerobit is zerobit $D_CLI_VERSION"
-  else v_check cli FAIL "$LOCAL_BIN/zerobit reports '${D_CLI_VERSION:-nothing}'"; ok=false; fi
-  if "$D_ALIAS"; then v_check alias PASS "$LOCAL_BIN/zb"
-  else v_check alias FAIL "$LOCAL_BIN/zb is missing or not Zerobit's"; ok=false; fi
+  if is_release_version "$D_CLI_VERSION"; then v_check cli PASS "$LOCAL_BIN/$CLI is zerobit $D_CLI_VERSION"
+  else v_check cli FAIL "$LOCAL_BIN/$CLI reports '${D_CLI_VERSION:-nothing}'"; ok=false; fi
+  if "$D_ALIAS"; then v_check alias PASS "$LOCAL_BIN/$ALIAS"
+  else v_check alias FAIL "$LOCAL_BIN/$ALIAS is missing or not Zerobit's"; ok=false; fi
   case "$(real_dir "$ZB_HOME")" in
     "$(real_dir "$STOCK_HOME")" | "$(real_dir "$STOCK_HOME")"/*) v_check isolation FAIL "data home $ZB_HOME is stock T3 Code's"; ok=false ;;
     *) v_check isolation PASS "data home $ZB_HOME" ;;
@@ -338,7 +382,22 @@ run_verify() {
 
 # ---- install steps ---------------------------------------------------------------------------
 
+# The channel's newest release: stable is marked latest; nightlies are prereleases, newest first on
+# the releases API.
 latest_version() {
+  if [[ "$CHANNEL" == nightly ]]; then
+    local page tags
+    for page in 1 2 3; do
+      tags="$(curl -fsSL -H 'Accept: application/vnd.github+json' \
+        "https://api.github.com/repos/$REPO/releases?per_page=100&page=$page" 2>/dev/null |
+        sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p')" || return 0
+      [[ -n "$tags" ]] || return 0
+      while IFS= read -r tag; do
+        if is_release_version "$tag"; then printf '%s' "$tag"; return 0; fi
+      done <<<"$tags"
+    done
+    return 0
+  fi
   curl -fsSL -H 'Accept: application/json' "https://github.com/$REPO/releases/latest" 2>/dev/null |
     sed -n 's/.*"tag_name": *"v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*/\1/p' | head -n 1
 }
@@ -387,7 +446,7 @@ install_cli_from_local() {
   version="$(zerobit_version_of "$staging/t3")"
   if ! is_release_version "$version"; then
     rm -rf "$staging"
-    die "$EXIT_REFUSED" "$src does not report a Zerobit release (zerobit v<x.y.z>); stock T3 Code runtimes are refused"
+    die "$EXIT_REFUSED" "$src does not report a Zerobit $CHANNEL release (zerobit v<version>); stock T3 Code runtimes and the other channel's are refused"
   fi
   if [[ "$(cat "$VERSIONS_DIR/$version/.install-complete" 2>/dev/null || true)" == "$version" ]]; then
     say "  zerobit $version is already in $VERSIONS_DIR"
@@ -403,10 +462,10 @@ install_cli_from_local() {
   INSTALLED_VERSION="$version"
 }
 
-# install.sh downloads the archive, checks it against SHA256SUMS and writes zerobit and zb.
+# install.sh downloads the archive, checks it against SHA256SUMS and writes the channel's commands.
 install_cli_from_release() {
   local version="$1" installer="$INSTALL_SH" tmp=""
-  if "$dry_run"; then say "  would install zerobit $version into $VERSIONS_DIR and $LOCAL_BIN"; INSTALLED_VERSION="$version"; return 0; fi
+  if "$dry_run"; then say "  would install $CLI $version into $VERSIONS_DIR and $LOCAL_BIN"; INSTALLED_VERSION="$version"; return 0; fi
   if [[ ! -f "$installer" ]]; then
     tmp="$(mktemp)"
     curl -fsSL "https://github.com/$REPO/releases/download/v$version/install.sh" -o "$tmp" ||
@@ -414,11 +473,12 @@ install_cli_from_release() {
     installer="$tmp"
   fi
   ZEROBIT_HOME="$ZB_HOME" ZEROBIT_INSTALL_BIN_DIR="$LOCAL_BIN" ZEROBIT_VERSION="$version" \
-    sh "$installer" </dev/null >&2 || die "$EXIT_STEP_FAILED" "install.sh could not install zerobit $version"
+    ZEROBIT_CHANNEL="$CHANNEL" sh "$installer" </dev/null >&2 ||
+    die "$EXIT_STEP_FAILED" "install.sh could not install $CLI $version"
   [[ -z "$tmp" ]] || rm -f "$tmp"
   local reported
-  reported="$(zerobit_version_of "$LOCAL_BIN/zerobit")"
-  [[ "$reported" == "$version" ]] || die "$EXIT_STEP_FAILED" "$LOCAL_BIN/zerobit reports '${reported:-nothing}', expected $version"
+  reported="$(zerobit_version_of "$LOCAL_BIN/$CLI")"
+  [[ "$reported" == "$version" ]] || die "$EXIT_STEP_FAILED" "$LOCAL_BIN/$CLI reports '${reported:-nothing}', expected $version"
   INSTALLED_VERSION="$version"
 }
 
@@ -511,19 +571,26 @@ ALLOW_UNSIGNED_APP=false
 cmd_install() {
   local headless="$1" app_from="$2" cli_from="$3" version="$4" no_service="$5"
   guard_path "$ZB_HOME"
-  guard_path "$LOCAL_BIN/zerobit"
+  guard_path "$LOCAL_BIN/$CLI"
   if [[ "$OS" == linux ]]; then headless=true; fi
+  if ! "$HAS_SERVICE" && ! "$no_service"; then
+    say "  $APP_NAME has no background service (zerobitd is the stable install's); skipping it"
+    no_service=true
+  fi
   if [[ -z "$cli_from" && -z "$version" ]]; then
     version="$(latest_version)"
-    [[ -n "$version" ]] || die "$EXIT_STEP_FAILED" "could not find the latest $REPO release; pass --version"
+    [[ -n "$version" ]] || die "$EXIT_STEP_FAILED" "could not find the newest $CHANNEL $REPO release; pass --version"
   fi
   if [[ -n "$version" ]] && ! is_release_version "$version"; then
-    die "$EXIT_USAGE" "--version takes plain semver such as 0.1.0; got $version"
+    if [[ "$CHANNEL" == nightly ]]; then
+      die "$EXIT_USAGE" "--version takes a nightly such as 0.1.0-nightly.20261201.1 with --channel nightly; got $version"
+    fi
+    die "$EXIT_USAGE" "--version takes plain semver such as 0.1.0 (nightlies need --channel nightly); got $version"
   fi
-  step "Installing the zerobit CLI into $ZB_HOME"
+  step "Installing the $CLI CLI into $ZB_HOME"
   detect
   if [[ -z "$cli_from" && "$D_CLI_VERSION" == "$version" ]] && "$D_ALIAS"; then
-    say "  zerobit $version is already installed"
+    say "  $CLI $version is already installed"
     INSTALLED_VERSION="$version"
   elif [[ -n "$cli_from" ]]; then
     install_cli_from_local "$cli_from" "$version"
@@ -546,25 +613,28 @@ cmd_uninstall() {
   detect
   if ! "$yes" && ! "$dry_run"; then
     if [[ ! -t 0 ]]; then die "$EXIT_REFUSED" "pass --yes to uninstall without a prompt"; fi
-    printf 'Remove Zerobit Code'\''s app, commands and service (the data home %s stays)? [y/N] ' "$ZB_HOME" >&2
+    printf 'Remove %s'\''s app, commands and service (the data home %s stays)? [y/N] ' "$APP_NAME" "$ZB_HOME" >&2
     local answer
     read -r answer
     [[ "$answer" == y || "$answer" == Y ]] || die "$EXIT_REFUSED" "cancelled"
   fi
-  step "Removing the background service"
-  guard_path "$SERVICE_FILE"
-  if [[ -x "$LOCAL_BIN/zerobit" ]] && ours "$LOCAL_BIN/zerobit"; then
-    run env ZEROBIT_HOME="$ZB_HOME" "$LOCAL_BIN/zerobit" service uninstall </dev/null >&2 || warn "zerobit service uninstall failed"
-  fi
-  if [[ -f "$SERVICE_FILE" ]]; then
-    if [[ "$OS" == darwin ]]; then
-      run launchctl bootout "gui/$(id -u)/$LAUNCHD_LABEL" 2>/dev/null || true
-    else
-      run systemctl --user disable --now "$SYSTEMD_UNIT" 2>/dev/null || true
+  # The nightly has no service; zerobitd is the stable install's, so it is left alone.
+  if "$HAS_SERVICE"; then
+    step "Removing the background service"
+    guard_path "$SERVICE_FILE"
+    if [[ -x "$LOCAL_BIN/zerobit" ]] && ours "$LOCAL_BIN/zerobit"; then
+      run env ZEROBIT_HOME="$ZB_HOME" "$LOCAL_BIN/zerobit" service uninstall </dev/null >&2 || warn "zerobit service uninstall failed"
     fi
-    run rm -f "$SERVICE_FILE"
+    if [[ -f "$SERVICE_FILE" ]]; then
+      if [[ "$OS" == darwin ]]; then
+        run launchctl bootout "gui/$(id -u)/$LAUNCHD_LABEL" 2>/dev/null || true
+      else
+        run systemctl --user disable --now "$SYSTEMD_UNIT" 2>/dev/null || true
+      fi
+      run rm -f "$SERVICE_FILE"
+    fi
   fi
-  step "Removing the zerobit and zb commands"
+  step "Removing the $CLI and $ALIAS commands"
   for name in "${CLI_NAMES[@]}"; do
     if ours "$LOCAL_BIN/$name"; then run rm -f "$LOCAL_BIN/$name"
     elif [[ -e "$LOCAL_BIN/$name" ]]; then warn "$LOCAL_BIN/$name is not Zerobit's; left alone"; fi
@@ -576,16 +646,18 @@ cmd_uninstall() {
     else warn "$APP_PATH is ${D_APP_BUNDLE:-unknown}, not $BUNDLE_ID; left alone"; fi
   fi
   log ""
-  log "Removed. Zerobit Code's data stays in $ZB_HOME; delete it yourself if you mean to."
+  log "Removed. $APP_NAME's data stays in $ZB_HOME; delete it yourself if you mean to."
 }
 
-usage() { sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 main() {
   local cmd=install headless=false app_from="" cli_from="" version="" no_service=false yes=false
   if [[ $# -gt 0 && "$1" != -* ]]; then cmd="$1"; shift; fi
   while [[ $# -gt 0 ]]; do
     case "$1" in
+      --channel) shift ;; # read before the identity above
+      --channel=*) ;;
       --headless) headless=true ;;
       --app-from) app_from="${2:?--app-from needs a path}"; shift ;;
       --cli-from) cli_from="${2:?--cli-from needs a path}"; shift ;;

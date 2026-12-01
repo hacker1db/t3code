@@ -1,4 +1,5 @@
 import { brandDataDirectory } from "@t3tools/brand";
+import { forkChannelOfVersion } from "@t3tools/shared/cliRelease";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   buildEnvironmentCaptureCommand,
@@ -23,6 +24,8 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- the shared login shell probe runs synchronously through execFileSync.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeOS from "node:os";
+
+import packageJson from "../package.json" with { type: "json" };
 
 function logPathHydrationWarning(message: string, error?: unknown): void {
   process.stderr.write(
@@ -277,11 +280,13 @@ export const expandHomePath = Effect.fn(function* (input: string) {
 export const resolveBaseDir = Effect.fn(function* (raw: string | undefined) {
   const { resolve } = yield* Path.Path;
   if (!raw || raw.trim().length === 0) {
-    // Zerobit's own data home; stock T3 Code's home is never a default.
+    // Zerobit's own data home; stock T3 Code's home is never a default. A nightly runtime is
+    // Zerobit Code Nightly and keeps to that install's home.
     return brandDataDirectory({
       platform: yield* HostProcess.Platform,
       homeDirectory: yield* HostProcess.HomeDirectory,
       env: yield* HostProcess.Environment,
+      channel: forkChannelOfVersion(packageJson.version),
     });
   }
   return resolve(yield* expandHomePath(raw.trim()));

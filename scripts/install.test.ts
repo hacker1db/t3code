@@ -637,3 +637,104 @@ if (process.env.T3_TEST_INSTALLER === 'first') await fetch(process.env.T3_TEST_O
     }
   });
 });
+
+describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
+  "install.sh nightly channel",
+  () => {
+    it("installs Zerobit Code Nightly beside stable, under its own home and commands", async () => {
+      const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-install-nightly-"));
+      const nightly = "0.2.0-nightly.20261202.3";
+      const server = NodeHttp.createServer((request, response) => {
+        const url = new URL(request.url ?? "/", "http://fixture");
+        // Newest first, as the releases API lists them: a stable release ahead of the nightlies.
+        const body =
+          url.pathname === "/repos/hacker1db/t3code/releases" &&
+          url.searchParams.get("page") === "1"
+            ? [
+                { tag_name: "v0.1.0" },
+                { tag_name: `v${nightly}` },
+                { tag_name: "v0.2.0-nightly.20261202.2" },
+              ]
+            : [];
+        response.end(JSON.stringify(body, null, 2));
+      });
+      try {
+        const xdg = NodePath.join(root, "data");
+        const binDir = NodePath.join(root, "bin");
+        // Already-unpacked runtimes isolate the channel logic from archive downloads.
+        for (const [home, version] of [
+          [NodePath.join(xdg, "zerobit-code-nightly"), nightly],
+          [NodePath.join(xdg, "zerobit-code"), "0.1.0"],
+        ] as const) {
+          const target = NodePath.join(home, "runtime/versions", version);
+          await NodeFSP.mkdir(target, { recursive: true });
+          await NodeFSP.writeFile(NodePath.join(target, ".install-complete"), `${version}\n`);
+          await NodeFSP.writeFile(
+            NodePath.join(target, "t3"),
+            `#!/bin/sh\necho 'zerobit v${version}'\n`,
+            {
+              mode: 0o755,
+            },
+          );
+        }
+        await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+        const address = server.address();
+        if (!address || typeof address === "string") throw new Error("Expected a TCP listener");
+        const origin = `http://127.0.0.1:${address.port}`;
+        const source = await NodeFSP.readFile(
+          NodePath.resolve(import.meta.dirname, "install.sh"),
+          "utf8",
+        );
+        const installer = NodePath.join(root, "install.sh");
+        await NodeFSP.writeFile(
+          installer,
+          source.replace(/https:\/\/(api\.)?github\.com/g, origin),
+        );
+        const run = (args: string[], env: NodeJS.ProcessEnv = {}) =>
+          new Promise<{ code: number | null; output: string }>((resolve, reject) => {
+            const child = NodeChildProcess.spawn("sh", [installer, ...args], {
+              env: {
+                ...process.env,
+                HOME: root,
+                XDG_DATA_HOME: xdg,
+                ZEROBIT_HOME: "",
+                ZEROBIT_VERSION: "",
+                ZEROBIT_INSTALL_BIN_DIR: binDir,
+                ZEROBIT_RELEASE_BASE_URL: origin,
+                ...env,
+              },
+              stdio: ["ignore", "pipe", "pipe"],
+            });
+            let output = "";
+            child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
+            child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
+            child.on("error", reject);
+            child.on("close", (code) => resolve({ code, output }));
+          });
+
+        const installed = await run(["--channel", "nightly"]);
+        expect(installed.code, installed.output).toBe(0);
+        expect(installed.output).toContain(`Installed Zerobit Code Nightly ${nightly}`);
+        const stable = await run([], { ZEROBIT_VERSION: "0.1.0" });
+        expect(stable.code, stable.output).toBe(0);
+
+        const versionOf = (command: string) =>
+          NodeChildProcess.execFileSync(NodePath.join(binDir, command), ["--version"], {
+            encoding: "utf8",
+          }).trim();
+        expect(versionOf("zerobit-nightly")).toBe(`zerobit v${nightly}`);
+        expect(versionOf("zb-nightly")).toBe(`zerobit v${nightly}`);
+        expect(versionOf("zerobit")).toBe("zerobit v0.1.0");
+        expect(versionOf("zb")).toBe("zerobit v0.1.0");
+
+        const mismatch = await run(["--channel", "stable"], { ZEROBIT_VERSION: nightly });
+        expect(mismatch.code).toBe(2);
+        expect(mismatch.output).toContain("is a nightly version, not stable");
+      } finally {
+        server.closeAllConnections();
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+        await NodeFSP.rm(root, { recursive: true, force: true });
+      }
+    });
+  },
+);

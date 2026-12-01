@@ -501,19 +501,32 @@ export const make = Effect.gen(function* () {
     );
   });
 
+  // A nightly-channel build of a nightly version (every published Zerobit Code Nightly) never takes
+  // a stable release: that app would replace the nightly bundle and leave the nightly data home.
+  // The mock update server (development and upstream's track tests) still serves both tracks.
+  const pinnedToNightly =
+    !config.mockUpdates &&
+    environment.forkIdentity.channel === "nightly" &&
+    desktopUpdateChannelOf(environment.appVersion) === "nightly";
+
   // Without nightly, an install on that channel stays put until its user picks stable: moving it
   // silently would be a downgrade nobody asked for, and checking nightly would break the policy.
   const channelBlockedReason = (channel: DesktopUpdateChannel): Option.Option<string> =>
-    // Zerobit Code publishes only its stable track; its releases carry no nightly feed.
+    // Zerobit Code's stable and nightly apps are separate installs (bundle id, data home), so each
+    // follows only its own feed: stable `latest-*.yml`, nightly `nightly-*.yml` on prereleases.
     channel === "nightly" && environment.forkIdentity.channel === "stable"
       ? Option.some(
           `${PRODUCT_NAME} updates only from its stable releases. Switch to the stable channel to keep getting updates.`,
         )
-      : channel === "nightly" && !policy.allowNightly
+      : channel === "latest" && pinnedToNightly
         ? Option.some(
-            `${policy.message ?? "Nightly updates are turned off on this machine."} Switch to the stable channel to keep getting updates.`,
+            `${environment.forkIdentity.productName} updates only from nightly releases. Switch to the nightly channel to keep getting updates, or install ${PRODUCT_NAME} for stable releases.`,
           )
-        : Option.none();
+        : channel === "nightly" && !policy.allowNightly
+          ? Option.some(
+              `${policy.message ?? "Nightly updates are turned off on this machine."} Switch to the stable channel to keep getting updates.`,
+            )
+          : Option.none();
 
   // Without a release floor, a build on another track than its saved one never offers anything.
   // A track the policy blocks is never named as the one to switch to.

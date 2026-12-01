@@ -12,8 +12,21 @@ scripts/zerobit-install.sh status [--json]     # one-screen summary
 scripts/zerobit-install.sh uninstall [--yes]   # remove Zerobit's app, commands and service
 ```
 
+Every command takes `--channel stable|nightly` (or `ZEROBIT_CHANNEL`; default stable). The
+nightly is Zerobit Code Nightly, a separate install: `Zerobit Code Nightly.app`
+(`dev.hacker1db.zerobitcode.nightly`), `zerobit-nightly` and `zb-nightly`, the data home
+`…/Zerobit Code Nightly` (`zerobit-code-nightly` on Linux), port 4874, and the newest
+`v<x.y.z>-nightly.<YYYYMMDD>.<n>` prerelease. It installs no background service, since
+`zerobitd` is the stable install's, and `uninstall --channel nightly` never touches stable.
+
+```sh
+scripts/zerobit-install.sh install --channel nightly           # Nightly app and CLI on a Mac
+scripts/zerobit-install.sh verify --channel nightly --no-service
+```
+
 Install flags: `--headless` (CLI and service only; implied on Linux), `--app-from <.app|.zip|.dmg>`,
-`--cli-from <archive.tar.gz|folder>`, `--version <x.y.z>`, `--no-service`, `--dry-run`,
+`--cli-from <archive.tar.gz|folder>`, `--version <x.y.z>` (or a nightly version with
+`--channel nightly`), `--no-service`, `--dry-run`,
 `--json`, and `--allow-unsigned-app` for local test builds only.
 
 ## What it installs

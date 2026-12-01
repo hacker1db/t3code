@@ -19,9 +19,14 @@
 #   "App Store"            the AuthKey_<KEYID>.p8 file, field "issuer id" (the key id comes from the
 #                          file name unless a "key id" field exists)
 #   "Homebrew Tap Token"   field "credential" (optional)
-#   "Apple Provisioning Profile"  a .provisionprofile file (optional until created)
+#   "Apple Provisioning Profile"  a .provisionprofile file for dev.hacker1db.zerobitcode
+#                          (MACOS_PROVISIONING_PROFILE; optional until created)
+#   "Apple Provisioning Profile Nightly"  a .provisionprofile file for
+#                          dev.hacker1db.zerobitcode.nightly (MACOS_PROVISIONING_PROFILE_NIGHTLY,
+#                          which signs Zerobit Code Nightly; optional until created)
 #
-# Override titles with OP_ITEM_DEVELOPER_ID, OP_ITEM_ASC_KEY, OP_ITEM_TAP_TOKEN, OP_ITEM_PROFILE.
+# Override titles with OP_ITEM_DEVELOPER_ID, OP_ITEM_ASC_KEY, OP_ITEM_TAP_TOKEN, OP_ITEM_PROFILE,
+# OP_ITEM_PROFILE_NIGHTLY.
 #
 # No value is ever printed. Each item is fetched once (one 1Password approval per item); secrets
 # go op -> pipe -> gh, or into a 0600 temp dir deleted on exit. Re-running overwrites the same values.
@@ -43,6 +48,7 @@ dev_title="${OP_ITEM_DEVELOPER_ID:-Apple Developer ID}"
 asc_title="${OP_ITEM_ASC_KEY:-App Store}"
 tap_title="${OP_ITEM_TAP_TOKEN:-Homebrew Tap Token}"
 profile_title="${OP_ITEM_PROFILE:-Apple Provisioning Profile}"
+nightly_profile_title="${OP_ITEM_PROFILE_NIGHTLY:-Apple Provisioning Profile Nightly}"
 
 # cleanup-repo-secrets only talks to GitHub.
 if [[ "${1:-check}" != cleanup-repo-secrets ]]; then
@@ -107,12 +113,13 @@ asc_key_id() { # id -> key id from a field or from AuthKey_<id>.p8
   printf '%s' "$value"
 }
 
-dev_id="" asc_id="" tap_id="" profile_id=""
+dev_id="" asc_id="" tap_id="" profile_id="" nightly_profile_id=""
 load_all() {
   dev_id="$(load "$dev_title")"
   asc_id="$(load "$asc_title")"
   tap_id="$(load "$tap_title")"
   profile_id="$(load "$profile_title")"
+  nightly_profile_id="$(load "$nightly_profile_title")"
 }
 
 status() { # label, ok?
@@ -146,7 +153,8 @@ check() {
     fi
   fi
   status "$tap_title / credential (optional)" "$([[ -n "$tap_id" && -n "$(field "$tap_id" credential)" ]] && echo 1 || echo 0)"
-  status "$profile_title / .provisionprofile (optional)" "$([[ -n "$profile_id" && -n "$(file_name "$profile_id" provisionprofile)" ]] && echo 1 || echo 0)"
+  status "$profile_title / .provisionprofile -> MACOS_PROVISIONING_PROFILE (optional)" "$([[ -n "$profile_id" && -n "$(file_name "$profile_id" provisionprofile)" ]] && echo 1 || echo 0)"
+  status "$nightly_profile_title / .provisionprofile -> MACOS_PROVISIONING_PROFILE_NIGHTLY (optional)" "$([[ -n "$nightly_profile_id" && -n "$(file_name "$nightly_profile_id" provisionprofile)" ]] && echo 1 || echo 0)"
   return "$missing"
 }
 
@@ -181,6 +189,13 @@ case "${1:-check}" in
     else
       echo "skipped MACOS_PROVISIONING_PROFILE (not in 1Password yet)"
     fi
+    # Profiles are per bundle id; the nightly app (dev.hacker1db.zerobitcode.nightly) has its own.
+    if [[ -n "$nightly_profile_id" && -n "$(file_name "$nightly_profile_id" provisionprofile)" ]]; then
+      base64 <"$(read_file "$nightly_profile_id" provisionprofile)" |
+        gh secret set MACOS_PROVISIONING_PROFILE_NIGHTLY --repo "$repo" ${env_args[@]+"${env_args[@]}"}
+    else
+      echo "skipped MACOS_PROVISIONING_PROFILE_NIGHTLY (\"$nightly_profile_title\" is not in 1Password yet)"
+    fi
     if [[ -n "$tap_id" && -n "$(field "$tap_id" credential)" ]]; then
       field "$tap_id" credential | gh secret set HOMEBREW_TAP_TOKEN --repo "$repo"
     else
@@ -196,7 +211,8 @@ case "${1:-check}" in
     env_name="${2:-release}"
     present="$(gh secret list --repo "$repo" --env "$env_name" --json name --jq '.[].name')" ||
       fail "cannot list secrets of environment $env_name."
-    for name in CSC_LINK CSC_KEY_PASSWORD APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER MACOS_PROVISIONING_PROFILE; do
+    for name in CSC_LINK CSC_KEY_PASSWORD APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER \
+      MACOS_PROVISIONING_PROFILE MACOS_PROVISIONING_PROFILE_NIGHTLY; do
       if ! grep -qxF "$name" <<<"$present"; then
         echo "kept     $name (environment $env_name does not have it)"
       elif gh secret list --repo "$repo" --json name --jq '.[].name' | grep -qxF "$name"; then

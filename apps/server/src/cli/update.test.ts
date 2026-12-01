@@ -182,6 +182,21 @@ it.layer(NodeServices.layer)("t3 update under a managed policy", (it) => {
     }),
   );
 
+  it.effect("never moves a stable zerobit onto Zerobit Code Nightly's releases", () =>
+    Effect.gen(function* () {
+      const byChannel = yield* runWithPolicy({ mode: "auto" }, { channel: "nightly" });
+      const byVersion = yield* runWithPolicy(
+        { mode: "auto" },
+        { requestedVersion: "0.1.0-nightly.20261201.1" },
+      );
+      for (const error of [byChannel, byVersion]) {
+        assert.include(error.message, "follows stable releases only");
+        assert.include(error.message, "install.sh --channel nightly");
+        assert.include(error.message, "zerobit-nightly");
+      }
+    }),
+  );
+
   it.effect("looks for updates on the policy's mirror, never the public releases", () =>
     Effect.gen(function* () {
       const requested: string[] = [];

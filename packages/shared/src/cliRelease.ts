@@ -1,4 +1,4 @@
-import { RELEASE_REPOSITORY } from "@t3tools/brand";
+import { CLI_ALIAS, CLI_NAME, RELEASE_REPOSITORY, type BrandChannel } from "@t3tools/brand";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -93,6 +93,22 @@ export const CLI_RELEASE_CHANNELS: ReadonlyArray<CliReleaseChannel> = [
 export function cliReleaseChannelOf(version: string): CliReleaseChannel {
   const channel = /^[^-+]+-(nightly|preview)\.\d{8}\.\d+$/.exec(version)?.[1];
   return channel === "nightly" || channel === "preview" ? channel : "stable";
+}
+
+/**
+ * The Zerobit Code install a release version belongs to. Nightly versions
+ * (`<x.y.z>-nightly.<YYYYMMDD>.<n>`) are Zerobit Code Nightly, a separate install with its own data
+ * home, port and commands; everything else is the stable install.
+ */
+export function forkChannelOfVersion(version: string): BrandChannel {
+  return cliReleaseChannelOf(version) === "nightly" ? "nightly" : "stable";
+}
+
+/** The commands an install's CLI goes by. Nightly's never shadow stable's `zerobit` and `zb`. */
+export function forkCliCommandNames(channel: BrandChannel): readonly [string, string] {
+  return channel === "nightly"
+    ? [`${CLI_NAME}-nightly`, `${CLI_ALIAS}-nightly`]
+    : [CLI_NAME, CLI_ALIAS];
 }
 
 /** Whether updating between these versions crosses Stable and Nightly. Preview builds cross nothing.

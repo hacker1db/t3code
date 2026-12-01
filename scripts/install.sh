@@ -3,15 +3,25 @@
 # sh, tar, sha256sum or shasum, and curl or wget; no Node, npm, or compiler.
 #
 #   curl -fsSL https://github.com/hacker1db/t3code/releases/latest/download/install.sh | sh
+#   curl -fsSL <a nightly release's install.sh> | sh -s -- --channel nightly
 #
 # Zerobit Code is the hacker1db fork of T3 Code. It never reads or writes stock T3 Code's ~/.t3
 # or its `t3` command, and ignores T3CODE_* settings, which are stock T3 Code's.
 #
+# Channels (--channel <name> or ZEROBIT_CHANNEL; default stable, or the channel of ZEROBIT_VERSION):
+#   stable    Zerobit Code: `zerobit` and `zb`, plain v<x.y.z> releases
+#   nightly   Zerobit Code Nightly, a separate install: `zerobit-nightly` and `zb-nightly`, its own
+#             data home (".../Zerobit Code Nightly", zerobit-code-nightly) and port, and
+#             v<x.y.z>-nightly.<YYYYMMDD>.<n> prereleases. It never replaces or shadows the stable
+#             commands, so both can be installed side by side in the same bin folder.
+#
 # Environment:
-#   ZEROBIT_VERSION           exact version to install (default: the latest release)
-#   ZEROBIT_HOME              data home (default: ~/Library/Application Support/Zerobit Code
-#                             on macOS, ${XDG_DATA_HOME:-~/.local/share}/zerobit-code on Linux)
-#   ZEROBIT_INSTALL_BIN_DIR   where the `zerobit` and `zb` commands go (default: ~/.local/bin)
+#   ZEROBIT_CHANNEL           stable or nightly (as --channel)
+#   ZEROBIT_VERSION           exact version to install (default: the newest of the channel)
+#   ZEROBIT_HOME              data home (default: the channel's; stable is
+#                             ~/Library/Application Support/Zerobit Code on macOS,
+#                             ${XDG_DATA_HOME:-~/.local/share}/zerobit-code on Linux)
+#   ZEROBIT_INSTALL_BIN_DIR   where the commands go (default: ~/.local/bin)
 #   ZEROBIT_RELEASE_BASE_URL  mirror for releases/download (default: GitHub)
 #
 # The archive is unpacked into $ZEROBIT_HOME/runtime/versions/<version>, the
@@ -19,15 +29,60 @@
 # instead of fetching the release again.
 set -eu
 
+usage_fail() {
+  printf 'zerobit install: %s\nusage: install.sh [--channel stable|nightly]\n' "$1" >&2
+  exit 2
+}
+channel="${ZEROBIT_CHANNEL:-}"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --channel) [ $# -ge 2 ] || usage_fail "--channel needs stable or nightly"; channel="$2"; shift ;;
+    --channel=*) channel="${1#*=}" ;;
+    -h | --help) sed -n '2,32p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) usage_fail "unknown argument $1" ;;
+  esac
+  shift
+done
+version="${ZEROBIT_VERSION:-}"
+version="${version#v}"
+# Keep in sync with RELEASE_VERSION_PATTERN and NIGHTLY_VERSION_PATTERN in packages/brand/src/index.ts.
+stable_re='^[0-9]+\.[0-9]+\.[0-9]+$'
+nightly_re='^[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]{8}\.[0-9]+$'
+version_channel=
+if [ -n "$version" ]; then
+  if printf '%s\n' "$version" | grep -Eq "$nightly_re"; then version_channel=nightly
+  elif printf '%s\n' "$version" | grep -Eq "$stable_re"; then version_channel=stable
+  else
+    printf '\nzerobit install: Zerobit Code versions are 0.1.0 (stable) or 0.1.0-nightly.20261201.1 (nightly); got %s\n' "$version" >&2
+    exit 1
+  fi
+fi
+case "${channel:-$version_channel}" in
+  "" | stable) channel=stable ;;
+  nightly) channel=nightly ;;
+  *) usage_fail "unknown channel ${channel}; use stable or nightly" ;;
+esac
+if [ -n "$version_channel" ] && [ "$version_channel" != "$channel" ]; then
+  usage_fail "${version} is a ${version_channel} version, not ${channel}"
+fi
+# The channel's identity, as packages/brand resolves it (BRAND_CHANNELS, forkCliCommandNames).
+if [ "$channel" = nightly ]; then
+  product="Zerobit Code Nightly" home_darwin="Zerobit Code Nightly" home_linux="zerobit-code-nightly"
+  cli_name=zerobit-nightly cli_alias=zb-nightly
+else
+  product="Zerobit Code" home_darwin="Zerobit Code" home_linux="zerobit-code"
+  cli_name=zerobit cli_alias=zb
+fi
+
 repo="hacker1db/t3code"
 base_url="${ZEROBIT_RELEASE_BASE_URL:-https://github.com/${repo}/releases/download}"
 # Zerobit's own data home, as brandDataDirectory in packages/brand resolves it.
 case "$(uname -s)" in
-  Darwin) default_home="$HOME/Library/Application Support/Zerobit Code" ;;
+  Darwin) default_home="$HOME/Library/Application Support/${home_darwin}" ;;
   *)
     case "${XDG_DATA_HOME:-}" in
-      /*) default_home="$XDG_DATA_HOME/zerobit-code" ;;
-      *) default_home="$HOME/.local/share/zerobit-code" ;;
+      /*) default_home="$XDG_DATA_HOME/${home_linux}" ;;
+      *) default_home="$HOME/.local/share/${home_linux}" ;;
     esac
     ;;
 esac
@@ -65,7 +120,7 @@ step() {
   else printf '  %s\n' "$1" >&2; fi
 }
 if "$interactive"; then
-  printf '\n%s  Zerobit Code%s  %sCLI installer%s\n\n' "$bold" "$reset" "$muted" "$reset" >&2
+  printf '\n%s  %s%s  %sCLI installer%s\n\n' "$bold" "$product" "$reset" "$muted" "$reset" >&2
 fi
 step "Finding your release..."
 
@@ -188,13 +243,14 @@ else
   fail "sha256sum or shasum is required"
 fi
 
-# Zerobit Code publishes one stable train of plain semver releases (RELEASE_VERSION_PATTERN in
-# packages/brand/src/index.ts).
-channel=stable
-version="${ZEROBIT_VERSION:-}"
-version="${version#v}"
+# Stable releases are plain semver and marked latest; nightlies are prereleases tagged
+# v<x.y.z>-nightly.<YYYYMMDD>.<n>, found on the releases API (newest first).
 if [ -z "$version" ]; then
-  tag_pattern='v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)' 
+  if [ "$channel" = stable ]; then
+    tag_pattern='v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)'
+  else
+    tag_pattern='v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*-nightly\.[0-9]\{8\}\.[0-9][0-9]*\)'
+  fi
   tmp_index="$(mktemp)"
   if [ "$channel" = stable ]; then
     # release.yml marks only plain stable releases latest. This is a github.com
@@ -211,11 +267,8 @@ if [ -z "$version" ]; then
     done
   fi
   rm -f "$tmp_index"
-  [ -n "$version" ] || fail "could not find a release; set ZEROBIT_VERSION"
+  [ -n "$version" ] || fail "could not find a ${channel} release; set ZEROBIT_VERSION"
 fi
-case "$version" in
-  *[!0-9.]* | .* | *. | *..*) fail "Zerobit Code versions are plain semver such as 0.1.0; got ${version}" ;;
-esac
 
 stem="t3-${version}-${platform}-${arch}"
 archive="${stem}.tar.gz"
@@ -233,7 +286,7 @@ else
   trap 'printf "\n" >&2; exit 143' TERM
 
   if "$interactive"; then printf '\r\033[2K' >&2; fi
-  printf '  %sInstalling%s Zerobit Code %s%s%s\n\n' "$muted" "$reset" "$bold" "$version" "$reset" >&2
+  printf '  %sInstalling%s %s %s%s%s\n\n' "$muted" "$reset" "$product" "$bold" "$version" "$reset" >&2
   step "Downloading..."
   fetch_status=0
   fetch "${base_url}/v${version}/SHA256SUMS" "${staging}/SHA256SUMS" || fetch_status=$?
@@ -267,7 +320,7 @@ else
   trap - EXIT
 fi
 
-step "Setting up the zerobit and zb commands..."
+step "Setting up the ${cli_name} and ${cli_alias} commands..."
 mkdir -p "$bin_dir"
 # Exec by absolute path: through a symlink, argv0 is the link, and the Cursor SDK looks for its
 # helpers beside it. zerobit update and zerobit install write the same script.
@@ -351,10 +404,10 @@ install_launcher() {
   launcher="$(CDPATH='' cd -P -- "$bin_dir" && pwd)/$1"
   grep -qxF "$launcher" "$launchers" 2>/dev/null || printf '%s\n' "$launcher" >> "$launchers"
 }
-install_launcher zerobit
-install_launcher zb
+install_launcher "$cli_name"
+install_launcher "$cli_alias"
 if "$interactive"; then printf '\r\033[2K' >&2; fi
-printf '  %sInstalled Zerobit Code %s%s\n\n' "$green" "$version" "$reset" >&2
+printf '  %sInstalled %s %s%s\n\n' "$green" "$product" "$version" "$reset" >&2
 # The folder a shell reads its startup file from: $1 when set and safe to paste, else $2 when
 # unset. A set but unsafe folder prints nothing, since the default would never be read.
 read_from() {
@@ -387,20 +440,20 @@ if [ -n "$path_rest" ]; then
       [ -z "$config_dir" ] || path_command="mkdir -p ${fish_dir} && printf '\\n%s\\n' 'fish_add_path --append --path ${path_prefix}${path_rest}' >> ${fish_dir}/config.fish" ;;
   esac
 fi
-# A zerobit earlier on PATH runs instead; the PATH command adds this folder last.
+# A command of the same name earlier on PATH runs instead; the PATH command adds this folder last.
 # A PATH entry with a trailing slash gives `dir//zerobit`.
-first_t3="$(command -v zerobit 2>/dev/null | tr -s / || true)"
-case "$first_t3" in "" | "${bin_dir}/zerobit") first_t3= ;; esac
+first_t3="$(command -v "$cli_name" 2>/dev/null | tr -s / || true)"
+case "$first_t3" in "" | "${bin_dir}/${cli_name}") first_t3= ;; esac
 if [ -n "$first_t3" ]; then
-  printf '  Another zerobit at %s runs first, so run %s%s/zerobit%s to use this one.\n\n' "$first_t3" "$bold" "$bin_dir" "$reset"
+  printf '  Another %s at %s runs first, so run %s%s/%s%s to use this one.\n\n' "$cli_name" "$first_t3" "$bold" "$bin_dir" "$cli_name" "$reset"
 else
   case ":${PATH}:" in
-    *":${bin_dir}:"* | *":${bin_dir}/:"*) printf '  Run %szerobit%s (or zb) to use Zerobit Code here, or %szerobit up%s to use it from your other devices.\n\n' "$bold" "$reset" "$bold" "$reset" ;;
+    *":${bin_dir}:"* | *":${bin_dir}/:"*) printf '  Run %s%s%s (or %s) to use %s here, or %s%s up%s to use it from your other devices.\n\n' "$bold" "$cli_name" "$reset" "$cli_alias" "$product" "$bold" "$cli_name" "$reset" ;;
     *)
       if [ -n "$path_command" ]; then
-        printf '  %s is not on your PATH yet. Add it with:\n\n    %s\n\n  Then open a new terminal and run %szerobit%s.\n\n' "$bin_dir" "$path_command" "$bold" "$reset"
+        printf '  %s is not on your PATH yet. Add it with:\n\n    %s\n\n  Then open a new terminal and run %s%s%s.\n\n' "$bin_dir" "$path_command" "$bold" "$cli_name" "$reset"
       else
-        printf '  Add %s to your PATH, then run %szerobit%s.\n\n' "$bin_dir" "$bold" "$reset"
+        printf '  Add %s to your PATH, then run %s%s%s.\n\n' "$bin_dir" "$bold" "$cli_name" "$reset"
       fi
       ;;
   esac

@@ -539,6 +539,17 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
 
       assert.isNull(preview.publish);
       assert.isNull(previewChannel.publish);
+      // A stable-channel build of a nightly version has no feed: it would follow neither track.
+      const crossed = yield* createBuildConfig(
+        "mac",
+        "dmg",
+        "0.1.0-nightly.20261201.1",
+        false,
+        false,
+        undefined,
+        undefined,
+      );
+      assert.isNull(crossed.publish);
       // The stable fork channel follows the fork's releases, even when built in another repo.
       assert.deepStrictEqual(release.publish, [
         {
@@ -555,6 +566,35 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
             env: { GITHUB_REPOSITORY: "pingdotgg/t3code", T3CODE_FORK_CHANNEL: "stable" },
           }),
         ),
+      ),
+    ),
+  );
+
+  it.effect("publishes the nightly fork channel to the nightly feed on prereleases", () =>
+    Effect.gen(function* () {
+      const nightly = yield* createBuildConfig(
+        "mac",
+        "dmg",
+        "0.1.0-nightly.20261201.1",
+        false,
+        false,
+        undefined,
+        undefined,
+      );
+      assert.deepStrictEqual(nightly.publish, [
+        {
+          provider: "github",
+          owner: "hacker1db",
+          repo: "t3code",
+          releaseType: "prerelease",
+          channel: "nightly",
+        },
+      ]);
+      assert.equal(nightly.productName, "Zerobit Code Nightly");
+      assert.equal(nightly.appId, "dev.hacker1db.zerobitcode.nightly");
+    }).pipe(
+      Effect.provide(
+        ConfigProvider.layer(ConfigProvider.fromEnv({ env: { T3CODE_FORK_CHANNEL: "nightly" } })),
       ),
     ),
   );
@@ -621,21 +661,21 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       const stable = (config.appImage as { artifactName: string }).artifactName;
 
       assert.notInclude(stable, "${version}");
-      // Only the stable fork channel has a feed; the nightly gets no updatable AppImage name.
-      const nightly = yield* createBuildConfig(
-        "linux",
-        "AppImage",
-        "0.0.38-nightly.20261026.3740",
-        false,
-        false,
-        undefined,
-        undefined,
-      ).pipe(
-        Effect.provide(
-          ConfigProvider.layer(ConfigProvider.fromEnv({ env: { T3CODE_FORK_CHANNEL: "nightly" } })),
-        ),
-      );
-      assert.isUndefined(nightly.appImage);
+      // The nightly follows its own feed, so its AppImage is updatable under a name of its own.
+      const nightlyBuild = (version: string) =>
+        createBuildConfig("linux", "AppImage", version, false, false, undefined, undefined).pipe(
+          Effect.provide(
+            ConfigProvider.layer(
+              ConfigProvider.fromEnv({ env: { T3CODE_FORK_CHANNEL: "nightly" } }),
+            ),
+          ),
+        );
+      const nightly = yield* nightlyBuild("0.0.38-nightly.20261026.3740");
+      const nightlyName = (nightly.appImage as { artifactName: string }).artifactName;
+      assert.notInclude(nightlyName, "${version}");
+      assert.notEqual(nightlyName, stable);
+      // A nightly-channel build of a stable version would follow neither track.
+      assert.isUndefined((yield* nightlyBuild("0.0.38")).appImage);
     }).pipe(
       Effect.provide(
         ConfigProvider.layer(ConfigProvider.fromEnv({ env: { T3CODE_FORK_CHANNEL: "stable" } })),

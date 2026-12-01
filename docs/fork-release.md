@@ -12,19 +12,20 @@ Every value that must differ from stock T3 Code lives in `packages/brand/src/ind
 code reads it through that one layer (and `@t3tools/shared/forkIdentity` for the desktop). The
 build picks a channel with `T3CODE_FORK_CHANNEL` (default `stable`):
 
-|                   | `stable` (default)                            | `nightly`                             | stock T3 Code                                   |
-| ----------------- | --------------------------------------------- | ------------------------------------- | ----------------------------------------------- |
-| App name          | `Zerobit Code.app`                            | `Zerobit Code Nightly.app`            | `T3 Code (Beta).app`                            |
-| Bundle id         | `dev.hacker1db.zerobitcode`                   | `dev.hacker1db.zerobitcode.nightly`   | `com.t3tools.t3code`                            |
-| Data home (macOS) | `~/Library/Application Support/Zerobit Code`  | `…/Zerobit Code Nightly`              | `~/.t3`                                         |
-| Data home (Linux) | `~/.local/share/zerobit-code`                 | `~/.local/share/zerobit-code-nightly` | `~/.t3`                                         |
-| Electron userData | `zerobit-code`                                | `zerobit-code-nightly`                | `t3code-v2`                                     |
-| Keychain item     | `Zerobit Code Safe Storage`                   | `Zerobit Code Nightly Safe Storage`   | `T3 Code Beta Safe Storage`                     |
-| Default port      | 4873                                          | 4874                                  | 3773                                            |
-| URL scheme        | `zerobit://`                                  | `zerobit-nightly://`                  | `t3code://`                                     |
-| Commands          | `zerobit`, `zb`                               | (desktop shim only)                   | `t3`                                            |
-| Service           | `dev.hacker1db.zerobitd` / `zerobitd.service` |                                       | `com.t3tools.t3code.service` / `t3code.service` |
-| Auto-update       | yes, from `hacker1db/t3code` releases only    | no (no feed)                          |                                                 |
+|                   | `stable` (default)                            | `nightly`                                | stock T3 Code                                   |
+| ----------------- | --------------------------------------------- | ---------------------------------------- | ----------------------------------------------- |
+| App name          | `Zerobit Code.app`                            | `Zerobit Code Nightly.app`               | `T3 Code (Beta).app`                            |
+| Bundle id         | `dev.hacker1db.zerobitcode`                   | `dev.hacker1db.zerobitcode.nightly`      | `com.t3tools.t3code`                            |
+| Data home (macOS) | `~/Library/Application Support/Zerobit Code`  | `…/Zerobit Code Nightly`                 | `~/.t3`                                         |
+| Data home (Linux) | `~/.local/share/zerobit-code`                 | `~/.local/share/zerobit-code-nightly`    | `~/.t3`                                         |
+| Electron userData | `zerobit-code`                                | `zerobit-code-nightly`                   | `t3code-v2`                                     |
+| Keychain item     | `Zerobit Code Safe Storage`                   | `Zerobit Code Nightly Safe Storage`      | `T3 Code Beta Safe Storage`                     |
+| Default port      | 4873                                          | 4874                                     | 3773                                            |
+| URL scheme        | `zerobit://`                                  | `zerobit-nightly://`                     | `t3code://`                                     |
+| Commands          | `zerobit`, `zb`                               | `zerobit-nightly`, `zb-nightly`          | `t3`                                            |
+| Service           | `dev.hacker1db.zerobitd` / `zerobitd.service` | none                                     | `com.t3tools.t3code.service` / `t3code.service` |
+| Release tags      | `v0.1.0` (latest release)                     | `v0.1.0-nightly.20261201.1` (prerelease) |                                                 |
+| Auto-update       | `latest-*.yml` on `hacker1db/t3code` releases | `nightly-*.yml` on its prereleases       |                                                 |
 
 Development runs use `zerobit-code-dev`, `zerobit-dev://` and the `Zerobit Code Dev` Keychain
 item. Users configure Zerobit Code with `ZEROBIT_*` variables; every entry point deletes
@@ -47,9 +48,39 @@ Zerobit server in temporary homes and proves they share nothing.
 
 ## Version scheme
 
-Releases are plain semver, tagged `v<x.y.z>`: `v0.1.0`, `v0.1.1`, `v0.2.0`. The version is
-Zerobit's own; the upstream T3 Code version a release builds on goes in its release notes.
-Zerobit never follows an upstream feed, so the two version lines never meet.
+Two channels, told apart by the tag (`scripts/fork-release-meta.sh`):
+
+- **stable:** plain semver, `v<x.y.z>`: `v0.1.0`, `v0.1.1`, `v0.2.0`. Published as the latest
+  release.
+- **nightly:** `v<x.y.z>-nightly.<YYYYMMDD>.<n>`: `v0.1.0-nightly.20261201.1`, then `.2` for a
+  second nightly that day. Published as a prerelease, never latest. A nightly is a semver
+  prerelease, so it sorts below the stable `v0.1.0` it leads up to; use the next stable version
+  you expect to ship.
+
+The version is Zerobit's own; the upstream T3 Code version a release builds on goes in its
+release notes. Zerobit never follows an upstream feed, so the two version lines never meet.
+Release notes compare against the previous tag of the same channel.
+
+## Cutting a nightly
+
+The first public launch ships on the nightly channel only: push a nightly tag and no stable
+`v<x.y.z>` tag until stable is ready. Until a stable release exists, `releases/latest` (stable's
+`install.sh` URL, `latest-*.yml` feeds and the `zerobit-code` / `zerobit` tap entries) has
+nothing to serve, so install the nightly as described under
+[Installing the nightly on a Mac](#installing-the-nightly-on-a-mac).
+
+```sh
+git tag -a v0.1.0-nightly.20261201.1 -m "Zerobit Code Nightly 0.1.0-nightly.20261201.1" <commit>
+git push origin v0.1.0-nightly.20261201.1
+```
+
+Then approve the `release` deployment (**Actions → Fork release → the run → Review
+deployments**) so the two macOS jobs can sign. The run builds with `fork_channel: nightly`
+(`Zerobit-Code-Nightly-<version>-<arch>.dmg`/`.zip`, bundle id
+`dev.hacker1db.zerobitcode.nightly`, signed with `MACOS_PROVISIONING_PROFILE_NIGHTLY`), publishes
+the prerelease "Zerobit Code Nightly v0.1.0-nightly.20261201.1" with `nightly-mac.yml` and
+`nightly-linux*.yml`, and renders `zerobit-code-nightly` / `zerobit-nightly` for the tap. It fails
+rather than ship an unsigned nightly.
 
 ## Cutting a release
 
@@ -65,17 +96,20 @@ Zerobit never follows an upstream feed, so the two version lines never meet.
 
 `fork-release.yml` then:
 
-1. checks the tag shape (`^[0-9]+.[0-9]+.[0-9]+$`), runs the brand check, and finds the
-   previous plain semver tag for release notes;
+1. resolves the channel from the tag (`scripts/fork-release-meta.sh` refuses any other shape),
+   runs the brand check, and finds the previous tag of the same channel for release notes;
 2. builds the JS bundle once, without T3 Connect config;
-3. builds, through `release-desktop.yml` with `fork_channel: stable`: macOS arm64 and x64
+3. builds, through `release-desktop.yml` with `fork_channel` set to the channel: macOS arm64 and x64
    DMG/zip (signed and notarized), Linux x64 and arm64 AppImage/deb, and the CLI archives for
    darwin-arm64, linux-x64 and linux-arm64;
-4. merges the two macOS updater manifests into `latest-mac.yml`, writes `SHA256SUMS`, and
-   publishes one GitHub Release (latest), "Zerobit Code v<x.y.z>", with every asset, the
-   `latest-*.yml` feeds, blockmaps, and `install.sh`;
-5. renders `packaging/homebrew/*.rb.in` (`packaging/homebrew/render.sh`) and pushes
-   `Casks/zerobit-code.rb` and `Formula/zerobit.rb` to `hacker1db/homebrew-tap`.
+4. merges the two macOS updater manifests into the channel's `latest-mac.yml` (stable) or
+   `nightly-mac.yml` (nightly), refuses any manifest of the other channel, writes `SHA256SUMS`,
+   and publishes one GitHub Release with every asset, the channel's feeds, blockmaps, and
+   `install.sh`: stable as "Zerobit Code v<x.y.z>" marked latest, nightly as "Zerobit Code
+   Nightly v<tag>", a prerelease never marked latest;
+5. renders the channel's `packaging/homebrew/*.rb.in` (`packaging/homebrew/render.sh`) and pushes
+   `Casks/zerobit-code.rb` and `Formula/zerobit.rb` (stable) or `Casks/zerobit-code-nightly.rb`
+   and `Formula/zerobit-nightly.rb` (nightly) to `hacker1db/homebrew-tap`.
 
 To rebuild an existing tag, run the workflow by hand (**Actions → Fork release → Run
 workflow**) from that tag.
@@ -91,6 +125,30 @@ brew install --cask hacker1db/tap/zerobit-code   # desktop app (macOS), beside t
 brew install hacker1db/tap/zerobit               # zerobit and zb (macOS arm64, Linux)
 ```
 
+### Installing the nightly on a Mac
+
+Zerobit Code Nightly installs beside stable Zerobit Code and stock T3 Code; it shares no data,
+port, commands or update feed with either.
+
+- **App:** open the nightly prerelease on the
+  [releases page](https://github.com/hacker1db/t3code/releases), download
+  `Zerobit-Code-Nightly-<version>-arm64.dmg` (or `-x64`), and drag `Zerobit Code Nightly.app` to
+  Applications. Or, with signature checks:
+  `scripts/zerobit-install.sh install --channel nightly` (app and CLI, no service).
+- **CLI only:** the release's own `install.sh`, since `releases/latest` is stable's:
+
+  ```sh
+  curl -fsSL https://github.com/hacker1db/t3code/releases/download/v0.1.0-nightly.20261201.1/install.sh |
+    sh -s -- --channel nightly
+  ```
+
+  It installs `zerobit-nightly` and `zb-nightly` into `~/.local/bin` beside any `zerobit`/`zb`.
+  Distinct names rather than a separate bin folder keep both on one `PATH` with no ordering
+  rules, and make it obvious which install a command talks to.
+
+- **Homebrew** (once `HOMEBREW_TAP_TOKEN` is set): `brew install --cask
+  hacker1db/tap/zerobit-code-nightly` and `brew install hacker1db/tap/zerobit-nightly`.
+
 Or `curl -fsSL https://github.com/hacker1db/t3code/releases/latest/download/install.sh | sh`
 for the CLI alone, or `scripts/zerobit-install.sh` for the CLI, service and app with signature
 checks (see [zerobit-install.md](zerobit-install.md)). None of them touch stock T3 Code.
@@ -98,12 +156,18 @@ checks (see [zerobit-install.md](zerobit-install.md)). None of them touch stock 
 ## How updates flow
 
 - **Desktop app:** the stable app checks `hacker1db/t3code` releases (`releases/latest` →
-  `latest-mac.yml` / `latest-linux*.yml`). The feed repository comes from `packages/brand`;
+  `latest-mac.yml` / `latest-linux*.yml`) and never takes a prerelease. The nightly app uses
+  electron-updater's `nightly` channel with prereleases allowed: it reads the newest prerelease
+  whose tag carries `nightly` and its `nightly-mac.yml` / `nightly-linux*.yml`. Each app refuses
+  the other's track in Settings. The feed repository comes from `packages/brand`;
   `T3CODE_DESKTOP_UPDATE_REPOSITORY` can point a test build at a sandbox repository but never
-  at `pingdotgg/*`. The nightly update track is off in the stable app.
-- **Homebrew:** the cask has `auto_updates true`; the formula updates with `brew upgrade zerobit`.
+  at `pingdotgg/*`.
+- **Homebrew:** the casks have `auto_updates true`; the formulas update with `brew upgrade zerobit`
+  or `brew upgrade zerobit-nightly`.
 - **CLI from `install.sh`:** `zerobit update` reads `hacker1db/t3code` releases and installs the
-  newest CLI archive (and updates the background service).
+  newest CLI archive of its own channel (and updates the background service);
+  `zerobit-nightly update` follows nightlies. Neither crosses to the other channel: a nightly
+  runtime uses the nightly data home and port 4874 by default.
 - **Remote hosts:** the SSH launcher installs the Zerobit runtime into the remote's Zerobit data
   home, never its `~/.t3`.
 
@@ -129,29 +193,30 @@ These are the names upstream's `release-desktop.yml` already reads, plus two
 for the fork. Add them from 1Password; for example
 `gh secret set CSC_LINK --repo hacker1db/t3code < <(op read 'op://…/cert.p12' | base64)`.
 
-| Name                         | Kind               | Value                                                                               |
-| ---------------------------- | ------------------ | ----------------------------------------------------------------------------------- |
-| `CSC_LINK`                   | secret             | base64 of the Developer ID Application `.p12`                                       |
-| `CSC_KEY_PASSWORD`           | secret             | the `.p12` password                                                                 |
-| `APPLE_API_KEY`              | secret             | contents of `AuthKey_<id>.p8` (the PEM text, not a path)                            |
-| `APPLE_API_KEY_ID`           | secret             | the API key id                                                                      |
-| `APPLE_API_ISSUER`           | secret             | the API key issuer id                                                               |
-| `MACOS_PROVISIONING_PROFILE` | secret             | base64 of the Developer ID provisioning profile for `dev.hacker1db.zerobitcode`     |
-| `APPLE_TEAM_ID`              | **variable**       | your 10-character Team ID (`gh variable set APPLE_TEAM_ID`)                         |
-| `HOMEBREW_TAP_TOKEN`         | secret             | fine-grained PAT, repository `hacker1db/homebrew-tap`, **Contents: read and write** |
-| `CLERK_PASSKEY_RP_DOMAINS`   | variable, optional | domains the signed app claims for passkeys; without it the app claims none          |
+| Name                                 | Kind               | Value                                                                                             |
+| ------------------------------------ | ------------------ | ------------------------------------------------------------------------------------------------- |
+| `CSC_LINK`                           | secret             | base64 of the Developer ID Application `.p12`                                                     |
+| `CSC_KEY_PASSWORD`                   | secret             | the `.p12` password                                                                               |
+| `APPLE_API_KEY`                      | secret             | contents of `AuthKey_<id>.p8` (the PEM text, not a path)                                          |
+| `APPLE_API_KEY_ID`                   | secret             | the API key id                                                                                    |
+| `APPLE_API_ISSUER`                   | secret             | the API key issuer id                                                                             |
+| `MACOS_PROVISIONING_PROFILE`         | secret             | base64 of the Developer ID provisioning profile for `dev.hacker1db.zerobitcode`                   |
+| `MACOS_PROVISIONING_PROFILE_NIGHTLY` | secret             | the same for `dev.hacker1db.zerobitcode.nightly` (1Password "Apple Provisioning Profile Nightly") |
+| `APPLE_TEAM_ID`                      | **variable**       | your 10-character Team ID (`gh variable set APPLE_TEAM_ID`)                                       |
+| `HOMEBREW_TAP_TOKEN`                 | secret             | fine-grained PAT, repository `hacker1db/homebrew-tap`, **Contents: read and write**               |
+| `CLERK_PASSKEY_RP_DOMAINS`           | variable, optional | domains the signed app claims for passkeys; without it the app claims none                        |
 
-The six signing secrets and `APPLE_TEAM_ID` belong in the protected `release`
+The seven signing secrets and `APPLE_TEAM_ID` belong in the protected `release`
 environment (step 4), not at repository level: only the two macOS jobs run in
-it, and only after the owner approves a plain semver `v*` tag. Push them there with
+it, and only after the owner approves a `v*` tag (stable or nightly). Push them there with
 `scripts/fork-signing-secrets.sh push --env release`, then delete the
 repository-level copies with `scripts/fork-signing-secrets.sh
 cleanup-repo-secrets`. `HOMEBREW_TAP_TOKEN` stays a repository secret.
 
-The stable release fails, rather than shipping unsigned, when an Apple
-signing secret is missing. If the five signing
-secrets are set, `APPLE_TEAM_ID` and `MACOS_PROVISIONING_PROFILE` are required
-too, or the build fails. Without `HOMEBREW_TAP_TOKEN` the release still
+Both channels fail, rather than ship unsigned, when an Apple signing secret is
+missing. If the five signing secrets are set, `APPLE_TEAM_ID` and the channel's
+profile (`MACOS_PROVISIONING_PROFILE` for stable, `MACOS_PROVISIONING_PROFILE_NIGHTLY`
+for nightly; never the other's) are required too, or the build fails. Without `HOMEBREW_TAP_TOKEN` the release still
 publishes and the tap job only warns.
 
 ### 3. Turn off upstream's workflows in the fork
