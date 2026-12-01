@@ -512,6 +512,7 @@ import {
 } from "./sourceControl.ts";
 import { VcsError } from "./vcs.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
+import { T3ImportError, T3ImportRunInput, T3ImportStatus, T3ImportSummary } from "./t3Import.ts";
 
 export const WS_METHODS = {
   projectsListEntries: "projects.listEntries",
@@ -632,6 +633,8 @@ export const WS_METHODS = {
   serverGetStorageCleanupReport: "server.getStorageCleanupReport",
   serverGetDatabaseStorage: "server.getDatabaseStorage",
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
+  t3ImportSubscribeStatus: "t3Import.subscribeStatus",
+  t3ImportRun: "t3Import.run",
   peerLinksList: "peerLinks.list",
   peerLinksNames: "peerLinks.names",
   peerLinksLink: "peerLinks.link",
@@ -1003,6 +1006,19 @@ const WsServerGetStorageCleanupReportRpc = Rpc.make(WS_METHODS.serverGetStorageC
   success: Schema.NullOr(StorageCleanupReport),
   stream: true,
   error: EnvironmentAuthorizationError,
+});
+
+const WsT3ImportSubscribeStatusRpc = Rpc.make(WS_METHODS.t3ImportSubscribeStatus, {
+  payload: Schema.Struct({}),
+  success: T3ImportStatus,
+  stream: true,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsT3ImportRunRpc = Rpc.make(WS_METHODS.t3ImportRun, {
+  payload: T3ImportRunInput,
+  success: T3ImportSummary,
+  error: Schema.Union([T3ImportError, EnvironmentAuthorizationError]),
 });
 
 const WsServerGetDatabaseStorageRpc = Rpc.make(WS_METHODS.serverGetDatabaseStorage, {
@@ -2648,6 +2664,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerRunStorageCleanupRpc,
   WsServerGetStorageCleanupReportRpc,
   WsServerGetDatabaseStorageRpc,
+  WsT3ImportSubscribeStatusRpc,
+  WsT3ImportRunRpc,
   WsServerGetSettingsRpc,
   WsServerReclaimDatabaseSpaceRpc,
   WsServerUpdateSettingsRpc,

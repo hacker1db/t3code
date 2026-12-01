@@ -22,6 +22,7 @@ import { extendConnectionAttemptTimeout, keepOutboundFetchOnHttp1 } from "./outb
 import { sharedServerCommandFlags } from "./cli/config.ts";
 import { projectCommand } from "./cli/project.ts";
 import { feedbackCommand } from "./cli/feedback.ts";
+import { importCommand } from "./cli/importT3.ts";
 import { threadCliCommand } from "./cli/threadOps.ts";
 import { tuiCommand } from "./cli/tui.ts";
 import { workflowCommand } from "./cli/workflow.ts";
@@ -98,6 +99,7 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
       threadCliCommand,
       tuiCommand,
       feedbackCommand,
+      importCommand,
       workflowCommand,
       upCommand,
       statusCommand,
