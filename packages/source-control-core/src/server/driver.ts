@@ -21,6 +21,7 @@ import type { SourceControlDefinition } from "../shared/definition.ts";
 
 import type { SourceControlProviderDiscoverySpec } from "./discovery.ts";
 import type { IssueTrackerApi } from "./IssueTracker.ts";
+import type { NativeStackApi } from "./NativeStacks.ts";
 import type { PullRequestProviderApi } from "./PullRequestProvider.ts";
 import type * as SourceControlHost from "./SourceControlHost.ts";
 import type * as SourceControlProvider from "./SourceControlProvider.ts";
@@ -96,6 +97,8 @@ export interface SourceControlDriverInstance {
   readonly isRepositoryStarred?: (host: string, repository: string) => Effect.Effect<boolean>;
   /** Stars `repository` as the server's account on `host`; false when the forge refused. */
   readonly starRepository?: (host: string, repository: string) => Effect.Effect<boolean>;
+  /** Absent for a host without native stacked pull requests. */
+  readonly nativeStacks?: NativeStackApi;
 }
 
 /** What the server gives every driver. A driver builds anything else it needs itself. */
