@@ -54,7 +54,14 @@ import {
   fallbackTextGenerationModelSelection,
   isModelSelectionProviderEnabled,
 } from "@t3tools/shared/serverSettings";
+import {
+  luaManagedServerKeys,
+  luaProviderInstanceIds,
+  overlayServerSettings,
+  serverOverridePath,
+} from "@t3tools/fork-config";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
+import * as LuaConfig from "./luaConfig.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import { secretProviderDefinitions } from "./secrets/secretProviderDefinitions.ts";
 import { watchDirectoryReplacements } from "./watchDirectoryReplacements.ts";
@@ -78,6 +85,8 @@ export {
 } from "@t3tools/shared/serverSettings";
 
 const encodeServerSettings = Schema.encodeEffect(ServerSettings);
+const encodeServerSettingsUnknownSync = Schema.encodeUnknownSync(ServerSettings);
+const decodeServerSettingsExit = Schema.decodeUnknownExit(ServerSettings);
 const encodeServerSettingsJson = Schema.encodeUnknownEffect(fromJsonStringPretty(ServerSettings));
 const decodeServerSettings = Schema.decodeUnknownEffect(ServerSettings);
 
@@ -723,8 +732,22 @@ function foldLegacyProjectSettings(
   };
 }
 
+/** init.lua and overrides.lua over settings.json; a value that no longer decodes leaves it alone. */
+function withLuaServerOverlay(
+  settings: ServerSettings,
+  luaConfig: Option.Option<LuaConfig.LuaConfig["Service"]>,
+): ServerSettings {
+  if (Option.isNone(luaConfig)) return settings;
+  const effective = luaConfig.value.currentUnsafe().effective;
+  if (effective === undefined) return settings;
+  const encoded = encodeServerSettingsUnknownSync(settings) as Record<string, unknown>;
+  const decoded = decodeServerSettingsExit(overlayServerSettings(encoded, effective));
+  return Exit.isSuccess(decoded) ? decoded.value : settings;
+}
+
 const make = Effect.gen(function* () {
   const { settingsPath } = yield* ServerConfig.ServerConfig;
+  const luaConfig = yield* Effect.serviceOption(LuaConfig.LuaConfig);
   const fs = yield* FileSystem.FileSystem;
   const pathService = yield* Path.Path;
   const secretStore = yield* ServerSecretStore.ServerSecretStore;
@@ -735,9 +758,10 @@ const make = Effect.gen(function* () {
     summary: managedPolicy,
   } = yield* ManagedPolicy.ManagedPolicy;
   // Locks are laid over every settings value that leaves this service, never persisted.
+  // init.lua sits under them: defaults < settings.json < init.lua < overrides.lua < policy.
   const toEffective = (settings: ServerSettings) =>
     resolveTextGenerationProvider(
-      managedProviders.applyLimits(managed.applyLocks(settings)),
+      managedProviders.applyLimits(managed.applyLocks(withLuaServerOverlay(settings, luaConfig))),
       managedProviders.isDriverAllowed,
     );
   const writeSemaphore = yield* Semaphore.make(1);
@@ -1425,6 +1449,94 @@ const make = Effect.gen(function* () {
     yield* Deferred.await(linkTargetReady);
   });
 
+  const lockedByInitLua = (managedSetting: string | undefined, cause?: unknown) =>
+    new ServerSettingsError({
+      settingsPath,
+      operation: "write-managed-setting",
+      managedSetting,
+      managedBy: "init.lua",
+      cause,
+    });
+
+  // Keys init.lua sets are saved to overrides.lua; the rest of the patch goes to settings.json.
+  const writeLuaManagedKeys = Effect.fn("serverSettings.writeLuaManagedKeys")(function* (
+    patch: ServerSettingsPatch,
+  ) {
+    if (Option.isNone(luaConfig)) return patch;
+    const managedKeys = luaManagedServerKeys(luaConfig.value.currentUnsafe().effective);
+    const luaKeys = Object.keys(patch).filter((key) => managedKeys.has(key));
+    if (luaKeys.length === 0) return patch;
+    const luaPatch = Object.fromEntries(
+      Object.entries(patch).filter(([key]) => managedKeys.has(key)),
+    ) as ServerSettingsPatch;
+    const current = withLuaServerOverlay(yield* getSettingsFromCache, luaConfig);
+    const next = yield* normalizeServerSettings(applyServerSettingsPatch(current, luaPatch));
+    const vetted = managed.vetWrite(current, next, luaPatch);
+    if (vetted._tag === "Locked") {
+      return yield* new ServerSettingsError({
+        settingsPath,
+        operation: "write-managed-setting",
+        managedSetting: vetted.path,
+        managedBy: managedPolicy?.organization,
+      });
+    }
+    const vettedProviders = managedProviders.vetWrite(current, vetted.settings);
+    if (vettedProviders._tag !== "Allowed") {
+      return yield* new ServerSettingsError({
+        settingsPath,
+        operation:
+          vettedProviders._tag === "Locked" ? "write-managed-setting" : "use-disallowed-provider",
+        ...(vettedProviders._tag === "Locked"
+          ? { managedSetting: vettedProviders.path }
+          : {
+              providerInstanceId: vettedProviders.instanceId,
+              providerLabel: vettedProviders.label,
+            }),
+        managedBy: managedPolicy?.organization,
+      });
+    }
+    const encoded = (yield* encodeServerSettings(next).pipe(
+      Effect.mapError(
+        (cause) => new ServerSettingsError({ settingsPath, operation: "write-file", cause }),
+      ),
+    )) as Record<string, unknown>;
+    yield* luaConfig.value
+      .writeOverrides(
+        luaKeys.map((key) => ({ path: serverOverridePath(key), value: encoded[key] })),
+      )
+      .pipe(
+        Effect.mapError((error) =>
+          error.locked
+            ? lockedByInitLua(error.path, error)
+            : new ServerSettingsError({ settingsPath, operation: "write-file", cause: error }),
+        ),
+      );
+    const rest = Object.fromEntries(
+      Object.entries(patch).filter(([key]) => !managedKeys.has(key)),
+    ) as ServerSettingsPatch;
+    return Object.keys(rest).length === 0 ? undefined : rest;
+  });
+
+  const ensureNotLuaProvider = (instanceId: string) =>
+    Option.isSome(luaConfig) &&
+    luaProviderInstanceIds(luaConfig.value.currentUnsafe().effective).has(instanceId)
+      ? Effect.fail(lockedByInitLua(`providers.${instanceId}`))
+      : Effect.void;
+
+  if (Option.isSome(luaConfig)) {
+    // A reload or an overrides write changes what every reader sees without touching the file.
+    yield* luaConfig.value.changes.pipe(
+      Stream.runForEach(() =>
+        invalidateMaterialized.pipe(
+          Effect.andThen(getSettingsFromCache),
+          Effect.flatMap(emitChange),
+        ),
+      ),
+      Effect.ignoreCause({ log: true }),
+      Effect.forkIn(watcherScope),
+    );
+  }
+
   const start = Effect.gen(function* () {
     const shouldStart = yield* Ref.modify(startedRef, (started) => [!started, true]);
     if (!shouldStart) {
@@ -1450,15 +1562,24 @@ const make = Effect.gen(function* () {
     start,
     ready: Deferred.await(startedDeferred),
     getSettings: getMaterializedSettings,
-    updateSettings: (patch) =>
-      updateAndPersistSettings(patch, (current) =>
-        ensureSecretProviderWritesAllowed(patch, settingsPath).pipe(
-          Effect.as(applyServerSettingsPatch(current, patch)),
+    updateSettings: (fullPatch) =>
+      // Gate the whole patch before splitting it, so overrides.lua gets the same checks.
+      ensureSecretProviderWritesAllowed(fullPatch, settingsPath).pipe(
+        Effect.andThen(writeLuaManagedKeys(fullPatch)),
+        Effect.flatMap((patch) =>
+          patch === undefined
+            ? getMaterializedSettings
+            : updateAndPersistSettings(patch, (current) =>
+                ensureSecretProviderWritesAllowed(patch, settingsPath).pipe(
+                  Effect.as(applyServerSettingsPatch(current, patch)),
+                ),
+              ),
         ),
       ),
     updateProviderInstance: (mutation, patch = {}) =>
       updateAndPersistSettings(patch, (current) =>
         Effect.gen(function* () {
+          yield* ensureNotLuaProvider(mutation.instanceId);
           yield* ensureSecretProviderWritesAllowed(patch, settingsPath);
           yield* ensureProviderInstanceMutationAllowed(current, mutation, settingsPath);
           const patched = applyServerSettingsPatch(current, patch);

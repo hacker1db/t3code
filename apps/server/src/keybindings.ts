@@ -18,6 +18,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as Predicate from "effect/Predicate";
@@ -31,7 +32,9 @@ import * as Context from "effect/Context";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Semaphore from "effect/Semaphore";
+import { resolveKeybindingsWithLua } from "@t3tools/fork-config";
 import * as ServerConfig from "./config.ts";
+import * as LuaConfig from "./luaConfig.ts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { fromJsonStringPretty, fromLenientJson } from "@t3tools/shared/schemaJson";
 import {
@@ -406,6 +409,7 @@ export class Keybindings extends Context.Service<
 
 const make = Effect.gen(function* () {
   const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+  const luaConfig = yield* Effect.serviceOption(LuaConfig.LuaConfig);
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const upsertSemaphore = yield* Semaphore.make(1);
@@ -582,11 +586,20 @@ const make = Effect.gen(function* () {
     );
   };
 
+  // init.lua's `keybindings` layers over keybindings.json; without it this is the plain merge.
   const loadConfigStateFromDisk = loadRuntimeCustomKeybindingsConfig().pipe(
-    Effect.map(({ keybindings, issues }) => ({
-      keybindings: mergeWithDefaultKeybindings(compileResolvedKeybindingsConfig(keybindings)),
-      issues,
-    })),
+    Effect.map(({ keybindings, issues }) => {
+      const luaSection = Option.isSome(luaConfig)
+        ? luaConfig.value.currentUnsafe().snapshot?.decoded.keybindings
+        : undefined;
+      return {
+        keybindings:
+          luaSection === undefined
+            ? mergeWithDefaultKeybindings(compileResolvedKeybindingsConfig(keybindings))
+            : resolveKeybindingsWithLua(keybindings, luaSection),
+        issues,
+      };
+    }),
   );
 
   const resolvedConfigCache = yield* Cache.makeWith<
@@ -808,6 +821,13 @@ const make = Effect.gen(function* () {
       Effect.forkIn(watcherScope),
       Effect.asVoid,
     );
+    if (Option.isSome(luaConfig)) {
+      yield* Stream.runForEach(luaConfig.value.changes, () => revalidateAndEmitSafely).pipe(
+        Effect.ignoreCause({ log: true }),
+        Effect.forkIn(watcherScope),
+        Effect.asVoid,
+      );
+    }
   });
 
   const start = Effect.gen(function* () {

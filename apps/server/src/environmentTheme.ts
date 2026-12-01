@@ -39,6 +39,7 @@ import * as Stream from "effect/Stream";
 import { lock } from "proper-lockfile";
 
 import * as ServerConfig from "./config.ts";
+import * as LuaConfig from "./luaConfig.ts";
 import * as ServerSettings from "./serverSettings.ts";
 import { watchDirectoryPath } from "./watchDirectoryReplacements.ts";
 
@@ -340,8 +341,24 @@ export const readPublishedThemes = Effect.fn(function* (
   return themes;
 });
 
+/** Themes from init.lua join the published ones; on a shared id the init.lua theme wins. */
+function withLuaThemes(
+  published: ReadonlyArray<EnvironmentTheme>,
+  luaConfig: Option.Option<LuaConfig.LuaConfig["Service"]>,
+): ReadonlyArray<EnvironmentTheme> {
+  if (Option.isNone(luaConfig)) return published;
+  const luaThemes = luaConfig.value.currentUnsafe().snapshot?.decoded.themes;
+  if (luaThemes === undefined) return published;
+  const ids = new Set(Object.keys(luaThemes));
+  return [
+    ...published.filter((theme) => !ids.has(theme.id)),
+    ...Object.entries(luaThemes).map(([id, file]) => ({ id, ...file })),
+  ];
+}
+
 const make = Effect.gen(function* () {
   const { environmentThemesDir } = yield* ServerConfig.ServerConfig;
+  const luaConfig = yield* Effect.serviceOption(LuaConfig.LuaConfig);
   const fs = yield* FileSystem.FileSystem;
   const settings = yield* ServerSettings.ServerSettingsService;
   // Sequence numbers let subscribers drop queued events older than their initial snapshot.
@@ -355,10 +372,12 @@ const make = Effect.gen(function* () {
 
   const refresh = refreshSemaphore.withPermits(1)(
     Effect.gen(function* () {
-      const themes = yield* readPublishedThemes(
-        environmentThemesDir,
-        Ref.set(pathMissing, true),
-      ).pipe(Effect.provideService(FileSystem.FileSystem, fs));
+      const themes = withLuaThemes(
+        yield* readPublishedThemes(environmentThemesDir, Ref.set(pathMissing, true)).pipe(
+          Effect.provideService(FileSystem.FileSystem, fs),
+        ),
+        luaConfig,
+      );
       // Compare the whole value so new fields cannot silently miss republishes.
       const [changed, next] = yield* Ref.modify(
         published,
@@ -405,6 +424,11 @@ const make = Effect.gen(function* () {
   );
 
   yield* refresh;
+  if (Option.isSome(luaConfig)) {
+    yield* Stream.runForEach(luaConfig.value.changes, () =>
+      refresh.pipe(Effect.ignoreCause({ log: true })),
+    ).pipe(Effect.ignoreCause({ log: true }), Effect.forkIn(watcherScope), Effect.asVoid);
+  }
   yield* Stream.runForEach(watchEvents, () => refresh.pipe(Effect.ignoreCause({ log: true }))).pipe(
     Effect.ignoreCause({ log: true }),
     Effect.forkIn(watcherScope),
