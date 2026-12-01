@@ -5,6 +5,7 @@ import * as NodePath from "node:path";
 import { brandConfigDirectory, BRAND_ENV_PREFIX, INTERNAL_ENV_PREFIX } from "@t3tools/brand";
 
 import type { ZerobitHostInfo } from "./hostApi.ts";
+import { SECRET_KEY_PATTERN } from "./redact.ts";
 import { isLuaJsonTable, type LuaJson } from "./luaJson.ts";
 import { isLuaEvaluationError, type LuaEvaluator, wasmoonEvaluator } from "./runtime.ts";
 import {
@@ -99,14 +100,12 @@ export const luaConfigExists = (location: LuaConfigLocation) => {
   }
 };
 
-const SECRET_KEY = /(?:api[_-]?key|token|secret|password|passphrase)$/i;
-
 function findInlineSecrets(value: unknown, path: ConfigPath, out: ConfigPath[]) {
   if (Array.isArray(value)) {
     value.forEach((item, index) => findInlineSecrets(item, [...path, index], out));
   } else if (value !== null && typeof value === "object") {
     for (const [key, entry] of Object.entries(value)) {
-      if (typeof entry === "string" && entry.length > 0 && SECRET_KEY.test(key)) {
+      if (typeof entry === "string" && entry.length > 0 && SECRET_KEY_PATTERN.test(key)) {
         out.push([...path, key]);
       } else {
         findInlineSecrets(entry, [...path, key], out);

@@ -7,6 +7,7 @@ export * from "./luaSerializer.ts";
 export * from "./lualsGenerator.ts";
 export * from "./migrate.ts";
 export * from "./overrides.ts";
+export * from "./redact.ts";
 export * from "./runtime.ts";
 export * from "./schemaBridge.ts";
 export * from "./sections.ts";

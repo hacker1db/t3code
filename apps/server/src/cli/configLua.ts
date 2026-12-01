@@ -11,6 +11,7 @@ import {
   type ConfigSectionName,
   currentHostInfo,
   formatDiagnostic,
+  isSecretPath,
   generateLuaLsStubs,
   loadLuaConfig,
   LuaConfigController,
@@ -18,6 +19,8 @@ import {
   type LuaConfigLocation,
   luaModule,
   planMigration,
+  REDACTED,
+  redactSecrets,
   resolveConfigLocation,
   toLua,
   writeMigration,
@@ -55,24 +58,61 @@ const jsonFlag = Flag.Boolean("json").pipe(
 );
 const envHome = Config.String("T3CODE_HOME").pipe(Config.option);
 
-const SECRET_KEY = /(?:api[_-]?key|token|secret|password|passphrase)$/i;
+const toJson = (value: unknown): string => JSON.stringify(value, null, 2);
 
-function redact(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(redact);
-  if (value !== null && typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [
-        key,
-        typeof entry === "string" && entry.length > 0 && SECRET_KEY.test(key)
-          ? "<redacted>"
-          : redact(entry),
-      ]),
-    );
-  }
-  return value;
+/** A diagnostic as printed: the issue text can quote the value, so a secret path hides it. */
+export function printableDiagnostic(diagnostic: LuaConfigDiagnostic): LuaConfigDiagnostic {
+  return diagnostic.path !== undefined && isSecretPath(diagnostic.path)
+    ? { ...diagnostic, message: "invalid value (not shown: it looks like a secret)" }
+    : diagnostic;
 }
 
-const toJson = (value: unknown): string => JSON.stringify(value, null, 2);
+export function renderDump(value: unknown, json: boolean): string {
+  const redacted = redactSecrets(value);
+  return json ? toJson(redacted) : luaModule(redacted).trimEnd();
+}
+
+export interface OverrideDiffRow {
+  readonly path: string;
+  readonly init: unknown;
+  readonly override: unknown;
+}
+
+export function renderDiff(rows: ReadonlyArray<OverrideDiffRow>, json: boolean): string {
+  const safe = rows.map((row) => {
+    const key = row.path.split(".").at(-1);
+    return {
+      path: row.path,
+      init: redactSecrets(row.init, key),
+      override: redactSecrets(row.override, key),
+    };
+  });
+  if (json) return toJson(safe);
+  if (safe.length === 0) return "No app overrides; init.lua is in effect as written.";
+  return safe
+    .map(
+      (row) =>
+        `${row.path}\n  init.lua:  ${toLua(row.init, "  ")}\n  overrides: ${toLua(row.override, "  ")}`,
+    )
+    .join("\n");
+}
+
+/** The promoted module; `redacted` for printing, plain for the file --to writes. */
+export function renderPromotion(entries: Readonly<Record<string, unknown>>, redacted: boolean) {
+  const sections = applyOverrides({ sections: {}, locks: [] }, entries).sections;
+  return luaModule(redacted ? redactSecrets(sections) : sections, [
+    "Promoted from overrides.lua; merge with zerobit.merge(config, require(...)).",
+  ]);
+}
+
+/** Generated Lua as printed by `migrate`: string values under secret-looking keys are hidden. */
+export function redactLuaSource(source: string): string {
+  return source.replace(
+    /^(\s*)(\[?"?([A-Za-z_][\w-]*)"?\]?)(\s*=\s*)"(?:[^"\\]|\\.)+"/gm,
+    (line, indent: string, key: string, name: string, equals: string) =>
+      isSecretPath(name) ? `${indent}${key}${equals}"${REDACTED}"` : line,
+  );
+}
 
 function describePath(path: string): string {
   try {
@@ -127,7 +167,8 @@ const resolveContext = Effect.fn("configLua.resolveContext")(function* (input: {
 const printDiagnostics = (diagnostics: ReadonlyArray<LuaConfigDiagnostic>) =>
   Effect.forEach(
     diagnostics,
-    (diagnostic) => Console.log(`${diagnostic.severity}: ${formatDiagnostic(diagnostic)}`),
+    (diagnostic) =>
+      Console.log(`${diagnostic.severity}: ${formatDiagnostic(printableDiagnostic(diagnostic))}`),
     { discard: true },
   );
 
@@ -174,7 +215,7 @@ const checkCommand = Command.make("check", {
           toJson({
             status: state.status,
             entry: context.location.entryFile,
-            diagnostics: state.diagnostics,
+            diagnostics: state.diagnostics.map(printableDiagnostic),
           }),
         );
       } else if (state.status === "absent") {
@@ -275,10 +316,9 @@ const dumpCommand = Command.make("dump", viewFlags).pipe(
           ? state.snapshot.sections
           : (state.effective?.sections ?? state.snapshot.sections);
       const section = Option.getOrUndefined(flags.section);
-      const value = redact(
-        section === undefined ? sections : (sections[section as ConfigSectionName] ?? null),
-      );
-      yield* Console.log(flags.json ? toJson(value) : luaModule(value).trimEnd());
+      const value =
+        section === undefined ? sections : (sections[section as ConfigSectionName] ?? null);
+      yield* Console.log(renderDump(value, flags.json));
     }),
   ),
 );
@@ -301,19 +341,7 @@ const diffCommand = Command.make("diff", { ...commonFlags, json: jsonFlag }).pip
               : undefined;
         return { path, init: initValue ?? null, override: value };
       });
-      if (flags.json) {
-        yield* Console.log(toJson(rows));
-        return;
-      }
-      if (rows.length === 0) {
-        yield* Console.log("No app overrides; init.lua is in effect as written.");
-        return;
-      }
-      for (const row of rows) {
-        yield* Console.log(
-          `${row.path}\n  init.lua:  ${toLua(row.init, "  ")}\n  overrides: ${toLua(row.override, "  ")}`,
-        );
-      }
+      yield* Console.log(renderDiff(rows, flags.json));
     }),
   ),
 );
@@ -345,14 +373,11 @@ const promoteCommand = Command.make("promote", {
           ([path]) => Option.isNone(wanted) || wanted.value.includes(path),
         ),
       );
-      const promoted = applyOverrides({ sections: {}, locks: [] }, entries).sections;
-      const source = luaModule(promoted, [
-        "Promoted from overrides.lua; merge with zerobit.merge(config, require(...)).",
-      ]);
       if (Option.isNone(flags.to) || flags.dryRun) {
-        yield* Console.log(source.trimEnd());
+        yield* Console.log(renderPromotion(entries, true).trimEnd());
         return;
       }
+      const source = renderPromotion(entries, false);
       const target = NodePath.resolve(context.location.configDir, flags.to.value);
       if (NodePath.relative(context.location.configDir, target).startsWith("..")) {
         return yield* new LuaConfigCheckError({
@@ -508,7 +533,7 @@ const migrateCommand = Command.make("migrate", {
       if (!flags.write) {
         yield* Console.log(`\nPlan for ${outDir} (pass --write to write):`);
         for (const file of plan.files) {
-          yield* Console.log(`\n--- ${file.path}\n${file.contents.trimEnd()}`);
+          yield* Console.log(`\n--- ${file.path}\n${redactLuaSource(file.contents).trimEnd()}`);
         }
         return;
       }
