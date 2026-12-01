@@ -104,6 +104,53 @@ Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybin
 - **iPad**: `Cmd+1`–`Cmd+9` open the first nine visible threads; `Cmd+K` opens the command palette (prefix with `>` for actions only); `Cmd+Shift+H` cycles host on a new thread. `Return` sends (`Shift+Return` for newline; `Cmd+Return` for opposite follow-up). Change Return behavior in **Settings → Keyboard**.
 - **Android**: Same composer Return behavior using `Ctrl` instead of `Cmd`. The on-screen keyboard's Return always inserts a newline.
 
+## Vim mode
+
+Enable **Settings → Chat → Vim mode** (`composerVimMode`) for Neovim-style modal editing in the composer, viewer navigation, output scrolling, and directional pane jumps. Turning Vim mode off restores all default non-Vim behavior.
+
+### Composer
+
+- `Esc` switches from `INSERT` to `NORMAL` mode; a lone `Esc` in `NORMAL` mode passes to the app.
+- Standard motions, operators, visual (`v` / `V`), yank/paste (`y` / `p`), and undo/redo (`u` / `Ctrl+r`).
+
+### File and diff viewers
+
+Click or focus a file or diff viewer to enter `VIEW` mode:
+
+- `j` / `k` (or `Ctrl+e` / `Ctrl+y`): move down or up by line (counts supported)
+- `h` / `l`: scroll horizontally when content overflows
+- `Ctrl+d` / `Ctrl+u`: half-page down or up; `Ctrl+f` / `Ctrl+b`: page down or up
+- `gg` / `G`: top or bottom; `zz`: center the current line
+- `/` / `?`, `n` / `N`: search forward or backward and step through matches
+- `]c` / `[c`: next or previous diff hunk; `v` / `V` / `y` / `yy`: visual select and yank; `gf`: open path in editor
+- `Esc`: clears `VISUAL` selection, search highlight, or a pending command; in plain `VIEW` mode, `Esc` is inert and does not close the viewer
+- `q` (in `VIEW` mode) or `mod+w` (`rightPanel.close`): closes the viewer
+
+### Chat / output pane
+
+Click or focus the chat output pane to enter `VIEW` mode:
+
+- `j` / `k`: scroll by line; `h` / `l`: scroll overflowing code blocks horizontally
+- `Ctrl+d` / `Ctrl+u`: half-page scroll; `Ctrl+f` / `Ctrl+b`: full-page scroll
+- `gg` / `G`: jump to top or bottom of the thread
+
+### Directional pane jumps
+
+Move focus between visible regions (sidebar, chat output, composer, right panel / file viewer / file explorer, and terminal) using their on-screen geometry:
+
+| Shortcut | Command                | Action           |
+| -------- | ---------------------- | ---------------- |
+| `ctrl+h` | `workspace.focusLeft`  | Focus pane left  |
+| `ctrl+j` | `workspace.focusDown`  | Focus pane down  |
+| `ctrl+k` | `workspace.focusUp`    | Focus pane up    |
+| `ctrl+l` | `workspace.focusRight` | Focus pane right |
+
+These commands are remappable or unassignable in **Settings → Keybindings**. Pass-through rules:
+
+- **Composer**: active in `NORMAL` mode; passes through in `INSERT` mode (keeping `Ctrl+h` as backspace on macOS).
+- **Embedded terminals**: always passes through to the terminal.
+- **Other text inputs**: always passes through.
+
 ## Edit the configuration file
 
 Keybindings are stored on the environment's machine at `~/.t3/userdata/keybindings.json` as a JSON array:
@@ -125,7 +172,7 @@ Join modifiers and keys with `+` (`mod`, `cmd`/`meta`, `ctrl`/`control`, `alt`/`
 
 ### When conditions
 
-Available context keys: `terminalFocus`, `terminalOpen`, `previewFocus`, `previewOpen`, `rightPanelOpen`, `modelPickerOpen`, `usagePageOpen`, `composerFocus`, `draftThreadRoute`, `turnRunning`, `composerEmpty`, `editableFocus`, `timelineKeys`, `isWeb`, `isDesktop`, `isMac`. `timelineKeys` is true when plain keys can [scroll the thread](#move-through-a-thread); `isMac` is true on macOS and iPadOS. Unknown keys evaluate to `false`.
+Available context keys: `terminalFocus`, `terminalOpen`, `previewFocus`, `previewOpen`, `rightPanelOpen`, `modelPickerOpen`, `usagePageOpen`, `composerFocus`, `draftThreadRoute`, `turnRunning`, `composerEmpty`, `editableFocus`, `timelineKeys`, `vimMode`, `composerVimNormal`, `isWeb`, `isDesktop`, `isMac`. `timelineKeys` is true when plain keys can [scroll the thread](#move-through-a-thread); `vimMode` is true when **Vim mode** is enabled; `composerVimNormal` is true while the composer is in Vim `NORMAL` mode; `isMac` is true on macOS and iPadOS. Unknown keys evaluate to `false`.
 
 Combine with `!`, `&&`, `||`, and parentheses:
 

@@ -12,6 +12,7 @@ import { useLocation, useRouter, type AnyRouter } from "@tanstack/react-router";
 
 import {
   moveWorkspaceFocus,
+  moveWorkspaceFocusDirection,
   REVEAL_SIDEBAR_ACTION,
   workspaceAreaProps,
 } from "../lib/workspaceFocus";
@@ -27,9 +28,11 @@ import {
   isRichTextBoldShortcut,
   isSidebarToggleShortcut,
   resolveShortcutCommand,
+  resolveWorkspaceDirectionShortcutCommand,
   shortcutLabelForCommand,
+  type WorkspaceDirectionCommand,
 } from "../keybindings";
-import { isEditableFocused } from "../lib/editableFocus";
+import { isComposerVimNormalFocused, isEditableFocused } from "../lib/editableFocus";
 import { isPreviewFocused } from "../lib/previewFocus";
 import { isTerminalFocused } from "../lib/terminalFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
@@ -37,7 +40,8 @@ import { selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { cn, isMacPlatform } from "../lib/utils";
 import { primaryServerKeybindingsAtom } from "../state/server";
-import { useEnvironmentIdentificationMode } from "../hooks/useSettings";
+import { getClientSettings, useEnvironmentIdentificationMode } from "../hooks/useSettings";
+import type { PaneDirection } from "../vim/paneNavigation";
 import {
   PanelAnimationSuppressionProvider,
   usePanelAnimationSettings,
@@ -177,6 +181,13 @@ export function registerNavigationHistoryCommands(router: AnyRouter): () => void
   );
 }
 
+const WORKSPACE_DIRECTION_BY_COMMAND: Record<WorkspaceDirectionCommand, PaneDirection> = {
+  "workspace.focusLeft": "left",
+  "workspace.focusDown": "down",
+  "workspace.focusUp": "up",
+  "workspace.focusRight": "right",
+};
+
 // Capture phase, so F6 also leaves widgets that swallow keys, such as the terminal.
 function registerWorkspaceFocusCommands(router: AnyRouter): () => void {
   const move = (direction: 1 | -1) => (event: KeyboardEvent) => {
@@ -193,6 +204,31 @@ function registerWorkspaceFocusCommands(router: AnyRouter): () => void {
         capture: true,
         when: (event) => !isKeybindingCaptureTarget(event),
         context: () => readRoutePanelsOpen(router),
+        // Ctrl+h/j/k/l pane jumps resolve here rather than as plain commands so they win over
+        // older defaults that startup backfill leaves after them in keybindings.json.
+        onKeyDown: (event) => {
+          if (event.isComposing || isCommandPaletteOpen()) return false;
+          const command = resolveWorkspaceDirectionShortcutCommand(
+            event,
+            appAtomRegistry.get(primaryServerKeybindingsAtom),
+            {
+              context: {
+                terminalFocus: isTerminalFocused(),
+                previewFocus: isPreviewFocused(),
+                editableFocus: isEditableFocused(event.target),
+                composerVimNormal: isComposerVimNormalFocused(event.target),
+                vimMode: getClientSettings().composerVimMode,
+                modelPickerOpen: isModelPickerOpen(),
+                ...readRoutePanelsOpen(router),
+              },
+            },
+          );
+          if (command === null) return false;
+          event.preventDefault();
+          event.stopPropagation();
+          moveWorkspaceFocusDirection(WORKSPACE_DIRECTION_BY_COMMAND[command]);
+          return true;
+        },
       },
     ),
     // A focused desktop browser forwards the keys; its renderer focus is stale.

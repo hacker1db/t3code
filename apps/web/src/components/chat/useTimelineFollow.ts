@@ -570,6 +570,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     onComposerPageScrollKeyDownStable,
     onComposerPageScrollKeyUpStable,
     onComposerPageScrollReleaseStable,
+    onKeyboardScrollStartStable: handleKeyboardScrollStart,
     scrollTimelineByKeyboard,
     scrollToStart,
     scrollToEnd,

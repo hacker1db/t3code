@@ -9,18 +9,27 @@ import { m } from "~/i18n/messages";
 import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "~/components/chat/composerFocusRedirect";
 import {
   type VimViewerCommand,
+  type VimViewerMode,
   findChangeBlock,
   findPathToken,
   parseVimViewerKeys,
 } from "./vimViewerKeys";
 
 export interface VimViewerScopeHandlers {
-  /** Closes the viewer (q, or Esc with nothing to cancel); absent when it cannot close. */
+  /** `"viewer"` (default) supports cursor/visual/search/gf/q-close; `"output"` scrolls the chat pane. */
+  readonly mode?: VimViewerMode | undefined;
+  /** Closes the viewer on `q` in normal/view mode; absent when it cannot close. */
   readonly onClose?: (() => void) | undefined;
   /** Opens a path (relative to the workspace, optionally `:line`) with the open-in-editor action. */
   readonly onOpenPath?: ((path: string) => void) | undefined;
   /** The file this viewer shows, for gf on a line with no path of its own. */
   readonly currentPath?: string | null | undefined;
+  /** Notifies an output timeline before scrolling so live-follow releases on scroll up. */
+  readonly onScrollStart?: ((direction: 1 | -1) => void) | undefined;
+  /** Overrides `gg` top jump when the scroller is virtualized. */
+  readonly onScrollToTop?: (() => void) | undefined;
+  /** Overrides `G` bottom jump when the scroller is virtualized. */
+  readonly onScrollToBottom?: (() => void) | undefined;
 }
 
 const VIEWER_ATTRIBUTE = "data-vim-viewer";
@@ -29,6 +38,10 @@ const HIGHLIGHT_CURRENT = "vim-viewer-search-current";
 const HIGHLIGHT_STYLE = `::highlight(${HIGHLIGHT}){background-color:color-mix(in srgb,#facc15 45%,transparent)}::highlight(${HIGHLIGHT_CURRENT}){background-color:#f97316;color:#fff}`;
 const MARKDOWN_LINE_SELECTOR =
   "p,li,h1,h2,h3,h4,h5,h6,blockquote,dt,dd,tr,pre .line,pre:not(:has(.line)),figcaption";
+const OUTPUT_LINE_SCROLL_PX = 32;
+const HORIZONTAL_SCROLL_PX = 48;
+const HOST_CONTAINER_SELECTOR =
+  '[data-slot="dialog-popup"],[data-slot="sheet-popup"],[data-workspace-area="panel"],[data-workspace-area="conversation"],[data-vim-pane="file-viewer"]';
 
 const WIDGET_ROLE_SELECTOR =
   '[role="tree"],[role="treeitem"],[role="listbox"],[role="option"],[role="menu"],[role="menuitem"],[role="grid"],[role="combobox"]';
@@ -38,6 +51,7 @@ const scopes = new Map<Element, VimViewerScopeHandlers>();
 interface Active {
   readonly scope: Element;
   scroller: HTMLElement | null;
+  hScroller: HTMLElement | null;
   /** Cursor line top in scroller content coordinates. */
   cursorTop: number | null;
   visual: { readonly linewise: boolean; anchorTop: number } | null;
@@ -78,10 +92,46 @@ function findScope(node: Node | null): Element | null {
   return null;
 }
 
+function scopeMode(scope: Element): VimViewerMode {
+  return scopes.get(scope)?.mode ?? "viewer";
+}
+
+function isScopeVisible(scope: Element): boolean {
+  if (!scope.isConnected) return false;
+  if (scope.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
+  return firstBox(scope) !== null;
+}
+
+function findHostedScope(element: Element): Element | null {
+  if (!element.matches(HOST_CONTAINER_SELECTOR)) return null;
+  for (const scope of scopes.keys()) {
+    if (element.contains(scope) && isScopeVisible(scope)) return scope;
+  }
+  return null;
+}
+
+/**
+ * Whether Vim mode owns Escape because a file or diff viewer (inside `container`, when given)
+ * has the keyboard, so the hosting sheet or dialog must not close on Esc.
+ */
+export function shouldVimViewerBlockEscape(container?: Element | null): boolean {
+  if (!getClientSettings().composerVimMode || !active) return false;
+  if (!active.scope.isConnected || scopeMode(active.scope) !== "viewer") return false;
+  return !container || container.contains(active.scope);
+}
+
+function isOverflowScrollable(overflow: string): boolean {
+  return overflow === "auto" || overflow === "scroll" || overflow === "overlay";
+}
+
 function isScrollable(element: HTMLElement): boolean {
   if (element.scrollHeight <= element.clientHeight + 1) return false;
-  const overflow = getComputedStyle(element).overflowY;
-  return overflow === "auto" || overflow === "scroll" || overflow === "overlay";
+  return isOverflowScrollable(getComputedStyle(element).overflowY);
+}
+
+function isHorizontallyScrollable(element: HTMLElement): boolean {
+  if (element.scrollWidth <= element.clientWidth + 1) return false;
+  return isOverflowScrollable(getComputedStyle(element).overflowX);
 }
 
 /** Every element below `root`, entering open shadow roots. */
@@ -100,9 +150,57 @@ function findScroller(scope: Element, from: Node | null): HTMLElement | null {
     if (current instanceof HTMLElement && isScrollable(current)) return current;
   }
   let best: HTMLElement | null = null;
+  let fallback: HTMLElement | null = null;
   for (const element of deepElements(scope)) {
     if (isScrollable(element) && (!best || element.clientHeight > best.clientHeight))
       best = element;
+    if (
+      !best &&
+      isOverflowScrollable(getComputedStyle(element).overflowY) &&
+      (!fallback || element.clientHeight > fallback.clientHeight)
+    ) {
+      fallback = element;
+    }
+  }
+  return best ?? fallback;
+}
+
+function findHorizontalAncestor(scope: Element, from: Node | null): HTMLElement | null {
+  for (let current = from; current && current !== scope; current = composedParent(current)) {
+    if (current instanceof HTMLElement && isHorizontallyScrollable(current)) return current;
+  }
+  return null;
+}
+
+function findHorizontalScroller(state: Active): HTMLElement | null {
+  const viewport = state.scroller?.getBoundingClientRect() ?? null;
+  const intersectsViewport = (element: HTMLElement) => {
+    const rect = element.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    if (!viewport) return true;
+    return rect.bottom > viewport.top && rect.top < viewport.bottom;
+  };
+  if (
+    state.hScroller &&
+    state.hScroller.isConnected &&
+    state.scope.contains(state.hScroller) &&
+    isHorizontallyScrollable(state.hScroller) &&
+    intersectsViewport(state.hScroller)
+  ) {
+    return state.hScroller;
+  }
+  if (state.scroller && isHorizontallyScrollable(state.scroller)) return state.scroller;
+  const viewportMid = viewport ? (viewport.top + viewport.bottom) / 2 : 0;
+  let best: HTMLElement | null = null;
+  let bestDistance = Infinity;
+  for (const element of deepElements(state.scope)) {
+    if (!isHorizontallyScrollable(element) || !intersectsViewport(element)) continue;
+    const rect = element.getBoundingClientRect();
+    const distance = viewport ? Math.abs((rect.top + rect.bottom) / 2 - viewportMid) : 0;
+    if (distance < bestDistance) {
+      best = element;
+      bestDistance = distance;
+    }
   }
   return best;
 }
@@ -110,11 +208,25 @@ function findScroller(scope: Element, from: Node | null): HTMLElement | null {
 function activate(scope: Element, from: Node | null): void {
   if (active?.scope !== scope) {
     deactivate();
-    active = { scope, scroller: null, cursorTop: null, visual: null, pending: [], search: null };
+    active = {
+      scope,
+      scroller: null,
+      hScroller: null,
+      cursorTop: null,
+      visual: null,
+      pending: [],
+      search: null,
+    };
   }
-  active.scroller = findScroller(scope, from);
-  const line = from ? lineContaining(from) : null;
-  if (line && active.scroller) active.cursorTop = contentTop(active.scroller, line);
+  // Only a node inside the scope says where to start; a hosting pane container does not. The
+  // output pane always scrolls its main timeline, never a nested code block.
+  const inside = from && findScope(from) === scope ? from : null;
+  active.scroller = findScroller(scope, scopeMode(scope) === "output" ? null : inside);
+  active.hScroller = findHorizontalAncestor(scope, inside);
+  if (scopeMode(scope) === "viewer") {
+    const line = from ? lineContaining(from) : null;
+    if (line && active.scroller) active.cursorTop = contentTop(active.scroller, line);
+  }
   render();
 }
 
@@ -210,6 +322,7 @@ function ensureChrome(): void {
   if (!label) {
     label = document.createElement("div");
     label.setAttribute("aria-hidden", "true");
+    label.setAttribute("data-testid", "vim-viewer-mode");
     label.className =
       "pointer-events-none fixed z-40 rounded-sm bg-accent px-1 font-mono text-3xs leading-4 font-medium tracking-wide text-accent-foreground";
     document.body.append(label);
@@ -231,6 +344,12 @@ function render(): void {
   scroller?.addEventListener("scroll", render, { passive: true });
   label.textContent = state.visual ? (state.visual.linewise ? "V-LINE" : "VISUAL") : "VIEW";
   label.style.left = `${box.right - label.offsetWidth - 6}px`;
+  if (scopeMode(state.scope) === "output") {
+    // The composer overlays the bottom of the chat, and the output pane has no line cursor.
+    label.style.top = `${box.top + 6}px`;
+    overlay.style.display = "none";
+    return;
+  }
   label.style.top = `${box.bottom - label.offsetHeight - 6}px`;
   const lines = viewerLines(state.scope);
   const index = cursorIndex(state, lines);
@@ -388,7 +507,11 @@ function openSearch(state: Active, backward: boolean): void {
   input.style.left = `${box.left + 8}px`;
   input.style.width = `${Math.max(160, Math.min(360, box.width - 16))}px`;
   input.style.top = `${box.bottom - 36}px`;
+  let finished = false;
   const finish = (accept: boolean) => {
+    // Removing the focused input fires blur, which would finish a second time.
+    if (finished) return;
+    finished = true;
     input.remove();
     if (searchBox === input) searchBox = null;
     if (accept && active === state) {
@@ -446,7 +569,56 @@ function openPath(state: Active, line: HTMLElement | undefined): void {
   }
 }
 
+function scrollHorizontally(state: Active, delta: number): void {
+  const target = findHorizontalScroller(state);
+  if (!target) return;
+  state.hScroller = target;
+  target.scrollLeft += delta * HORIZONTAL_SCROLL_PX;
+}
+
+/** The chat output pane scrolls by pixels; it has no line cursor, selection or search. */
+function runOutput(state: Active, command: VimViewerCommand): boolean {
+  const handlers = scopes.get(state.scope);
+  const scroller = state.scroller;
+  switch (command.type) {
+    case "line":
+    case "half-page":
+    case "page": {
+      if (!scroller) return true;
+      const amount =
+        command.type === "line"
+          ? command.delta * OUTPUT_LINE_SCROLL_PX
+          : (command.type === "page" ? scroller.clientHeight : scroller.clientHeight / 2) *
+            command.direction;
+      if (amount === 0) return true;
+      // Lets a live-following timeline release before it is scrolled up.
+      handlers?.onScrollStart?.(amount > 0 ? 1 : -1);
+      scroller.scrollTop += amount;
+      return true;
+    }
+    case "top":
+      handlers?.onScrollStart?.(-1);
+      if (handlers?.onScrollToTop) handlers.onScrollToTop();
+      else if (scroller) scroller.scrollTop = 0;
+      return true;
+    case "bottom":
+      if (handlers?.onScrollToBottom) handlers.onScrollToBottom();
+      else if (scroller) scroller.scrollTop = scroller.scrollHeight;
+      return true;
+    case "horizontal":
+      scrollHorizontally(state, command.delta);
+      return true;
+    default:
+      // Esc and viewer-only commands belong to the app here.
+      return false;
+  }
+}
+
 function run(state: Active, command: VimViewerCommand, count: number): boolean {
+  // Thread switches and virtualized remounts can replace the scroller.
+  if (state.scroller && !state.scroller.isConnected)
+    state.scroller = findScroller(state.scope, null);
+  if (scopeMode(state.scope) === "output") return runOutput(state, command);
   const scroller = state.scroller;
   const lines = viewerLines(state.scope);
   const index = cursorIndex(state, lines);
@@ -548,20 +720,20 @@ function run(state: Active, command: VimViewerCommand, count: number): boolean {
     case "open-file":
       openPath(state, lines[index]);
       return true;
-    case "close":
-    case "escape": {
-      if (command.type === "escape") {
-        if (state.visual) {
-          state.visual = null;
-          return true;
-        }
-        if (state.search) {
-          state.search = null;
-          CSS.highlights?.delete(HIGHLIGHT);
-          CSS.highlights?.delete(HIGHLIGHT_CURRENT);
-          return true;
-        }
+    case "horizontal":
+      scrollHorizontally(state, command.delta);
+      return true;
+    case "escape":
+      // Esc only cancels (visual, search); in plain VIEW it stays inert so it never closes the
+      // viewer or the sheet hosting it. A pending command was already cleared by the parser.
+      if (state.visual) state.visual = null;
+      else if (state.search) {
+        state.search = null;
+        CSS.highlights?.delete(HIGHLIGHT);
+        CSS.highlights?.delete(HIGHLIGHT_CURRENT);
       }
+      return true;
+    case "close": {
       const onClose = scopes.get(state.scope)?.onClose;
       if (!onClose) return false;
       deactivate();
@@ -627,7 +799,7 @@ function onKeyDown(event: KeyboardEvent): void {
   const key = keyName(event);
   if (key === null) return;
   const keys = [...state.pending, key];
-  const parsed = parseVimViewerKeys(keys, state.visual !== null);
+  const parsed = parseVimViewerKeys(keys, state.visual !== null, scopeMode(state.scope));
   if (parsed.status === "invalid") {
     // An unknown first key belongs to the app; a broken sequence is swallowed.
     state.pending = [];
@@ -658,7 +830,11 @@ function onPointerDown(event: PointerEvent): void {
 function onFocusIn(event: FocusEvent): void {
   if (event.target === searchBox || !getClientSettings().composerVimMode) return;
   const target = event.composedPath()[0];
-  const scope = target instanceof Node ? findScope(target) : null;
+  // Pane jumps and F6 focus a pane container that holds the scope rather than sits inside it.
+  const scope =
+    target instanceof Node
+      ? (findScope(target) ?? (target instanceof Element ? findHostedScope(target) : null))
+      : null;
   if (scope) {
     if (active?.scope !== scope) activate(scope, target as Node);
   } else if (active && target instanceof Element && target !== document.body) {

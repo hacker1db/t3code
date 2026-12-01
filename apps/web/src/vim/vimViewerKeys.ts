@@ -5,6 +5,7 @@
 
 export type VimViewerCommand =
   | { readonly type: "line"; readonly delta: number }
+  | { readonly type: "horizontal"; readonly delta: number }
   | { readonly type: "half-page"; readonly direction: 1 | -1 }
   | { readonly type: "page"; readonly direction: 1 | -1 }
   | { readonly type: "top" }
@@ -20,13 +21,19 @@ export type VimViewerCommand =
   | { readonly type: "close" }
   | { readonly type: "escape" };
 
+export type VimViewerMode = "viewer" | "output";
+
 export type VimViewerParse =
   | { readonly status: "incomplete" }
   | { readonly status: "invalid" }
   | { readonly status: "ok"; readonly command: VimViewerCommand };
 
 /** Keys are single characters, `<Esc>`, or `<C-x>` for Ctrl+x. */
-export function parseVimViewerKeys(keys: ReadonlyArray<string>, visual: boolean): VimViewerParse {
+export function parseVimViewerKeys(
+  keys: ReadonlyArray<string>,
+  visual: boolean,
+  mode: VimViewerMode = "viewer",
+): VimViewerParse {
   let index = 0;
   let digits = "";
   while (
@@ -49,6 +56,10 @@ export function parseVimViewerKeys(keys: ReadonlyArray<string>, visual: boolean)
     case "k":
     case "<C-y>":
       return ok({ type: "line", delta: -count });
+    case "h":
+      return ok({ type: "horizontal", delta: -count });
+    case "l":
+      return ok({ type: "horizontal", delta: count });
     case "<C-d>":
       return ok({ type: "half-page", direction: 1 });
     case "<C-u>":
@@ -59,36 +70,39 @@ export function parseVimViewerKeys(keys: ReadonlyArray<string>, visual: boolean)
       return ok({ type: "page", direction: -1 });
     case "G":
       return ok({ type: "bottom" });
-    case "/":
-      return ok({ type: "search", backward: false });
-    case "?":
-      return ok({ type: "search", backward: true });
-    case "n":
-      return ok({ type: "next-match", reverse: false });
-    case "N":
-      return ok({ type: "next-match", reverse: true });
-    case "v":
-      return ok({ type: "visual", linewise: false });
-    case "V":
-      return ok({ type: "visual", linewise: true });
-    case "q":
-      return ok({ type: "close" });
     case "<Esc>":
       return ok({ type: "escape" });
-    case "y":
-      if (visual) return ok({ type: "yank" });
-      if (second === undefined) return { status: "incomplete" };
-      return second === "y" ? ok({ type: "yank-line", count }) : { status: "invalid" };
     case "g":
       if (second === undefined) return { status: "incomplete" };
       if (second === "g") return ok({ type: "top" });
-      if (second === "f") return ok({ type: "open-file" });
+      if (mode === "viewer" && second === "f") return ok({ type: "open-file" });
       return { status: "invalid" };
+    case "/":
+      return mode === "viewer" ? ok({ type: "search", backward: false }) : { status: "invalid" };
+    case "?":
+      return mode === "viewer" ? ok({ type: "search", backward: true }) : { status: "invalid" };
+    case "n":
+      return mode === "viewer" ? ok({ type: "next-match", reverse: false }) : { status: "invalid" };
+    case "N":
+      return mode === "viewer" ? ok({ type: "next-match", reverse: true }) : { status: "invalid" };
+    case "v":
+      return mode === "viewer" ? ok({ type: "visual", linewise: false }) : { status: "invalid" };
+    case "V":
+      return mode === "viewer" ? ok({ type: "visual", linewise: true }) : { status: "invalid" };
+    case "q":
+      return mode === "viewer" && !visual ? ok({ type: "close" }) : { status: "invalid" };
+    case "y":
+      if (mode !== "viewer") return { status: "invalid" };
+      if (visual) return ok({ type: "yank" });
+      if (second === undefined) return { status: "incomplete" };
+      return second === "y" ? ok({ type: "yank-line", count }) : { status: "invalid" };
     case "z":
+      if (mode !== "viewer") return { status: "invalid" };
       if (second === undefined) return { status: "incomplete" };
       return second === "z" ? ok({ type: "center" }) : { status: "invalid" };
     case "]":
     case "[":
+      if (mode !== "viewer") return { status: "invalid" };
       if (second === undefined) return { status: "incomplete" };
       return second === "c"
         ? ok({ type: "change", direction: key === "]" ? 1 : -1 })

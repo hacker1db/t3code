@@ -545,6 +545,10 @@ const USAGE_COMMAND_LABELS: Record<
 };
 
 const LATE_COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
+  "workspace.focusLeft": msg("Focus Pane Left"),
+  "workspace.focusDown": msg("Focus Pane Down"),
+  "workspace.focusUp": msg("Focus Pane Up"),
+  "workspace.focusRight": msg("Focus Pane Right"),
   "view.reopenClosed": msg("Reopen Closed Tab"),
   "plans.toggle": msg("Plans: Toggle Plans View"),
   "plans.open": msg("Plans: Open Plans Page"),

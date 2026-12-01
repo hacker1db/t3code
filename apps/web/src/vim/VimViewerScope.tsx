@@ -1,14 +1,16 @@
 import type { EditorId, EnvironmentId } from "@t3tools/contracts";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useOpenInPreferredEditor } from "~/editorPreferences";
+import type { VimViewerMode } from "./vimViewerKeys";
 import { registerVimViewerScope, updateVimViewerScope } from "./viewerVim";
 
 /**
- * Marks a read-only viewer for vim keys (see `viewerVim.ts`). It adds no box of its own
- * (`display: contents`), so the viewer's layout is unchanged.
+ * Marks a read-only viewer or output pane for vim keys (see `viewerVim.ts`). It adds no box of
+ * its own (`display: contents`), so layout is unchanged.
  */
 export function VimViewerScope(props: {
   readonly children: ReactNode;
+  readonly mode?: VimViewerMode | undefined;
   readonly onClose?: (() => void) | undefined;
   /** Enables gf through the open-in-editor action. */
   readonly editor?:
@@ -19,6 +21,9 @@ export function VimViewerScope(props: {
       }
     | undefined;
   readonly currentPath?: string | null | undefined;
+  readonly onScrollStart?: ((direction: 1 | -1) => void) | undefined;
+  readonly onScrollToTop?: (() => void) | undefined;
+  readonly onScrollToBottom?: (() => void) | undefined;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const openInPreferredEditor = useOpenInPreferredEditor(
@@ -28,8 +33,12 @@ export function VimViewerScope(props: {
   );
   const root = props.editor?.workspaceRoot;
   const handlers = {
+    mode: props.mode,
     onClose: props.onClose,
     currentPath: props.currentPath,
+    onScrollStart: props.onScrollStart,
+    onScrollToTop: props.onScrollToTop,
+    onScrollToBottom: props.onScrollToBottom,
     onOpenPath: props.editor
       ? (path: string) => {
           const absolute =
@@ -42,8 +51,8 @@ export function VimViewerScope(props: {
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
-    return registerVimViewerScope(element, {});
-  }, []);
+    return registerVimViewerScope(element, { mode: props.mode });
+  }, [props.mode]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the router's close and open callbacks current without re-registering the scope
   useEffect(() => {
     if (ref.current) updateVimViewerScope(ref.current, handlers);

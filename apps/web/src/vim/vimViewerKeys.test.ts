@@ -5,6 +5,8 @@ describe("vim viewer keys", () => {
   it.each([
     [["j"], { type: "line", delta: 1 }],
     [["3", "k"], { type: "line", delta: -3 }],
+    [["h"], { type: "horizontal", delta: -1 }],
+    [["2", "l"], { type: "horizontal", delta: 2 }],
     [["<C-d>"], { type: "half-page", direction: 1 }],
     [["<C-b>"], { type: "page", direction: -1 }],
     [["g", "g"], { type: "top" }],
@@ -18,8 +20,61 @@ describe("vim viewer keys", () => {
     [["2", "y", "y"], { type: "yank-line", count: 2 }],
     [["g", "f"], { type: "open-file" }],
     [["q"], { type: "close" }],
+    [["<Esc>"], { type: "escape" }],
   ])("%j", (keys, command) => {
     expect(parseVimViewerKeys(keys, false)).toEqual({ status: "ok", command });
+  });
+
+  it("only allows q to close outside visual mode", () => {
+    expect(parseVimViewerKeys(["q"], true).status).toBe("invalid");
+  });
+
+  it("parses output-pane scroll keys and rejects viewer-only commands", () => {
+    expect(parseVimViewerKeys(["j"], false, "output")).toEqual({
+      status: "ok",
+      command: { type: "line", delta: 1 },
+    });
+    expect(parseVimViewerKeys(["k"], false, "output")).toEqual({
+      status: "ok",
+      command: { type: "line", delta: -1 },
+    });
+    expect(parseVimViewerKeys(["h"], false, "output")).toEqual({
+      status: "ok",
+      command: { type: "horizontal", delta: -1 },
+    });
+    expect(parseVimViewerKeys(["l"], false, "output")).toEqual({
+      status: "ok",
+      command: { type: "horizontal", delta: 1 },
+    });
+    expect(parseVimViewerKeys(["<C-d>"], false, "output")).toEqual({
+      status: "ok",
+      command: { type: "half-page", direction: 1 },
+    });
+    expect(parseVimViewerKeys(["<C-u>"], false, "output")).toEqual({
+      status: "ok",
+      command: { type: "half-page", direction: -1 },
+    });
+    expect(parseVimViewerKeys(["<C-f>"], false, "output")).toEqual({
+      status: "ok",
+      command: { type: "page", direction: 1 },
+    });
+    expect(parseVimViewerKeys(["<C-b>"], false, "output")).toEqual({
+      status: "ok",
+      command: { type: "page", direction: -1 },
+    });
+    expect(parseVimViewerKeys(["g"], false, "output")).toEqual({ status: "incomplete" });
+    expect(parseVimViewerKeys(["g", "g"], false, "output")).toEqual({
+      status: "ok",
+      command: { type: "top" },
+    });
+    expect(parseVimViewerKeys(["G"], false, "output")).toEqual({
+      status: "ok",
+      command: { type: "bottom" },
+    });
+    for (const key of ["q", "v", "V", "/", "?", "y", "z", "a"]) {
+      expect(parseVimViewerKeys([key], false, "output").status).toBe("invalid");
+    }
+    expect(parseVimViewerKeys(["g", "f"], false, "output").status).toBe("invalid");
   });
 
   it("waits for the second key of a pair", () => {

@@ -2718,8 +2718,15 @@ code {
 
 /* A workspace area that takes F6 focus itself draws no ring around the region. workspaceFocus.ts
    names the destination with a brief label instead; controls keep their own :focus-visible ring. */
-[data-workspace-area]:focus-visible {
+[data-workspace-area]:focus-visible,
+[data-vim-pane]:focus-visible {
   outline: none;
+}
+
+/* Visible focus ring for Vim Ctrl-h/j/k/l directional pane jumps. */
+[data-vim-pane-focused="true"] {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 
 .workspace-focus-cue {

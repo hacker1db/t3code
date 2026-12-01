@@ -1770,6 +1770,8 @@ function FilePreviewPanelContent({
       ) : null}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
+          data-vim-pane={showExplorer && previewPath ? "file-viewer" : undefined}
+          aria-label={showExplorer && previewPath ? gt("File contents") : undefined}
           className={cn("min-w-0 flex-1 flex-col overflow-hidden", previewPath ? "flex" : "hidden")}
         >
           {mayOpenEditor ? (

@@ -3,9 +3,16 @@ import { msg } from "gt-react";
 import { dismissContextMenu } from "../contextMenuFallback";
 import { m } from "../i18n/messages";
 import { useRightPanelStore } from "../rightPanelStore";
+import {
+  type PaneCandidate,
+  type PaneDirection,
+  type PaneRect,
+  resolveDirectionalPaneTarget,
+} from "../vim/paneNavigation";
 import { announce, cancelAnnouncement } from "./announce";
 
 const AREA_SELECTOR = "[data-workspace-area]";
+const PANE_SELECTOR = "[data-workspace-area], [data-vim-pane]";
 const FOCUS_BOUNDARY_SELECTOR =
   '[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open], [data-slot$="-popup"]:not([data-slot="tooltip-popup"]):not([role="tooltip"])';
 const FOCUSABLE_SELECTOR =
@@ -63,6 +70,53 @@ function areaCueLabel(area: HTMLElement): string | null {
   if (named) return named;
   const known = area.dataset.workspaceArea ? AREA_CUE_LABELS[area.dataset.workspaceArea] : null;
   return known ? m(known) : area.getAttribute("aria-label");
+}
+
+function composedContains(container: Element, target: Node | null): boolean {
+  for (let current: Node | null = target; current;) {
+    if (current === container) return true;
+    current =
+      current.parentNode instanceof ShadowRoot ? current.parentNode.host : current.parentNode;
+  }
+  return false;
+}
+
+function toPaneRect(rect: DOMRect): PaneRect {
+  return {
+    left: rect.left,
+    top: rect.top,
+    right: rect.right,
+    bottom: rect.bottom,
+    width: rect.width,
+    height: rect.height,
+  };
+}
+
+function measurePaneRect(pane: HTMLElement): PaneRect {
+  if (pane.dataset.workspaceArea === "composer") {
+    const stack = pane.querySelector<HTMLElement>('[data-chat-composer-stack="true"]');
+    if (stack && isWorkspaceElementVisible(stack)) return toPaneRect(stack.getBoundingClientRect());
+  }
+  return toPaneRect(pane.getBoundingClientRect());
+}
+
+function paneCandidatesFor(panes: ReadonlyArray<HTMLElement>): PaneCandidate<HTMLElement>[] {
+  const measured = panes.map((pane) => ({ id: pane, rect: measurePaneRect(pane) }));
+  const composers = measured.filter(({ id }) => id.dataset.workspaceArea === "composer");
+  return measured.map(({ id, rect }) => {
+    if (id.dataset.workspaceArea !== "conversation") return { id, rect };
+    // The composer overlays the bottom of the conversation area; clip conversation above it
+    // so vertical geometry reflects their visible stacking order.
+    let bottom = rect.bottom;
+    for (const { rect: composer } of composers) {
+      const horizontalOverlap =
+        Math.min(rect.right, composer.right) - Math.max(rect.left, composer.left);
+      if (horizontalOverlap > 0 && composer.top > rect.top + 20 && composer.top < bottom) {
+        bottom = composer.top;
+      }
+    }
+    return { id, rect: { ...rect, bottom, height: Math.max(0, bottom - rect.top) } };
+  });
 }
 
 function workspaceArea(element: Element): HTMLElement | null {
@@ -145,10 +199,27 @@ export function createWorkspaceFocusController(doc: Document) {
   // clicked area after any later key press, so keyboard scrolling and window return read
   // this mark. It draws nothing; a keyboard move names its destination with a brief cue.
   let keyboardArea: HTMLElement | undefined;
+  let vimFocusedPane: HTMLElement | undefined;
+  let vimFocusedRing: HTMLElement | undefined;
   let previousTarget: EventTarget | null = null;
   const unmarkKeyboardArea = () => {
     keyboardArea?.removeAttribute("data-workspace-keyboard-focus");
     keyboardArea = undefined;
+  };
+  const clearVimPaneFocus = () => {
+    vimFocusedRing?.removeAttribute("data-vim-pane-focused");
+    vimFocusedRing = undefined;
+    vimFocusedPane = undefined;
+  };
+  const markVimPaneFocus = (pane: HTMLElement) => {
+    clearVimPaneFocus();
+    const ringTarget =
+      pane.dataset.workspaceArea === "composer"
+        ? (pane.querySelector<HTMLElement>('[data-chat-composer-stack="true"]') ?? pane)
+        : pane;
+    ringTarget.setAttribute("data-vim-pane-focused", "true");
+    vimFocusedPane = pane;
+    vimFocusedRing = ringTarget;
   };
   const standsInFor = (element: HTMLElement, area: HTMLElement) =>
     element === area ||
@@ -200,6 +271,13 @@ export function createWorkspaceFocusController(doc: Document) {
   };
   const remember = (event: FocusEvent) => {
     if (event.target !== keyboardArea) unmarkKeyboardArea();
+    if (
+      vimFocusedPane &&
+      event.target instanceof Node &&
+      !composedContains(vimFocusedPane, event.target)
+    ) {
+      clearVimPaneFocus();
+    }
     // Focus leaving the named area makes its label stale.
     if (cue && event.target instanceof Element && workspaceArea(event.target) !== cue.area)
       clearCue();
@@ -386,6 +464,96 @@ export function createWorkspaceFocusController(doc: Document) {
     return true;
   };
 
+  const focusDirectionalPane = (pane: HTMLElement): boolean => {
+    const usable = (element: HTMLElement) =>
+      isWorkspaceElementVisible(element) && !element.matches(":disabled");
+    const isFileViewerPane =
+      pane.dataset.vimPane === "file-viewer" ||
+      (pane.dataset.workspaceArea === "panel" &&
+        pane.querySelector("[data-vim-viewer]") !== null &&
+        Array.from(
+          pane.querySelectorAll<HTMLElement>(
+            "[data-file-content-focus], .file-preview-virtualizer, diffs-container",
+          ),
+        ).some(isWorkspaceElementVisible));
+    if (isFileViewerPane) {
+      // Land in VIEW mode rather than jumping into contentEditable via data-file-content-focus.
+      pane.focus({ preventScroll: true });
+      return doc.activeElement === pane || composedContains(pane, doc.activeElement);
+    }
+    if (pane.dataset.vimPane === "file-explorer") {
+      const targets = [
+        pane.querySelector<HTMLElement>('[role="treeitem"][aria-selected="true"]'),
+        pane.querySelector<HTMLElement>('[role="treeitem"]'),
+        pane.querySelector<HTMLElement>('[role="tree"]'),
+        Array.from(pane.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).find(
+          (element) => element.tabIndex >= 0 && usable(element),
+        ),
+        pane,
+      ];
+      for (const target of targets) {
+        if (!target || !usable(target)) continue;
+        target.focus({ preventScroll: true });
+        if (doc.activeElement === target || composedContains(pane, doc.activeElement)) return true;
+      }
+      return false;
+    }
+    return focusArea(pane, true, false);
+  };
+
+  const moveDirection = (direction: PaneDirection, fromArea?: string): boolean => {
+    dismissContextMenu(false);
+    const activePopup = doc.activeElement?.closest<HTMLElement>('[role="menu"], [role="listbox"]');
+    const appModal = Array.from(doc.querySelectorAll<HTMLElement>("[data-app-modal]")).find(
+      isWorkspaceElementVisible,
+    );
+    const activeSheet = doc.activeElement?.closest<HTMLElement>('[data-slot="sheet-popup"]');
+    const boundaries = Array.from(
+      doc.querySelectorAll<HTMLElement>(FOCUS_BOUNDARY_SELECTOR),
+    ).filter((boundary) => boundary !== appModal && boundary !== activeSheet);
+    if (activePopup && !activePopup.closest(AREA_SELECTOR)) boundaries.push(activePopup);
+    if (
+      boundaries.some(
+        (boundary) =>
+          (boundary.matches('[aria-modal="true"]') || boundary.contains(doc.activeElement)) &&
+          isWorkspaceElementVisible(boundary),
+      )
+    )
+      return false;
+
+    const scopeRoot = activeSheet ?? appModal ?? doc;
+    const visiblePanes = Array.from(scopeRoot.querySelectorAll<HTMLElement>(PANE_SELECTOR)).filter(
+      isWorkspaceElementVisible,
+    );
+    // Prefer leaf panes (e.g. file-viewer + file-explorer, or side chat conversation + composer)
+    // over a wrapper panel that contains them.
+    const leafPanes = visiblePanes.filter(
+      (pane) => !visiblePanes.some((other) => other !== pane && pane.contains(other)),
+    );
+    if (leafPanes.length === 0) return false;
+
+    let currentPane: HTMLElement | null = null;
+    if (fromArea) {
+      currentPane =
+        leafPanes.find(
+          (pane) => pane.dataset.workspaceArea === fromArea || pane.dataset.vimPane === fromArea,
+        ) ?? null;
+    } else if (doc.activeElement) {
+      currentPane = leafPanes.find((pane) => composedContains(pane, doc.activeElement)) ?? null;
+    }
+    if (!currentPane && lastArea) {
+      currentPane = leafPanes.find((pane) => pane.dataset.workspaceArea === lastArea) ?? null;
+    }
+
+    const candidates = paneCandidatesFor(leafPanes);
+    const target = resolveDirectionalPaneTarget(candidates, currentPane, direction);
+    if (!target) return false;
+    if (!focusDirectionalPane(target)) return false;
+    markVimPaneFocus(target);
+    showCue(target);
+    return true;
+  };
+
   // Focus that drops to the body because its element was hidden, made inert, disabled, or removed
   // returns to a remounted control, else its area, or the composer for a finished timeline prompt.
   const recover = (event: FocusEvent) => {
@@ -467,6 +635,7 @@ export function createWorkspaceFocusController(doc: Document) {
   };
   const onPointerDown = () => {
     unmarkKeyboardArea();
+    clearVimPaneFocus();
     dismissCue();
     onUserInput();
   };
@@ -476,7 +645,12 @@ export function createWorkspaceFocusController(doc: Document) {
   return {
     move: (direction: 1 | -1, fromArea?: string, closingPalette = false) => {
       cancelRequest();
+      clearVimPaneFocus();
       return move(direction, fromArea, closingPalette);
+    },
+    moveDirection: (direction: PaneDirection, fromArea?: string) => {
+      cancelRequest();
+      return moveDirection(direction, fromArea);
     },
     focus,
     request,
@@ -485,6 +659,7 @@ export function createWorkspaceFocusController(doc: Document) {
     dispose: () => {
       cancelRequest();
       unmarkKeyboardArea();
+      clearVimPaneFocus();
       clearCue();
       doc.removeEventListener("focusin", remember);
       doc.removeEventListener("focusout", recover);
@@ -535,6 +710,11 @@ export function startWorkspaceFocus(router: AnyRouter): () => void {
 /** Moves to the next or previous visible area. `fromArea` overrides the focused area. */
 export function moveWorkspaceFocus(direction: 1 | -1, fromArea?: string): boolean {
   return controller?.move(direction, fromArea) ?? false;
+}
+
+/** Moves focus directionally to the adjacent visible pane using on-screen geometry. */
+export function moveWorkspaceFocusDirection(direction: PaneDirection, fromArea?: string): boolean {
+  return controller?.moveDirection(direction, fromArea) ?? false;
 }
 
 /** Explicit user actions request focus after React has committed the destination. */

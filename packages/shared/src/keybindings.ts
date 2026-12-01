@@ -84,6 +84,15 @@ const PROJECT_NAVIGATION_KEYBINDINGS = [
   ["h", "project.previous"],
 ] as const satisfies ReadonlyArray<readonly [string, KeybindingRule["command"]]>;
 
+const VIM_PANE_FOCUS_WHEN =
+  "vimMode && !terminalFocus && !previewFocus && (!editableFocus || composerVimNormal)";
+const VIM_PANE_FOCUS_KEYBINDINGS = [
+  ["ctrl+h", "workspace.focusLeft"],
+  ["ctrl+j", "workspace.focusDown"],
+  ["ctrl+k", "workspace.focusUp"],
+  ["ctrl+l", "workspace.focusRight"],
+] as const satisfies ReadonlyArray<readonly [string, KeybindingRule["command"]]>;
+
 export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+b", command: "sidebar.toggle" },
   { key: "f6", command: "workspace.focusNext" },
@@ -203,6 +212,12 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+shift+2", command: "usage.period.week", when: "usagePageOpen" },
   { key: "mod+shift+3", command: "usage.period.month", when: "usagePageOpen" },
   { key: "mod+shift+4", command: "usage.period.quarter", when: "usagePageOpen" },
+  // Directional pane jumps when Vim mode is enabled; gated off in terminals, inputs, and insert mode.
+  ...VIM_PANE_FOCUS_KEYBINDINGS.map(([key, command]) => ({
+    key,
+    command,
+    when: VIM_PANE_FOCUS_WHEN,
+  })),
 ];
 
 function normalizeKeyToken(token: string): string {

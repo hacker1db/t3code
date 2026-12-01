@@ -8,6 +8,8 @@ Press `F6` or `Shift+F6` to cycle between visible workspace areas—the Threads 
 
 In a web browser, plain `F6` may focus the browser toolbar. Use `mod+F6` and `mod+Shift+F6` instead (`Cmd` on macOS, `Ctrl` elsewhere), or run **Focus Next / Previous Workspace Area** from the command palette.
 
+With **Vim mode** enabled (**Settings → Chat → Vim mode**), `Ctrl+h`, `Ctrl+j`, `Ctrl+k`, and `Ctrl+l` (`workspace.focusLeft` / `Down` / `Up` / `Right`) jump focus directionally between visible panes using their on-screen layout. See [Vim mode](./keybindings.md#vim-mode).
+
 ## Browse threads and settings
 
 - `Tab`: Moves through each thread row and its actions.

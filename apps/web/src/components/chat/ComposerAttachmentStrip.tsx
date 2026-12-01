@@ -62,6 +62,7 @@ import {
 import { prepareVideoFirstFrame } from "../../lib/videoFirstFrame";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { VimViewerScope } from "~/vim/VimViewerScope";
+import { shouldVimViewerBlockEscape } from "~/vim/viewerVim";
 
 function ComposerAttachmentUploadProgress({
   id,
@@ -573,8 +574,13 @@ export function ComposerFilePreviewDialog({
   return (
     <Dialog
       open
-      onOpenChange={(open) => {
-        if (!open) onClose();
+      onOpenChange={(open, eventDetails) => {
+        if (open) return;
+        // Vim mode keeps Esc inert while the viewer has the keyboard; q closes it.
+        if (eventDetails.reason === "escape-key" && shouldVimViewerBlockEscape()) {
+          return eventDetails.cancel();
+        }
+        onClose();
       }}
     >
       <DialogPopup

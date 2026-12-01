@@ -10,6 +10,7 @@ import {
   type ThreadJumpKeybindingCommand,
 } from "@t3tools/contracts";
 import {
+  DEFAULT_RESOLVED_KEYBINDINGS,
   isMacPlatform,
   matchesKeybindingShortcut,
   matchesKeybindingShortcutModifiers,
@@ -21,7 +22,7 @@ import {
   shortcutKeyFromEvent as sharedShortcutKeyFromEvent,
 } from "@t3tools/shared/keybindings";
 import { isElectron } from "./env";
-import { isEditableFocused } from "./lib/editableFocus";
+import { isComposerVimNormalFocused, isEditableFocused } from "./lib/editableFocus";
 import { projectScriptIdFromCommand } from "./projectScripts";
 import { isTimelineKeysEvent } from "./lib/timelineKeys";
 import { getKeyboardLayoutMap } from "./keyboardLayout";
@@ -81,6 +82,8 @@ function resolveContext(options: ShortcutMatchOptions | undefined): ShortcutMatc
     isDesktop: isElectron,
     isMac: isMacPlatform(resolvePlatform(options)),
     editableFocus: false,
+    vimMode: false,
+    composerVimNormal: false,
     ...options?.context,
   };
 }
@@ -203,6 +206,14 @@ export function resolveShortcutCommand(
   if (options?.context?.editableFocus === undefined && typeof document !== "undefined") {
     context.editableFocus = isEditableFocused(event.target ?? document.activeElement);
   }
+  // Only Vim-mode rules read composerVimNormal, so skip the DOM lookup otherwise.
+  if (
+    context.vimMode &&
+    options?.context?.composerVimNormal === undefined &&
+    typeof document !== "undefined"
+  ) {
+    context.composerVimNormal = isComposerVimNormalFocused(event.target ?? document.activeElement);
+  }
   if (options?.context?.timelineKeys === undefined && typeof document !== "undefined") {
     context.timelineKeys = isTimelineKeysEvent(event);
   }
@@ -223,6 +234,78 @@ export function resolveShortcutCommand(
     return binding.command;
   }
   return null;
+}
+
+export type WorkspaceDirectionCommand =
+  | "workspace.focusLeft"
+  | "workspace.focusDown"
+  | "workspace.focusUp"
+  | "workspace.focusRight";
+
+const WORKSPACE_DIRECTION_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
+  "workspace.focusLeft",
+  "workspace.focusDown",
+  "workspace.focusUp",
+  "workspace.focusRight",
+]);
+
+function resolvedRuleSignature(rule: ResolvedKeybindingRule): string {
+  return JSON.stringify([rule.command, rule.shortcut, rule.whenAst ?? null]);
+}
+
+const DEFAULT_RESOLVED_RULE_SIGNATURES = new Set(
+  DEFAULT_RESOLVED_KEYBINDINGS.map(resolvedRuleSignature),
+);
+
+/**
+ * Resolves Vim directional pane-focus commands, letting them take precedence over persisted
+ * built-in defaults (such as Ctrl-h/l thread links or Ctrl-j/k on non-Mac) when backfilled
+ * ahead of older keybindings.json entries, while still honoring custom user overrides.
+ */
+export function resolveWorkspaceDirectionShortcutCommand(
+  event: ShortcutEventLike,
+  keybindings: ResolvedKeybindingsConfig,
+  options?: ShortcutMatchOptions,
+): WorkspaceDirectionCommand | null {
+  const platform = resolvePlatform(options);
+  const context = resolveContext(options);
+  if (options?.context?.editableFocus === undefined && typeof document !== "undefined") {
+    context.editableFocus = isEditableFocused(event.target ?? document.activeElement);
+  }
+  // Only Vim-mode rules read composerVimNormal, so skip the DOM lookup otherwise.
+  if (
+    context.vimMode &&
+    options?.context?.composerVimNormal === undefined &&
+    typeof document !== "undefined"
+  ) {
+    context.composerVimNormal = isComposerVimNormalFocused(event.target ?? document.activeElement);
+  }
+  if (options?.context?.timelineKeys === undefined && typeof document !== "undefined") {
+    context.timelineKeys = isTimelineKeysEvent(event);
+  }
+
+  let winner: ResolvedKeybindingRule | null = null;
+  let directionMatch: ResolvedKeybindingRule | null = null;
+  const layoutMap = options?.keyboardLayoutMap ?? getKeyboardLayoutMap();
+  for (let index = keybindings.length - 1; index >= 0; index -= 1) {
+    const binding = keybindings[index];
+    if (!binding) continue;
+    if (!matchesWhenClause(binding.whenAst, context)) continue;
+    if (
+      !matchesKeybindingShortcut(event, shortcutForContext(binding, context), platform, layoutMap)
+    )
+      continue;
+    if (winner === null) winner = binding;
+    if (directionMatch === null && WORKSPACE_DIRECTION_COMMANDS.has(binding.command)) {
+      directionMatch = binding;
+    }
+    if (winner !== null && directionMatch !== null) break;
+  }
+  if (directionMatch === null) return null;
+  if (winner !== null && winner !== directionMatch) {
+    if (!DEFAULT_RESOLVED_RULE_SIGNATURES.has(resolvedRuleSignature(winner))) return null;
+  }
+  return directionMatch.command as WorkspaceDirectionCommand;
 }
 
 export function resolveChatShortcutCommand(
