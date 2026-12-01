@@ -291,6 +291,7 @@ import {
   PullRequestStackBackendStatusInput,
   PullRequestStackLinkInput,
   PullRequestStackLinkResult,
+  PullRequestUnstackInput,
 } from "./pullRequestStackBackend.ts";
 import {
   RelayClientInstallFailedError,
@@ -733,6 +734,7 @@ export const WS_METHODS = {
   pullRequestsSetLabels: "pullRequests.setLabels",
   pullRequestsStackBackend: "pullRequests.stackBackend",
   pullRequestsLinkStack: "pullRequests.linkStack",
+  pullRequestsUnstack: "pullRequests.unstack",
 
   // Issue tracking methods
   issuesList: "issues.list",
@@ -1503,6 +1505,12 @@ const WsPullRequestsStackBackendRpc = Rpc.make(WS_METHODS.pullRequestsStackBacke
 const WsPullRequestsLinkStackRpc = Rpc.make(WS_METHODS.pullRequestsLinkStack, {
   payload: PullRequestStackLinkInput,
   success: PullRequestStackLinkResult,
+  error: PullRequestRpcError,
+});
+
+const WsPullRequestsUnstackRpc = Rpc.make(WS_METHODS.pullRequestsUnstack, {
+  payload: PullRequestUnstackInput,
+  success: Schema.Void,
   error: PullRequestRpcError,
 });
 
@@ -2731,6 +2739,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPullRequestsSetLabelsRpc,
   WsPullRequestsStackBackendRpc,
   WsPullRequestsLinkStackRpc,
+  WsPullRequestsUnstackRpc,
   WsSourceControlLookupRepositoryRpc,
   WsSourceControlCloneRepositoryRpc,
   WsSourceControlPublishRepositoryRpc,

@@ -2,6 +2,9 @@ import * as Schema from "effect/Schema";
 
 import { PositiveInt, ProjectId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
+/** Opens the stack list the builtin backend writes into each description. */
+export const BUILTIN_STACK_SECTION_START = "<!-- t3code:stack:start -->";
+
 /**
  * How linked pull requests become a stack. `gh-stack` uses GitHub's native stacks through the
  * `gh stack` CLI extension; `builtin` chains bases and lists the stack in each description;
@@ -60,3 +63,9 @@ export const PullRequestStackLinkResult = Schema.Struct({
   fallbackReason: Schema.NullOr(Schema.String),
 });
 export type PullRequestStackLinkResult = typeof PullRequestStackLinkResult.Type;
+
+export const PullRequestUnstackInput = Schema.Struct({
+  projectId: ProjectId,
+  stackNumber: PositiveInt,
+});
+export type PullRequestUnstackInput = typeof PullRequestUnstackInput.Type;

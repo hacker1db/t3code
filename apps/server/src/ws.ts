@@ -3081,6 +3081,8 @@ export const layerWsRpc = (
           ),
         [WS_METHODS.pullRequestsLinkStack]: (input) =>
           requireStackBackend("linkStack").pipe(Effect.flatMap((backend) => backend.link(input))),
+        [WS_METHODS.pullRequestsUnstack]: (input) =>
+          requireStackBackend("unstack").pipe(Effect.flatMap((backend) => backend.unstack(input))),
         [WS_METHODS.sourceControlLookupRepository]: (input) =>
           sourceControlRepositories.lookupRepository(input),
         [WS_METHODS.sourceControlCloneRepository]: (input) =>

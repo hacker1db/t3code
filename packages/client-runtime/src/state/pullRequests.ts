@@ -1284,6 +1284,23 @@ export function createPullRequestEnvironmentAtoms<R, E>(
       tag: WS_METHODS.pullRequestsFilterOptions,
       staleTimeMs: 5 * 60_000,
     }),
+    stackBackend: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:pull-requests:stack-backend",
+      tag: WS_METHODS.pullRequestsStackBackend,
+      staleTimeMs: 60_000,
+    }),
+    linkStack: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:pull-requests:link-stack",
+      tag: WS_METHODS.pullRequestsLinkStack,
+      scheduler: commandScheduler,
+      concurrency: serialPerEnvironment,
+    }),
+    unstack: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:pull-requests:unstack",
+      tag: WS_METHODS.pullRequestsUnstack,
+      scheduler: commandScheduler,
+      concurrency: serialPerEnvironment,
+    }),
     detail,
     detailReadVersion,
     preview,
