@@ -2,10 +2,14 @@ export const REDACTED = "<redacted>";
 
 /** Key names whose string values are treated as secrets in anything printed. */
 export const SECRET_KEY_PATTERN =
-  /(?:api[_-]?key|token|secret|password|passphrase|credential|private[_-]?key|auth)$/i;
+  /(?:api[_-]?keys?|tokens?|secrets?|passwords?|passphrase|credentials?|private[_-]?key|auth|cookies?)$/i;
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Environment variable names that usually hold a secret: OPENAI_API_KEY, GH_TOKEN, ... */
+export const SECRET_ENV_NAME_PATTERN =
+  /(?:TOKEN|KEY|SECRET|PASSWORD|PASSWD|AUTH|CREDENTIAL|COOKIE|PRIVATE)/i;
 
 /** Whether the last segment of a dot path (`providers.x.config.apiKey`) names a secret. */
 export const isSecretPath = (path: string) =>
@@ -20,11 +24,18 @@ export function redactSecrets(value: unknown, key?: string): unknown {
   if (typeof value === "string") {
     return value.length > 0 && key !== undefined && SECRET_KEY_PATTERN.test(key) ? REDACTED : value;
   }
-  if (Array.isArray(value)) return value.map((item) => redactSecrets(item));
+  if (Array.isArray(value)) return value.map((item) => redactSecrets(item, key));
   if (!isPlainObject(value)) return value;
+  // Everything under a secret key is secret: `tokens = { ["github.com"] = "..." }`.
+  if (key !== undefined && SECRET_KEY_PATTERN.test(key)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([field, entry]) => [field, redactSecrets(entry, key)]),
+    );
+  }
   const secretEntry =
     value.sensitive === true ||
-    (typeof value.name === "string" && SECRET_KEY_PATTERN.test(value.name));
+    (typeof value.name === "string" &&
+      (SECRET_KEY_PATTERN.test(value.name) || SECRET_ENV_NAME_PATTERN.test(value.name)));
   return Object.fromEntries(
     Object.entries(value).map(([field, entry]) => [
       field,

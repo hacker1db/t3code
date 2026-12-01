@@ -19,7 +19,6 @@ import {
   type LuaConfigLocation,
   luaModule,
   planMigration,
-  REDACTED,
   redactSecrets,
   resolveConfigLocation,
   toLua,
@@ -103,15 +102,6 @@ export function renderPromotion(entries: Readonly<Record<string, unknown>>, reda
   return luaModule(redacted ? redactSecrets(sections) : sections, [
     "Promoted from overrides.lua; merge with zerobit.merge(config, require(...)).",
   ]);
-}
-
-/** Generated Lua as printed by `migrate`: string values under secret-looking keys are hidden. */
-export function redactLuaSource(source: string): string {
-  return source.replace(
-    /^(\s*)(\[?"?([A-Za-z_][\w-]*)"?\]?)(\s*=\s*)"(?:[^"\\]|\\.)+"/gm,
-    (line, indent: string, key: string, name: string, equals: string) =>
-      isSecretPath(name) ? `${indent}${key}${equals}"${REDACTED}"` : line,
-  );
 }
 
 function describePath(path: string): string {
@@ -501,6 +491,11 @@ const migrateCommand = Command.make("migrate", {
         userdataDir,
         dotfilesDir: Option.getOrUndefined(flags.fromDotfiles),
       });
+      const shown = planMigration({
+        userdataDir,
+        dotfilesDir: Option.getOrUndefined(flags.fromDotfiles),
+        redact: true,
+      });
       const outDir = Option.getOrElse(flags.out, () => context.location.configDir);
 
       // Check the generated config exactly as `config check` would, from a scratch copy.
@@ -532,8 +527,8 @@ const migrateCommand = Command.make("migrate", {
       }
       if (!flags.write) {
         yield* Console.log(`\nPlan for ${outDir} (pass --write to write):`);
-        for (const file of plan.files) {
-          yield* Console.log(`\n--- ${file.path}\n${redactLuaSource(file.contents).trimEnd()}`);
+        for (const file of shown.files) {
+          yield* Console.log(`\n--- ${file.path}\n${file.contents.trimEnd()}`);
         }
         return;
       }

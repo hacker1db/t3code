@@ -15,6 +15,7 @@ import * as Schema from "effect/Schema";
 
 import { sparseKeybindingRules } from "./keybindings.ts";
 import { luaKey, luaString, toLua } from "./luaSerializer.ts";
+import { redactSecrets } from "./redact.ts";
 
 /** Server keys that describe this machine or its database, not preferences; settings.json keeps them. */
 export const MACHINE_OWNED_SERVER_KEYS: ReadonlySet<string> = new Set([
@@ -49,6 +50,8 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 export interface MigrationSources {
+  /** Render secrets as `<redacted>`, for a plan shown on screen rather than written. */
+  readonly redact?: boolean | undefined;
   /** `<dataDir>/userdata` of Zerobit (or stock T3 Code's `~/.t3/userdata`). */
   readonly userdataDir?: string | undefined;
   /** The dotfiles `config/t3code` directory. */
@@ -299,6 +302,12 @@ export function planMigration(sources: MigrationSources): MigrationPlan {
   }
 
   if (Object.keys(client).length > 0) config.client = client;
+  if (sources.redact === true) {
+    // Redact the data, not the rendered text, so no layout can let a value slip through.
+    for (const key of Object.keys(config)) config[key] = redactSecrets(config[key], key);
+    staticProviders = redactSecrets(staticProviders) as Record<string, unknown>;
+    themes = redactSecrets(themes) as Record<string, Record<string, unknown>>;
+  }
 
   const lines: string[] = ["---@type zerobit.Config", "local config = {"];
   const scalar = (key: string) => {

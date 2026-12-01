@@ -1,12 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import {
-  printableDiagnostic,
-  redactLuaSource,
-  renderDiff,
-  renderDump,
-  renderPromotion,
-} from "./configLua.ts";
+import { printableDiagnostic, renderDiff, renderDump, renderPromotion } from "./configLua.ts";
 
 const SECRET = "sk-live-do-not-print";
 
@@ -39,16 +33,12 @@ describe("zerobit config output never prints secrets", () => {
     assert.include(renderPromotion(entries, false), SECRET);
   });
 
-  it("check hides issue text for secret paths and migrate hides secret lines", () => {
+  it("check hides issue text for secret paths", () => {
     const diagnostic = printableDiagnostic({
       severity: "error",
       path: "providers.codex.config.apiKey",
       message: `Expected a shorter string, got "${SECRET}"`,
     });
     assert.notInclude(diagnostic.message, SECRET);
-    const lua = `return {\n  apiKey = "${SECRET}",\n  ["auth_token"] = "${SECRET}",\n  name = "ok",\n}\n`;
-    const shown = redactLuaSource(lua);
-    assert.notInclude(shown, SECRET);
-    assert.include(shown, 'name = "ok"');
   });
 });
