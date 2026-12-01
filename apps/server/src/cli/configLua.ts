@@ -5,7 +5,7 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import { CLI_NAME } from "@t3tools/brand";
+import { CLI_NAME, UPSTREAM_PRODUCT_NAME } from "@t3tools/brand";
 import {
   applyOverrides,
   type ConfigSectionName,
@@ -456,7 +456,7 @@ const migrateCommand = Command.make("migrate", {
     Flag.optional,
   ),
   fromT3: Flag.Boolean("from-t3").pipe(
-    Flag.withDescription("Read stock T3 Code's ~/.t3/userdata."),
+    Flag.withDescription(`Read stock ${UPSTREAM_PRODUCT_NAME}'s ~/.t3/userdata.`),
     Flag.withDefault(false),
   ),
   fromDotfiles: Flag.String("from-dotfiles").pipe(
