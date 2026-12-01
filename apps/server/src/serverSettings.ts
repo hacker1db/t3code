@@ -293,6 +293,11 @@ export class ServerSettingsService extends Context.Service<
       patch: ServerSettingsPatch,
     ) => Effect.Effect<ServerSettings, ServerSettingsError>;
 
+    /** Drops overrides.lua entries for these keys so init.lua applies; a no-op without init.lua. */
+    readonly resetLuaOverrides?: (
+      keys: ReadonlyArray<string>,
+    ) => Effect.Effect<ServerSettings, ServerSettingsError>;
+
     readonly updateProviderInstance: (
       mutation: ProviderInstanceMutation,
       patch?: ServerSettingsPatch,
@@ -1576,6 +1581,19 @@ const make = Effect.gen(function* () {
               ),
         ),
       ),
+    resetLuaOverrides: Effect.fn("serverSettings.resetLuaOverrides")(function* (keys) {
+      if (Option.isSome(luaConfig) && keys.length > 0) {
+        yield* luaConfig.value
+          .resetOverrides(keys.map(serverOverridePath))
+          .pipe(
+            Effect.mapError(
+              (cause) => new ServerSettingsError({ settingsPath, operation: "write-file", cause }),
+            ),
+          );
+        yield* invalidateMaterialized;
+      }
+      return yield* getMaterializedSettings;
+    }),
     updateProviderInstance: (mutation, patch = {}) =>
       updateAndPersistSettings(patch, (current) =>
         Effect.gen(function* () {

@@ -32,6 +32,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // Rewrites (and, to archive, moves) a plan file through the `plan` CLI.
   [WS_METHODS.plansUpdateLifecycle]: AuthFilesystemWriteScope,
   [WS_METHODS.serverRunStorageCleanup]: AuthSettingsWriteScope,
+  [WS_METHODS.serverResetLuaOverrides]: AuthSettingsWriteScope,
   // Restarts the server, as an update does.
   [WS_METHODS.serverReclaimDatabaseSpace]: AuthEnvironmentMaintainScope,
   [WS_METHODS.serverCheckOtlpEndpoint]: AuthSettingsWriteScope,

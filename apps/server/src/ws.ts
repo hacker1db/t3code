@@ -2919,6 +2919,11 @@ export const layerWsRpc = (
           Effect.map(serverSettings.getSettings, (settings) =>
             ServerSettings.redactServerSettingsForClient(settings, settingsClient),
           ),
+        [WS_METHODS.serverResetLuaOverrides]: ({ keys }) =>
+          Effect.map(
+            serverSettings.resetLuaOverrides?.(keys) ?? serverSettings.getSettings,
+            (settings) => ServerSettings.redactServerSettingsForClient(settings, settingsClient),
+          ),
         [WS_METHODS.serverUpdateSettings]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(function* ({ patch, providerInstanceMutation }) {

@@ -80,6 +80,18 @@ const files = Effect.gen(function* () {
   };
 });
 
+const LUA_SECRET = "sk-lua-secret-value";
+
+const INIT_WITH_SECRET = `return {
+  providers = {
+    lua_codex = {
+      driver = "codex",
+      config = {},
+      environment = { { name = "OPENAI_API_KEY", value = "${LUA_SECRET}", sensitive = true } },
+    },
+  },
+}`;
+
 const INIT = `return {
   theme = "dark-night",
   server = { defaultAutoPull = true, newWorktreesStartFromOrigin = zerobit.lock(true) },
@@ -186,10 +198,62 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         assert.strictEqual(summary?.settings.newWorktreesStartFromOrigin, "locked");
         assert.strictEqual(summary?.settings.defaultTheme, "init.lua");
         assert.strictEqual(summary?.settings.providerInstances, "init.lua");
-        assert.strictEqual(summary?.initValues.defaultAutoPull, true);
+        assert.notProperty(summary, "initValues");
         assert.strictEqual(summary?.locations.defaultAutoPull?.line, 3);
       }).pipe(Effect.provide(layerSettings(INIT))),
     );
+
+    it.effect("resets an override through resetLuaOverrides so init.lua applies again", () =>
+      Effect.gen(function* () {
+        const service = yield* ServerSettingsModule.ServerSettingsService;
+        yield* service.updateSettings({ defaultAutoPull: false });
+        assert.include((yield* files).overrides, "defaultAutoPull");
+        const reset = yield* service.resetLuaOverrides!(["defaultAutoPull"]);
+        assert.isTrue(reset.defaultAutoPull);
+        assert.strictEqual((yield* files).overrides, "");
+      }).pipe(Effect.provide(layerSettings(INIT))),
+    );
+
+    it.effect(
+      "sends clients no secret from init.lua, in settings or in the provenance summary",
+      () =>
+        Effect.gen(function* () {
+          const service = yield* ServerSettingsModule.ServerSettingsService;
+          const lua = yield* LuaConfig.LuaConfig;
+          const settings = ServerSettingsModule.redactServerSettingsForClient(
+            yield* service.getSettings,
+            { secretReferences: true },
+          );
+          const summary = LuaConfig.summarizeForClients(lua.currentUnsafe());
+          const wire = JSON.stringify({ settings, summary });
+          assert.notInclude(wire, LUA_SECRET);
+          assert.include(wire, "OPENAI_API_KEY");
+        }).pipe(Effect.provide(layerSettings(INIT_WITH_SECRET))),
+    );
+
+    it("never echoes a secret value in diagnostics sent to clients", () => {
+      const summary = LuaConfig.summarizeForClients({
+        status: "error",
+        location: { entryFile: "/c/init.lua", configDir: "/c", explicit: true },
+        overridesFile: "/d/overrides.lua",
+        snapshot: undefined,
+        overrides: { entries: {}, meta: { version: 1, baselines: {} } },
+        effective: undefined,
+        diagnostics: [
+          {
+            severity: "error",
+            path: "providers.codex.config.apiKey",
+            message: `Expected a string shorter than 8, got "${LUA_SECRET}"`,
+            file: "/c/init.lua",
+            line: 4,
+          },
+        ],
+        pruned: [],
+        revision: 1,
+      });
+      assert.notInclude(JSON.stringify(summary), LUA_SECRET);
+      assert.strictEqual(summary?.diagnostics[0]?.line, 4);
+    });
 
     it.effect("loads provider instances from init.lua", () =>
       Effect.gen(function* () {

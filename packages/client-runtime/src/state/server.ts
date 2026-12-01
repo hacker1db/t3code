@@ -1539,6 +1539,12 @@ export function createServerEnvironmentAtoms<R, E>(
 
   return {
     configValueAtom,
+    resetLuaOverrides: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:reset-lua-overrides",
+      tag: WS_METHODS.serverResetLuaOverrides,
+      scheduler: configScheduler,
+      concurrency: configConcurrency,
+    }),
     runStorageCleanup: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:run-storage-cleanup",
       tag: WS_METHODS.serverRunStorageCleanup,

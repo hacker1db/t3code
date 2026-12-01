@@ -3,9 +3,10 @@ import { FileCodeIcon, TriangleAlertIcon, Undo2Icon } from "lucide-react";
 import { useGT } from "gt-react";
 
 import { useOpenInPreferredEditor } from "../../editorPreferences";
-import { useUpdatePrimarySettings } from "../../hooks/useSettings";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { useServerConfigs } from "../../state/entities";
+import { serverEnvironment } from "../../state/server";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -15,7 +16,6 @@ export interface LuaConfigRow {
   readonly key: keyof ServerSettings;
   readonly source: LuaConfigSettingSource;
   readonly location: ServerLuaConfig["locations"][string] | undefined;
-  readonly initValue: unknown;
 }
 
 function usePrimaryServerConfig() {
@@ -33,7 +33,7 @@ export function useLuaConfigRow(
   for (const key of settingKeys) {
     const source = lua.settings[key];
     if (source !== undefined) {
-      return { key, source, location: lua.locations[key], initValue: lua.initValues[key] };
+      return { key, source, location: lua.locations[key] };
     }
   }
   return undefined;
@@ -50,7 +50,10 @@ function useOpenLuaLocation() {
 export function LuaConfigBadge({ row }: { readonly row: LuaConfigRow }) {
   const gt = useGT();
   const openLocation = useOpenLuaLocation();
-  const updateSettings = useUpdatePrimarySettings();
+  const environmentId = usePrimaryEnvironmentId();
+  const resetLuaOverrides = useAtomCommand(serverEnvironment.resetLuaOverrides, {
+    reportFailure: true,
+  });
   const where =
     row.location === undefined
       ? undefined
@@ -100,8 +103,10 @@ export function LuaConfigBadge({ row }: { readonly row: LuaConfigRow }) {
           variant="ghost"
           aria-label={gt("Reset to init.lua")}
           title={gt("Reset to init.lua")}
-          // Writing init.lua's own value drops the override on the server.
-          onClick={() => void updateSettings({ [row.key]: row.initValue })}
+          onClick={() => {
+            if (environmentId === null) return;
+            void resetLuaOverrides({ environmentId, input: { keys: [row.key] } });
+          }}
         >
           <Undo2Icon />
         </Button>

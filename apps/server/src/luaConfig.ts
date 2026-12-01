@@ -1,5 +1,6 @@
 import {
   currentHostInfo,
+  isSecretPath,
   LuaConfigController,
   type LuaConfigState,
   resolveConfigLocation,
@@ -85,7 +86,6 @@ export function summarizeForClients(state: LuaConfigState): ServerLuaConfig | un
   if (state.status === "absent") return undefined;
   const settings: Record<string, ServerLuaConfig["settings"][string]> = {};
   const locations: Record<string, ServerLuaConfig["locations"][string]> = {};
-  const initValues: Record<string, unknown> = {};
   for (const [path, source] of Object.entries(state.effective?.provenance ?? {})) {
     const key = settingsKeyOf(path);
     if (key !== undefined) settings[key] = source;
@@ -97,24 +97,19 @@ export function summarizeForClients(state: LuaConfigState): ServerLuaConfig | un
       location.line === undefined
         ? { file: location.file }
         : { file: location.file, line: location.line };
-    const [section, field] = path.split(/\.(.*)/s);
-    const value = state.snapshot?.sections[section as keyof typeof state.snapshot.sections];
-    initValues[key] =
-      field === undefined
-        ? value
-        : value !== null && typeof value === "object"
-          ? (value as Record<string, unknown>)[field]
-          : undefined;
   }
   return {
     status: state.status,
     entryFile: state.location.entryFile,
     settings,
     locations,
-    initValues,
+    // Issue text can quote the offending value, so a secret path's message is replaced.
     diagnostics: state.diagnostics.map((diagnostic) => ({
       severity: diagnostic.severity,
-      message: diagnostic.message,
+      message:
+        diagnostic.path !== undefined && isSecretPath(diagnostic.path)
+          ? "invalid value (not shown: it looks like a secret)"
+          : diagnostic.message,
       ...(diagnostic.path === undefined ? {} : { path: diagnostic.path }),
       ...(diagnostic.file === undefined ? {} : { file: diagnostic.file }),
       ...(diagnostic.line === undefined ? {} : { line: diagnostic.line }),

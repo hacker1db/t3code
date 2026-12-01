@@ -65,8 +65,8 @@ export const ServerLuaConfigDiagnostic = Schema.Struct({
 export type ServerLuaConfigDiagnostic = typeof ServerLuaConfigDiagnostic.Type;
 
 /**
- * The environment's init.lua, when it has one. Keys of `settings`, `locations` and `initValues`
- * are ServerSettings keys; `status: "error"` means the last edit failed and the previous config
+ * The environment's init.lua, when it has one: provenance only, never values. Keys of `settings`
+ * and `locations` are ServerSettings keys; `status: "error"` means the last edit failed and the previous config
  * is still in effect.
  */
 export const ServerLuaConfig = Schema.Struct({
@@ -77,8 +77,6 @@ export const ServerLuaConfig = Schema.Struct({
     Schema.String,
     Schema.Struct({ file: Schema.String, line: Schema.optionalKey(Schema.Number) }),
   ),
-  /** init.lua's own value per key, so Reset can drop the app's override. */
-  initValues: Schema.Record(Schema.String, Schema.Unknown),
   diagnostics: ForwardCompatibleArray(ServerLuaConfigDiagnostic),
 });
 export type ServerLuaConfig = typeof ServerLuaConfig.Type;

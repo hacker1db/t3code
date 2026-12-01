@@ -87,7 +87,6 @@ describe("applyServerConfigProjection luaConfig", () => {
     entryFile: "/home/u/.config/zerobit-code/init.lua",
     settings: { defaultAutoPull: "init.lua" as const },
     locations: { defaultAutoPull: { file: "/home/u/.config/zerobit-code/init.lua", line: 3 } },
-    initValues: { defaultAutoPull: true },
     diagnostics: [],
   };
   const settings = decodeSettings(encodeSettings(DEFAULT_SERVER_SETTINGS));
