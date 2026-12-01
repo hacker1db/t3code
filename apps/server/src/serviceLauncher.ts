@@ -1,6 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off
 // @effect-diagnostics globalTimers:off
 // The launcher must survive unloadable server versions; use Node built-ins without Effect.
+import { PRODUCT_SHORT_NAME, PRODUCT_NAME, DAEMON_NAME } from "@t3tools/brand";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
@@ -8,6 +9,8 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 import { acquireServiceSelectionLock } from "./cloud/serviceSelectionLock.ts";
+import { RESTORE_OOMD_WATCH_SCRIPT } from "./cloud/userManagerOom.ts";
+import { windowsSystem32Path } from "@t3tools/shared/windowsSystem";
 import { isNoCopyOnWrite, markNoCopyOnWrite } from "./noCopyOnWrite.ts";
 
 import type {
@@ -23,7 +26,9 @@ import {
   decodeServiceLauncherChildMessage,
   isExactServiceVersion,
   parseLegacyServiceState,
+  decodeServiceUnit,
   disabledServiceTask,
+  encodeServiceTask,
   parseServiceState,
   serviceTaskIsDisabled,
   serviceUnitBaseDirOf,
@@ -86,6 +91,42 @@ const runtimeSpawnArguments = (paths: ReturnType<typeof runtimePaths>) => ({
   args: ["serve"],
 });
 
+function isRegularFile(fd: number): boolean {
+  try {
+    return NodeFS.fstatSync(fd).isFile();
+  } catch {
+    return false;
+  }
+}
+
+const MAX_PENDING_OUTPUT_BYTES = 8 * 1024 * 1024;
+
+/**
+ * Node writes to a regular file synchronously, so a server whose output is the log file freezes
+ * while the filesystem stalls one append. It gets a pipe instead, drained here without backpressure;
+ * output beyond the cap is dropped while a write is stuck.
+ */
+function appendOutput(source: NodeJS.ReadableStream, fd: number): void {
+  let pending: Array<Buffer> = [];
+  let pendingBytes = 0;
+  let writing = false;
+  const flush = (): void => {
+    writing = pending.length > 0;
+    if (!writing) return;
+    const chunk = Buffer.concat(pending, pendingBytes);
+    pending = [];
+    pendingBytes = 0;
+    // Best effort, like the launcher's own diagnostics: a failed append drops that output.
+    NodeFS.write(fd, chunk, flush);
+  };
+  source.on("data", (chunk: Buffer) => {
+    if (pendingBytes + chunk.length > MAX_PENDING_OUTPUT_BYTES) return;
+    pending.push(chunk);
+    pendingBytes += chunk.length;
+    if (!writing) flush();
+  });
+}
+
 /**
  * The unit or launch agent that `t3 service install` wrote. Its program names
  * the runtime that ran the install, and a remote update never replaces it, so
@@ -98,8 +139,10 @@ export interface ServiceUnit {
   readonly reload: () => Promise<void>;
 }
 
+const SCHTASKS = () => windowsSystem32Path(process.env, "schtasks.exe");
+
 const runSchtasks = (...args: ReadonlyArray<string>) =>
-  NodeUtil.promisify(NodeChildProcess.execFile)("schtasks", args, {
+  NodeUtil.promisify(NodeChildProcess.execFile)(SCHTASKS(), args, {
     windowsHide: true,
     timeout: 30_000,
   });
@@ -121,8 +164,8 @@ export async function registerServiceTask(
   }
   const disabledPath = `${unitPath}.${process.pid}.disabled`;
   try {
-    const unit = await NodeFSP.readFile(unitPath, "utf8");
-    await NodeFSP.writeFile(disabledPath, disabledServiceTask(unit));
+    const unit = decodeServiceUnit(await NodeFSP.readFile(unitPath));
+    await NodeFSP.writeFile(disabledPath, encodeServiceTask(disabledServiceTask(unit)));
     await register(disabledPath);
   } finally {
     await NodeFSP.rm(disabledPath, { force: true });
@@ -186,8 +229,8 @@ async function serviceUnitFromEnvironment(
     );
   return {
     path: NodePath.join(unitDir, unitName),
-    reload: () =>
-      new Promise((resolve, reject) => {
+    reload: async () => {
+      await new Promise<void>((resolve, reject) => {
         NodeChildProcess.spawn("systemctl", ["--user", "daemon-reload"], {
           stdio: "ignore",
           timeout: 30_000,
@@ -198,7 +241,16 @@ async function serviceUnitFromEnvironment(
               ? resolve()
               : reject(new Error(`systemctl --user daemon-reload exited with ${code ?? signal}`)),
           );
-      }),
+      });
+      await new Promise<void>((resolve) => {
+        NodeChildProcess.spawn("/bin/sh", ["-c", RESTORE_OOMD_WATCH_SCRIPT], {
+          stdio: "ignore",
+          timeout: 30_000,
+        })
+          .once("error", () => resolve())
+          .once("exit", () => resolve());
+      });
+    },
   };
 }
 
@@ -256,7 +308,9 @@ async function serviceLogPath(
 ): Promise<string | undefined> {
   if (options.logFile !== undefined) return options.logFile;
   if (serviceUnit === undefined) return undefined;
-  const contents = await NodeFSP.readFile(serviceUnit.path, "utf8").catch(() => undefined);
+  const contents = await NodeFSP.readFile(serviceUnit.path)
+    .then(decodeServiceUnit)
+    .catch(() => undefined);
   return contents === undefined ? undefined : serviceUnitLogPathOf(contents);
 }
 
@@ -665,7 +719,7 @@ export async function writeServiceState(filePath: string, state: ServiceState): 
   await replaceFileDurably(filePath, `${JSON.stringify(state, null, 2)}\n`);
 }
 
-async function replaceFileDurably(filePath: string, contents: string): Promise<void> {
+async function replaceFileDurably(filePath: string, contents: string | Uint8Array): Promise<void> {
   const directory = NodePath.dirname(filePath);
   const tempPath = NodePath.join(
     directory,
@@ -674,7 +728,7 @@ async function replaceFileDurably(filePath: string, contents: string): Promise<v
   let handle: NodeFSP.FileHandle | undefined;
   try {
     handle = await NodeFSP.open(tempPath, "wx", 0o600);
-    await handle.writeFile(contents, "utf8");
+    await handle.writeFile(contents);
     await handle.sync();
     await handle.close();
     handle = undefined;
@@ -683,6 +737,73 @@ async function replaceFileDurably(filePath: string, contents: string): Promise<v
   } finally {
     await handle?.close().catch(() => undefined);
     await NodeFSP.rm(tempPath, { force: true }).catch(() => undefined);
+  }
+}
+
+async function readStateContents(statePath: string): Promise<string | undefined> {
+  return NodeFSP.readFile(statePath, "utf8").catch((cause: NodeJS.ErrnoException) => {
+    if (cause.code === "ENOENT") return undefined;
+    throw cause;
+  });
+}
+
+/** The runtime the service unit starts, else the newest complete one. */
+async function installedRuntimeVersion(
+  baseDir: string,
+  serviceUnit: ServiceUnit | undefined,
+): Promise<string | undefined> {
+  const unit =
+    serviceUnit &&
+    (await NodeFSP.readFile(serviceUnit.path)
+      .then(decodeServiceUnit)
+      .catch(() => undefined));
+  const unitVersion =
+    unit === undefined
+      ? undefined
+      : SERVICE_UNIT_PROGRAMS.map((program) => program.exec(unit)?.[2]).find(
+          (version) => version !== undefined,
+        );
+  if (
+    unitVersion !== undefined &&
+    isExactServiceVersion(unitVersion) &&
+    (await runtimeExists(baseDir, unitVersion))
+  ) {
+    return unitVersion;
+  }
+  const entries = await NodeFSP.readdir(NodePath.join(baseDir, "runtime", "versions")).catch(
+    () => [],
+  );
+  let newest: string | undefined;
+  for (const version of entries) {
+    if (
+      isExactServiceVersion(version) &&
+      (newest === undefined || compareExactServiceVersions(version, newest) > 0) &&
+      (await runtimeExists(baseDir, version))
+    ) {
+      newest = version;
+    }
+  }
+  return newest;
+}
+
+// Without the state file every start would fail; select the installed runtime again.
+async function recoverServiceState(
+  baseDir: string,
+  statePath: string,
+  serviceUnit: ServiceUnit | undefined,
+): Promise<string> {
+  const release = await acquireServiceSelectionLock(statePath);
+  try {
+    const written = await readStateContents(statePath);
+    if (written !== undefined) return written;
+    const activeVersion = await installedRuntimeVersion(baseDir, serviceUnit);
+    if (activeVersion === undefined) {
+      throw new Error("Service state is missing and no installed runtime was found.");
+    }
+    await writeServiceState(statePath, { protocol: SERVICE_LAUNCHER_PROTOCOL, activeVersion });
+    return NodeFSP.readFile(statePath, "utf8");
+  } finally {
+    release();
   }
 }
 
@@ -751,7 +872,8 @@ async function terminateChild(
 }
 
 /** Task Scheduler names are machine-wide, so each Windows account runs its own task. */
-export const serviceTaskName = (domain: string, userName: string) => `t3code-${domain}-${userName}`;
+export const serviceTaskName = (domain: string, userName: string) =>
+  `${DAEMON_NAME}-${domain}-${userName}`;
 
 export const serviceLauncherLockPath = (baseDir: string) =>
   NodePath.join(baseDir, "runtime", SERVICE_LAUNCHER_LOCK_FILE);
@@ -830,7 +952,7 @@ export async function stateDirOwned(baseDir: string): Promise<boolean> {
   if (!Number.isFinite(recordedAt)) return true;
   // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
   const platform = process.platform;
-  const { command, args, env } = legacyOwnerStartTimeCommand(pid, platform);
+  const { command, args, env } = legacyOwnerStartTimeCommand(pid, platform, process.env);
   const output = await new Promise<string | undefined>((resolve) =>
     NodeChildProcess.execFile(
       command,
@@ -931,7 +1053,9 @@ export class Launcher {
       const lock = await tryAcquireSqliteLock(lockPath);
       if (lock !== undefined) return lock;
       if (attempt >= LOCK_ATTEMPTS) {
-        throw new Error("Another T3 Code service launcher still runs for this T3 home.");
+        throw new Error(
+          `Another ${PRODUCT_NAME} service launcher still runs for this ${PRODUCT_SHORT_NAME} home.`,
+        );
       }
       await new Promise((resolve) => setTimeout(resolve, LOCK_RETRY_MS));
     }
@@ -1036,7 +1160,7 @@ export class Launcher {
     ]);
     const free = Math.min(...available);
     return free < MIN_SERVICE_START_FREE_BYTES
-      ? `T3 Code needs at least ${MIN_SERVICE_START_FREE_BYTES} bytes free before starting the server; ${free} bytes available.`
+      ? `${PRODUCT_NAME} needs at least ${MIN_SERVICE_START_FREE_BYTES} bytes free before starting the server; ${free} bytes available.`
       : undefined;
   }
 
@@ -1175,13 +1299,17 @@ export class Launcher {
       ...(update === undefined ? {} : { update }),
     };
     const spawnArguments = runtimeSpawnArguments(paths);
+    const appendStdout = this.#output === undefined && isRegularFile(1);
+    const appendStderr = this.#output === undefined && isRegularFile(2);
     const child = NodeChildProcess.spawn(spawnArguments.command, spawnArguments.args, {
       env: { ...this.#environment, [SERVICE_LAUNCHER_CONTEXT_ENV]: JSON.stringify(context) },
       stdio:
         this.#output === undefined
-          ? ["inherit", "inherit", "inherit", "ipc"]
+          ? ["inherit", appendStdout ? "pipe" : "inherit", appendStderr ? "pipe" : "inherit", "ipc"]
           : ["ignore", this.#output, this.#output, "ipc"],
     });
+    if (child.stdout !== null) appendOutput(child.stdout, 1);
+    if (child.stderr !== null) appendOutput(child.stderr, 2);
     await new Promise<void>((resolve, reject) => {
       const onError = (error: Error) => reject(error);
       child.once("error", onError);
@@ -1335,10 +1463,12 @@ export class Launcher {
     };
     await this.#selectState(next);
     child.role = "active";
-    await discardDatabaseBackup(this.#baseDir, committed.id).catch(() => undefined);
+    // The commit is already durable, so answer before the cleanup: the trial waits only
+    // 30 seconds for this reply, and dropping the backup can take longer than that.
     try {
       await sendMessage(child.process, { type: "committed", updateId: committed.id });
     } finally {
+      await discardDatabaseBackup(this.#baseDir, committed.id).catch(() => undefined);
       await this.#repointServiceUnit(committed.targetVersion);
     }
   }
@@ -1360,16 +1490,22 @@ export class Launcher {
         ) {
           return;
         }
-        const contents = await NodeFSP.readFile(unit.path, "utf8");
+        const contents = decodeServiceUnit(await NodeFSP.readFile(unit.path));
         const installedBaseDir = serviceUnitBaseDirOf(contents);
+        const real = (dir: string) => NodeFSP.realpath(dir).catch(() => NodePath.resolve(dir));
         if (
           installedBaseDir === undefined ||
-          NodePath.resolve(installedBaseDir) !== NodePath.resolve(this.#baseDir)
+          (await real(installedBaseDir)) !== (await real(this.#baseDir))
         ) {
           return;
         }
         const repointed = repointServiceUnit(contents, version);
-        if (repointed !== contents) await replaceFileDurably(unit.path, repointed);
+        if (repointed !== contents) {
+          await replaceFileDurably(
+            unit.path,
+            unit.path.endsWith(".xml") ? encodeServiceTask(repointed) : repointed,
+          );
+        }
         // A previous rename may have succeeded before reload failed.
         await unit.reload();
       } finally {
@@ -1455,7 +1591,7 @@ export class Launcher {
     }
     this.#releaseServing();
     this.#log(
-      "[service-launcher] Another T3 Code server owns this T3 home. This service starts again once it stops.\n",
+      `[service-launcher] Another ${PRODUCT_NAME} server owns this ${PRODUCT_SHORT_NAME} home. This service starts again once it stops.\n`,
     );
     this.#stateDirFreeProbes = 0;
     // The interval also keeps Node alive: signal listeners alone do not.
@@ -1479,7 +1615,9 @@ export class Launcher {
     if (this.#stateDirFreeProbes < 2) return;
     this.#clearTimer();
     await this.#claimServing();
-    this.#log("[service-launcher] The T3 home is free again. Starting the server.\n");
+    this.#log(
+      `[service-launcher] The ${PRODUCT_SHORT_NAME} home is free again. Starting the server.\n`,
+    );
     const update = this.#state.update;
     if (update?.status === "pending") await this.#startTrial(update);
     else await this.#startChild(this.#state.activeVersion, "active", update);
@@ -1524,7 +1662,7 @@ export interface LauncherOptions {
 export async function main(options: LauncherOptions = {}): Promise<void> {
   const baseDir = options.baseDir ?? process.env.T3CODE_HOME;
   if (baseDir === undefined || baseDir.trim() === "") {
-    throw new Error("T3CODE_HOME is required by the T3 Code service launcher.");
+    throw new Error(`T3CODE_HOME is required by the ${PRODUCT_NAME} service launcher.`);
   }
   const output =
     options.logFile === undefined ? undefined : NodeFS.openSync(options.logFile, "a", 0o600);
@@ -1543,7 +1681,10 @@ export async function main(options: LauncherOptions = {}): Promise<void> {
     };
     const environment = await readServiceEnvironment(baseDir, managerEnvironment);
     const statePath = NodePath.join(baseDir, "runtime", SERVICE_STATE_FILE);
-    const contents = await NodeFSP.readFile(statePath, "utf8");
+    const serviceUnit = await serviceUnitFromEnvironment(managerEnvironment);
+    const contents =
+      (await readStateContents(statePath)) ??
+      (await recoverServiceState(baseDir, statePath, serviceUnit));
     let state = parseServiceState(contents);
     if (state === undefined) {
       state = adoptLegacyServiceState(contents);
@@ -1552,7 +1693,6 @@ export async function main(options: LauncherOptions = {}): Promise<void> {
         throw new Error(`Selected t3@${state.activeVersion} runtime is missing or incomplete.`);
       }
     }
-    const serviceUnit = await serviceUnitFromEnvironment(managerEnvironment);
     const logPath = await serviceLogPath(options, serviceUnit);
     if (logPath !== undefined) {
       await boundServiceLog(logPath);
@@ -1594,7 +1734,7 @@ export async function main(options: LauncherOptions = {}): Promise<void> {
     // lets the next repeating trigger start the service again.
     if (windows && options.serviceUnit !== undefined) {
       const taskName = serviceTaskName(process.env.USERDOMAIN ?? "", process.env.USERNAME ?? "");
-      NodeChildProcess.spawnSync("schtasks", ["/End", "/TN", taskName], {
+      NodeChildProcess.spawnSync(SCHTASKS(), ["/End", "/TN", taskName], {
         stdio: "ignore",
         windowsHide: true,
       });

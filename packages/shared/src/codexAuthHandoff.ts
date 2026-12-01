@@ -1,5 +1,7 @@
+import { PRODUCT_NAME, brandChannelIdentity, DEVELOPMENT_IDENTITY } from "@t3tools/brand";
 import { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import { oauthCallbackUrl } from "./oauthCallback.ts";
 import { providerAuthReturnUrl } from "./providerAuthReturnUrl.ts";
 
 export const CodexAuthHandoff = Schema.Struct({
@@ -56,38 +58,21 @@ export function codexAuthorizationRequest(value: string) {
 }
 
 export function codexCallbackUrl(value: string, redirectUri: string, state: string) {
-  const expected = new URL(redirectUri);
-  const pasted = value.trimStart();
-  // Browsers can hide `http://` in the address bar, so a pasted callback may lack it.
-  const callback = new URL(
-    /^[a-z][a-z\d+.-]*:\/\//iu.test(pasted) ? pasted : `${expected.protocol}//${pasted}`,
-  );
-  const states = callback.searchParams.getAll("state");
-  const codes = callback.searchParams.getAll("code");
-  const errors = callback.searchParams.getAll("error");
+  const callback = oauthCallbackUrl(value, redirectUri, state);
   const clients = callback.searchParams.getAll("client_id");
-  if (
-    value.length > 16_384 ||
-    callback.origin !== expected.origin ||
-    callback.pathname !== expected.pathname ||
-    callback.username ||
-    callback.password ||
-    callback.hash ||
-    states.length !== 1 ||
-    states[0] !== state ||
-    clients.length > 1 ||
-    (clients.length === 1 && !/^oaiapp_[\w-]+$/u.test(clients[0]!)) ||
-    !(
-      (codes.length === 1 && Boolean(codes[0]) && errors.length === 0) ||
-      (errors.length === 1 && Boolean(errors[0]) && codes.length === 0)
-    )
-  )
+  if (clients.length > 1 || (clients.length === 1 && !/^oaiapp_[\w-]+$/u.test(clients[0]!)))
     throw new Error("This redirect URL does not belong to the current sign-in.");
   return callback;
 }
 
+// Zerobit's desktop schemes. The web cannot tell channels apart, so it hands off to stable's.
+const handoffSchemes = (development: boolean): ReadonlyArray<string> =>
+  development
+    ? [DEVELOPMENT_IDENTITY.urlScheme]
+    : [brandChannelIdentity("stable").urlScheme, brandChannelIdentity("nightly").urlScheme];
+
 export function codexAuthHandoffUrl(input: CodexAuthHandoff, development = false) {
-  const url = new URL(`${development ? "t3code-dev" : "t3code"}://auth/codex`);
+  const url = new URL(`${handoffSchemes(development)[0]}://auth/codex`);
   url.searchParams.set("request", encodeHandoff(input));
   return url.toString();
 }
@@ -97,7 +82,7 @@ export function readCodexAuthHandoff(value: string, development: boolean) {
     const url = new URL(value);
     if (
       value.length > 32_768 ||
-      url.protocol !== (development ? "t3code-dev:" : "t3code:") ||
+      !handoffSchemes(development).some((scheme) => url.protocol === `${scheme}:`) ||
       url.host !== "auth" ||
       url.pathname !== "/codex" ||
       url.username ||
@@ -120,7 +105,7 @@ export function codexAuthDeliveryUrl(input: CodexAuthHandoff, callbackUrl: strin
   const request = codexAuthorizationRequest(input.authorizationUrl);
   codexCallbackUrl(callbackUrl, request.redirectUri, request.state);
   const destination = providerAuthReturnUrl(input.returnUrl);
-  if (!destination) throw new Error("Invalid T3 Code return address.");
+  if (!destination) throw new Error(`Invalid ${PRODUCT_NAME} return address.`);
   const url = new URL(destination);
   const delivery = {
     environmentId: input.environmentId,

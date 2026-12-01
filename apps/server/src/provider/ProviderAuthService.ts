@@ -19,6 +19,7 @@ import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionMana
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import type { ProviderAuthController } from "@t3tools/provider-core/server/auth";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 export type { ProviderAuthController } from "@t3tools/provider-core/server/auth";
 
@@ -62,7 +63,12 @@ export class ProviderAuthService extends Context.Service<
       ownerSessionId: string,
     ) => Stream.Stream<ProviderAuthState, ProviderSetupError>;
     readonly tryHandlePromptCommand: (
-      input: ProviderAuthTarget & { readonly text: string; readonly hasAttachments: boolean },
+      input: ProviderAuthTarget & {
+        readonly text: string;
+        readonly hasAttachments: boolean;
+        /** False for agent, system and scheduled messages: no RPC scope check covered them. */
+        readonly sentByPerson: boolean;
+      },
     ) => Effect.Effect<boolean, ProviderSetupError>;
   }
 >()("t3/provider/ProviderAuthService") {}
@@ -83,7 +89,7 @@ export const makeProviderAuthService = Effect.gen(function* () {
         instanceId,
         operation,
         detail: instance
-          ? "This provider does not support sign-in in T3 Code."
+          ? `This provider does not support sign-in in ${PRODUCT_NAME}.`
           : "This provider instance is no longer available.",
       });
     }
@@ -305,6 +311,13 @@ export const makeProviderAuthService = Effect.gen(function* () {
         const instance = yield* registry.getInstance(input.instanceId);
         if (!instance?.auth?.isLogoutPrompt?.(input.text, input.hasAttachments)) {
           return false;
+        }
+        if (!input.sentByPerson) {
+          return yield* new ProviderSetupError({
+            instanceId: input.instanceId,
+            operation: "logout",
+            detail: "Only a person can sign out of a provider from chat. Sign out in Settings.",
+          });
         }
         return yield* credentialChanges.withPermit(
           Effect.gen(function* () {

@@ -11,3 +11,11 @@ if (HostProcess.Platform.defaultValue() === "win32") {
     process.env.TMP = longForm;
   } catch {}
 }
+
+// macOS hands out temp paths under /var, a symlink to /private/var, while realpath and Git
+// answer the /private form; canonicalize so equality checks compare one spelling.
+if (HostProcess.Platform.defaultValue() === "darwin") {
+  try {
+    process.env.TMPDIR = NodeFS.realpathSync.native(NodeOS.tmpdir());
+  } catch {}
+}

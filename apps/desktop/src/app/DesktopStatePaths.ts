@@ -1,5 +1,8 @@
 import * as Option from "effect/Option";
 
+import { brandDataDirectory } from "@t3tools/brand";
+import type { DesktopForkChannel } from "@t3tools/shared/forkIdentity";
+
 export type JoinPath = (first: string, ...segments: string[]) => string;
 
 function normalizeConfiguredBaseDir(t3Home: Option.Option<string>): Option.Option<string> {
@@ -14,9 +17,19 @@ export function resolveDesktopBaseDir(input: {
   readonly homeDirectory: string;
   readonly joinPath: JoinPath;
   readonly t3Home: Option.Option<string>;
+  /** Each channel has its own Zerobit data home; none is stock T3 Code's. */
+  readonly forkChannel?: DesktopForkChannel | undefined;
+  readonly platform: NodeJS.Platform;
+  /** `XDG_DATA_HOME` (Linux) and `LOCALAPPDATA` (Windows) move the default data home. */
+  readonly env?: Readonly<Record<string, string | undefined>>;
 }): string {
   return Option.getOrElse(normalizeConfiguredBaseDir(input.t3Home), () =>
-    input.joinPath(input.homeDirectory, ".t3"),
+    brandDataDirectory({
+      platform: input.platform,
+      homeDirectory: input.homeDirectory,
+      env: input.env ?? {},
+      channel: input.forkChannel,
+    }),
   );
 }
 

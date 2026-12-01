@@ -1,10 +1,15 @@
+import { CLI_ALIAS, CLI_NAME, RELEASE_REPOSITORY, type BrandChannel } from "@t3tools/brand";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { compareSemverVersions } from "./semver.ts";
 
-const CLI_RELEASE_REPOSITORY = "pingdotgg/t3code";
+// Zerobit Code publishes its own CLI archives; never follow upstream's releases, whose
+// versions and database migrations differ from Zerobit's.
+const CLI_RELEASE_REPOSITORY = RELEASE_REPOSITORY;
 export const CLI_RELEASES_PAGE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases`;
+/** The fork's install.sh; upstream's https://t3.codes/install.sh would install upstream's build. */
+export const CLI_INSTALL_SCRIPT_URL = `${CLI_RELEASES_PAGE_URL}/latest/download/install.sh`;
 export const CLI_RELEASE_CHECKSUMS_FILE = "SHA256SUMS";
 export const CLI_RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";
 
@@ -88,6 +93,22 @@ export const CLI_RELEASE_CHANNELS: ReadonlyArray<CliReleaseChannel> = [
 export function cliReleaseChannelOf(version: string): CliReleaseChannel {
   const channel = /^[^-+]+-(nightly|preview)\.\d{8}\.\d+$/.exec(version)?.[1];
   return channel === "nightly" || channel === "preview" ? channel : "stable";
+}
+
+/**
+ * The Zerobit Code install a release version belongs to. Nightly versions
+ * (`<x.y.z>-nightly.<YYYYMMDD>.<n>`) are Zerobit Code Nightly, a separate install with its own data
+ * home, port and commands; everything else is the stable install.
+ */
+export function forkChannelOfVersion(version: string): BrandChannel {
+  return cliReleaseChannelOf(version) === "nightly" ? "nightly" : "stable";
+}
+
+/** The commands an install's CLI goes by. Nightly's never shadow stable's `zerobit` and `zb`. */
+export function forkCliCommandNames(channel: BrandChannel): readonly [string, string] {
+  return channel === "nightly"
+    ? [`${CLI_NAME}-nightly`, `${CLI_ALIAS}-nightly`]
+    : [CLI_NAME, CLI_ALIAS];
 }
 
 /** Whether updating between these versions crosses Stable and Nightly. Preview builds cross nothing.

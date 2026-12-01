@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import {
   type CSSProperties,
   type FocusEvent,
@@ -23,6 +24,8 @@ interface PreviewPanelShellProps {
   workspaceArea?: boolean;
   workspaceFocusKey?: string;
   workspaceLabel?: string;
+  /** Names the active surface in the brief label a keyboard focus move shows. */
+  workspaceCueLabel?: string | undefined;
   mode: PreviewPanelMode;
   maximized?: boolean;
   inlineSize?: PreviewPanelInlineSize;
@@ -68,7 +71,8 @@ function returnFocus(host: HTMLElement, origin: HTMLElement | null) {
 function PreviewPanelShellFrame(
   props: PreviewPanelShellProps & { inlineSize: PreviewPanelInlineSize },
 ) {
-  const panelArea = workspaceAreaProps("panel", 4, props.workspaceLabel ?? "Workspace panel");
+  const gt = useGT();
+  const panelArea = workspaceAreaProps("panel", 4, props.workspaceLabel ?? gt("Workspace panel"));
   const isInline = props.mode === "inline";
   const collapsible = isInline && props.open !== undefined;
   const open = props.open ?? true;
@@ -155,6 +159,7 @@ function PreviewPanelShellFrame(
       }}
       {...(props.workspaceArea ? panelArea : {})}
       data-workspace-focus-key={props.workspaceFocusKey}
+      data-workspace-cue-label={props.workspaceCueLabel}
       data-workspace-unavailable={collapsible && !open ? "true" : undefined}
       onMouseDown={props.onMouseDown}
       onMouseUp={props.onMouseUp}

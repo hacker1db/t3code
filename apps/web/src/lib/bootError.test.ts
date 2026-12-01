@@ -7,6 +7,7 @@ import {
   resolveTriageCommand,
   updateActionFor,
 } from "./bootError";
+import { CLI_NAME } from "@t3tools/brand";
 
 const desktopWith = (getState: () => Promise<DesktopCliCommandState>) =>
   ({ cliCommand: { getState } }) as unknown as DesktopBridge;
@@ -21,7 +22,9 @@ const notOnPath = (launcherPath: string | null): DesktopCliCommandState => ({
 describe("resolveTriageCommand", () => {
   it("prefers t3 on PATH, then the desktop launcher", async () => {
     const onPath = { ...notOnPath("/home/me/.t3/bin/t3"), onPath: true };
-    await expect(resolveTriageCommand(desktopWith(async () => onPath))).resolves.toBe("t3 triage");
+    await expect(resolveTriageCommand(desktopWith(async () => onPath))).resolves.toBe(
+      `${CLI_NAME} triage`,
+    );
     await expect(
       resolveTriageCommand(desktopWith(async () => notOnPath("/home/me/.t3/bin/t3"))),
     ).resolves.toBe("/home/me/.t3/bin/t3 triage");
@@ -43,18 +46,18 @@ describe("resolveTriageCommand", () => {
 
   it("falls back to npx without a usable desktop launcher", async () => {
     using _warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    await expect(resolveTriageCommand(undefined)).resolves.toBe("npx t3 triage");
-    await expect(resolveTriageCommand({} as DesktopBridge)).resolves.toBe("npx t3 triage");
+    await expect(resolveTriageCommand(undefined)).resolves.toBe(`${CLI_NAME} triage`);
+    await expect(resolveTriageCommand({} as DesktopBridge)).resolves.toBe(`${CLI_NAME} triage`);
     await expect(resolveTriageCommand(desktopWith(async () => notOnPath(null)))).resolves.toBe(
-      "npx t3 triage",
+      `${CLI_NAME} triage`,
     );
     const staleWindowsPathEntry = { ...notOnPath(null), supported: true, onPath: true };
     await expect(
       resolveTriageCommand(desktopWith(async () => staleWindowsPathEntry)),
-    ).resolves.toBe("npx t3 triage");
+    ).resolves.toBe(`${CLI_NAME} triage`);
     await expect(
       resolveTriageCommand(desktopWith(() => Promise.reject(new Error("ipc closed")))),
-    ).resolves.toBe("npx t3 triage");
+    ).resolves.toBe(`${CLI_NAME} triage`);
   });
 });
 
@@ -112,6 +115,9 @@ describe("buildErrorReport", () => {
     expect(report).toContain("[truncated]");
     expect(report.length).toBeLessThan(7_000);
     expect(report).toContain("Time: 2026-10-26T00:00:00.000Z");
+    expect(buildErrorReport(`${"x".repeat(5_999)}😀 tail`, environment)).toMatch(
+      new RegExp(`^x{5999}\\n\\[truncated\\]\\n`),
+    );
   });
 });
 

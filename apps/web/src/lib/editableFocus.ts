@@ -14,3 +14,12 @@ export function isEditableFocused(target: EventTarget | null = document.activeEl
   while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
   return element !== null && element.closest(EDITABLE_SELECTOR) !== null;
 }
+
+/** Whether focus is inside the composer while Vim mode is in NORMAL mode. */
+export function isComposerVimNormalFocused(
+  target: EventTarget | null = document.activeElement,
+): boolean {
+  let element = target instanceof Element ? target : null;
+  while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
+  return element !== null && element.closest('[data-vim-mode="normal"]') !== null;
+}

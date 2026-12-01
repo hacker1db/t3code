@@ -1,100 +1,159 @@
 # Keybindings
 
-Customize shortcuts in **Settings → Keybindings** on web and desktop. That page
-also lists the command IDs and defaults available in your version.
+Customize keyboard shortcuts in **Settings → Keybindings** on web and desktop. That page lists every available command ID and default binding.
 
-## Composer controls
+To free a default shortcut, choose **Unassign** from its row menu (**Reset to default** restores it).
 
-`mod+shift+d` starts dictation in the focused editor, or the composer, and finishes it on the next press;
-`Esc` discards the recording. Change the chord under **Composer: Start or Finish
-Dictation**, and the hold or toggle behavior in **Settings → Voice**. See
-[Voice input](./voice-input.md).
+> Note: `mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux.
 
-In **Settings → Chat → Send shortcut**, choose whether Enter sends, requires
-`mod+Enter` for multiline prompts, or always requires `mod+Enter`. `Shift+Enter`
-inserts a new line. This applies to the web and desktop composer at desktop widths.
+## Common composer shortcuts
 
-**Follow-up behavior** chooses Queue or Steer while the agent runs. Use
-`mod+Enter` to do the opposite for one message, even when the send shortcut
-requires a modifier. `mod+Alt+Enter` sends, keeps that thread running in the
-background, and opens a fresh new-thread composer. In a new thread, `mod+Enter`
-does the same. Change these shortcuts in **Settings → Keybindings** under
-**Composer: Opposite Queue or Steer Action**, **Composer: Start in Background**,
-or **Composer: Send and Start New Thread**. These bindings take priority over the
-send shortcut. Click the send button to use the configured follow-up behavior.
+| Action                      | Default           | Notes                                                              |
+| --------------------------- | ----------------- | ------------------------------------------------------------------ |
+| Start / finish dictation    | `mod+shift+d`     | `Esc` discards. See [Voice input](./voice-input.md).               |
+| Opposite queue/steer action | `mod+Enter`       | Uses the non-default follow-up behavior while a turn runs.         |
+| Start thread in background  | `mod+Alt+Enter`   | Also `mod+Enter` in a new thread; opens a fresh draft immediately. |
+| Send first queued message   | `mod+Shift+Enter` | Steers if running, or starts a turn if stopped.                    |
+| Pick model                  | `mod+shift+m`     | `mod+shift+up/down` switches providers inside the picker.          |
+| Pick host / environment     | `mod+shift+h`     | Bind **Composer: Cycle Host** to step without a menu.              |
+| Pick effort                 | `mod+shift+e`     | Bind **Increase/Decrease Effort** to step without a menu.          |
+| Pick permissions            | `mod+shift+a`     |                                                                    |
+| Pick workspace mode         | `mod+shift+x`     | `mod+shift+l` reuses the previous worktree directly.               |
+| Pick Git branch             | `mod+shift+g`     |                                                                    |
 
-When a thread has queued messages, `mod+Shift+Enter` sends the first one as a steer
-while a turn is running, or as a new turn when the thread is stopped. Change it under
-**Queue: Send First Queued Message** in Keybindings.
+Configure whether `Enter` sends or requires `mod+Enter` in **Settings → Chat → Send shortcut** (`Shift+Enter` always inserts a newline).
 
-Use `mod+shift+m` to choose a model and `mod+shift+h` to choose a host.
-To step a new thread to the next machine instead of opening the menu, bind
-**Composer: Cycle Host** in Keybindings. It has no default shortcut.
-Use `mod+shift+e` for effort, `mod+shift+a` for permissions, `mod+shift+x` for the
-workspace, and `mod+shift+g` for the Git branch. The workspace menu includes the
-current checkout, a new worktree, and the previous worktree when available.
-Use `mod+shift+l` to reuse the previous worktree directly.
+In the model picker, use `Left`/`Shift+Tab` to move to the provider list, `Right` to return to search or move into effort levels, and `Up`/`Down`/`Enter` to select.
 
-To change effort one step without opening the picker, bind
-**Composer: Increase Effort** and **Composer: Decrease Effort** in Keybindings.
-Both are unbound by default. Increase wraps from the highest level to the
-lowest, and decrease wraps from the lowest level to the highest.
+## Cycle through threads
 
-In the model picker, press Left in an empty search field or Shift+Tab to reach
-the provider list. Use Up/Down to move and Enter to choose. Right returns to
-model search. Right at the end of the search moves to the highlighted model's effort
-levels, and Left comes back. Choosing a model keeps the picker open on its effort. `mod+shift+up` and `mod+shift+down` switch providers directly and clear the
-search. These provider shortcuts can also be changed in Settings.
+`ctrl+tab` opens the next thread in the sidebar and `ctrl+shift+tab` the previous one, in the
+order the sidebar shows them, the same as `mod+shift+]` and `mod+shift+[`. They work everywhere
+except a terminal, which keeps Tab for itself.
 
-These shortcuts run inside the focused web or desktop client. `mod` uses Command
-on macOS and Ctrl on Windows and Linux, including GNOME, KDE Plasma, Niri, and
-Hyprland. If a custom desktop shortcut takes the same keys, choose another binding
-in Settings.
+## Move through a thread
 
-## Copy pull request references
+When the keyboard is not in a text field, plain keys scroll the open thread. Click the
+thread, or press `Esc` in the composer, to use them:
 
-With a PR open in the right panel or on the Pull requests page, use `mod+shift+c`
-to copy its URL and `mod+shift+k` to copy its number with a `#` prefix.
-Both shortcuts can be changed in Settings. Search for “Copy Link or Thread”
-or “Copy Number”. They copy the selected PR and leave terminal input alone.
-Without a PR, `mod+shift+c` copies the thread itself, which pastes into a
-composer as a thread chip.
+| Key                 | Command                    | Action                                       |
+| ------------------- | -------------------------- | -------------------------------------------- |
+| `j` / `k`           | `thread.scrollDown` / `Up` | Scroll to the next or previous message/block |
+| `d` / `u`           | `thread.scrollHalfPage…`   | Scroll forward or back half a screen         |
+| `ctrl+d` / `ctrl+u` | `thread.scrollHalfPage…`   | The same, on macOS                           |
+| `g`                 | `thread.scrollToTop`       | Jump to the start of the thread              |
+| `G`                 | `thread.scrollToBottom`    | Jump to the end and follow new output again  |
 
-## Find in a diff
+These keys never fire while the composer, an input, a terminal, a browser page, or a code
+editor has focus, or while a dialog, menu, or popover is open. Any other letter typed
+outside a text field still jumps into the composer, so start typing to return to it.
 
-Click into a diff in the Diff panel or a pull request's Code tab, then press
-`mod+f` to search every file in it, including folded files and unchanged lines
-hidden between changes. Enter and `Shift+Enter` move between matches, and a
-match in a folded file opens it. Escape closes the search. This shortcut is not
-configurable. A very large uncommitted diff loads its files as you scroll, and
-find only searches the files loaded so far.
+`Esc` in the composer leaves it and keeps the draft. `Esc` keeps its other meanings first:
+it closes the mention or slash menu, dismisses a prompt suggestion, cancels dictation, and
+closes any open popover or menu. Only an `Esc` that nothing else used leaves the composer.
 
-## iPad
+Scrolling back stops following new output; `G`, or scrolling to the end, follows it again.
+A scroll press moves to the start of the nearest message or tool block, between a quarter
+and most of the visible screen. Hold the key to keep scrolling.
 
-With a hardware keyboard, use `Cmd+1` through `Cmd+9` to open the first nine
-displayed threads. The shortcuts follow the current list filters and order.
-`Cmd+K` opens the command palette to search commands, projects, and threads.
-Use the arrow keys and Return to choose a result, or `Cmd+1` through `Cmd+9` to
-choose directly. Escape or `Cmd+K` closes the palette. Start a search with `>`
-to show only actions.
+These chords open related threads, from anywhere but a terminal, browser preview, or text
+field other than the composer:
 
-In a new thread, `Cmd+Shift+H` moves the draft to the next machine.
+| Shortcut | Command               | Action                                     |
+| -------- | --------------------- | ------------------------------------------ |
+| `ctrl+l` | `thread.openSubagent` | Open a subagent's thread                   |
+| `ctrl+h` | `thread.openParent`   | Return to the thread that started this one |
 
-In the composer, Return sends and `Shift+Return` inserts a new line. While a
-turn is running, `Cmd+Return` sends with the other follow-up action. To make
-Return insert a new line instead, change the Return key behavior in Settings →
-Keyboard; `Cmd+Return` then sends.
+On Windows and Linux, Ctrl is `mod`, so the defaults use `alt+l` and `alt+h`.
+`thread.openSubagent` opens the subagent card that has keyboard focus. Otherwise it opens
+the lowest card on screen, which is usually the latest one. With no card on screen, it
+opens the latest subagent in the thread. `thread.openParent` returns from a subagent, side
+chat, or delegated thread to its parent. In a top-level thread it does nothing, so `ctrl+h`
+keeps its usual meaning. In the composer, `ctrl+h` deletes backward on macOS unless the
+caret is at the very start.
 
-## Android
+## Move between projects and their threads
 
-With a hardware keyboard, the composer handles Return as on iPad, with `Ctrl` in
-place of `Cmd`. The on-screen keyboard's Return always inserts a new line.
+With project folders on, these chords move across the sidebar:
+
+| Shortcut       | Command                    | Action                                             |
+| -------------- | -------------------------- | -------------------------------------------------- |
+| `ctrl+shift+j` | `thread.nextInProject`     | Open the next thread in this project, wrapping     |
+| `ctrl+shift+k` | `thread.previousInProject` | Open the previous thread in this project, wrapping |
+| `ctrl+shift+l` | `project.next`             | Open the next project at its newest thread         |
+| `ctrl+shift+h` | `project.previous`         | Open the previous project at its newest thread     |
+
+On Windows and Linux the defaults use `alt+shift` instead. They work everywhere except a
+terminal or browser preview.
+
+## Copy pull request and thread references
+
+- `mod+shift+c`: Copies the open PR's URL (or copies a thread chip link when no PR is open).
+- `mod+shift+k`: Copies the open PR's `#number`.
+
+Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybindings**.
+
+## Find
+
+- **Current thread** (`chat.find`, default `mod+f` outside terminals/previews): Searches all messages and plans in the thread (requires an up-to-date server). Use `Enter` / `Shift+Enter` to step through matches and `Esc` to close.
+- **Diffs** (`mod+f` inside a diff or PR Code tab): Searches all loaded files in the diff, unfolding matching files. Not configurable. Very large uncommitted diffs only search files loaded so far.
+- **Browser page** (`preview.find`, default `mod+f` in a desktop browser tab): Searches the open page. If a page handles `mod+f` itself, use the browser's **⋮** menu. Not supported in web clients or streamed browser tabs.
+
+## Hardware keyboards on iPad and Android
+
+- **iPad**: `Cmd+1`–`Cmd+9` open the first nine visible threads; `Cmd+K` opens the command palette (prefix with `>` for actions only); `Cmd+Shift+H` cycles host on a new thread. `Return` sends (`Shift+Return` for newline; `Cmd+Return` for opposite follow-up). Change Return behavior in **Settings → Keyboard**.
+- **Android**: Same composer Return behavior using `Ctrl` instead of `Cmd`. The on-screen keyboard's Return always inserts a newline.
+
+## Vim mode
+
+Enable **Settings → Chat → Vim mode** (`composerVimMode`) for Neovim-style modal editing in the composer, viewer navigation, output scrolling, and directional pane jumps. Turning Vim mode off restores all default non-Vim behavior.
+
+### Composer
+
+- `Esc` switches from `INSERT` to `NORMAL` mode; a lone `Esc` in `NORMAL` mode passes to the app.
+- Standard motions, operators, visual (`v` / `V`), yank/paste (`y` / `p`), and undo/redo (`u` / `Ctrl+r`).
+
+### File and diff viewers
+
+Click or focus a file or diff viewer to enter `VIEW` mode:
+
+- `j` / `k` (or `Ctrl+e` / `Ctrl+y`): move down or up by line (counts supported)
+- `h` / `l`: scroll horizontally when content overflows
+- `Ctrl+d` / `Ctrl+u`: half-page down or up; `Ctrl+f` / `Ctrl+b`: page down or up
+- `gg` / `G`: top or bottom; `zz`: center the current line
+- `/` / `?`, `n` / `N`: search forward or backward and step through matches
+- `]c` / `[c`: next or previous diff hunk; `v` / `V` / `y` / `yy`: visual select and yank; `gf`: open path in editor
+- `Esc`: clears `VISUAL` selection, search highlight, or a pending command; in plain `VIEW` mode, `Esc` is inert and does not close the viewer
+- `q` (in `VIEW` mode) or `mod+w` (`rightPanel.close`): closes the viewer
+
+### Chat / output pane
+
+Click or focus the chat output pane to enter `VIEW` mode:
+
+- `j` / `k`: scroll by line; `h` / `l`: scroll overflowing code blocks horizontally
+- `Ctrl+d` / `Ctrl+u`: half-page scroll; `Ctrl+f` / `Ctrl+b`: full-page scroll
+- `gg` / `G`: jump to top or bottom of the thread
+
+### Directional pane jumps
+
+Move focus between visible regions (sidebar, chat output, composer, right panel / file viewer / file explorer, and terminal) using their on-screen geometry:
+
+| Shortcut | Command                | Action           |
+| -------- | ---------------------- | ---------------- |
+| `ctrl+h` | `workspace.focusLeft`  | Focus pane left  |
+| `ctrl+j` | `workspace.focusDown`  | Focus pane down  |
+| `ctrl+k` | `workspace.focusUp`    | Focus pane up    |
+| `ctrl+l` | `workspace.focusRight` | Focus pane right |
+
+These commands are remappable or unassignable in **Settings → Keybindings**. Pass-through rules:
+
+- **Composer**: active in `NORMAL` mode; passes through in `INSERT` mode (keeping `Ctrl+h` as backspace on macOS).
+- **Embedded terminals**: always passes through to the terminal.
+- **Other text inputs**: always passes through.
 
 ## Edit the configuration file
 
-Keybindings live on the environment's machine, in
-`~/.t3/userdata/keybindings.json` by default. You can edit this file directly.
-It is a JSON array of rules:
+Keybindings are stored on the environment's machine at `~/.t3/userdata/keybindings.json` as a JSON array:
 
 ```json
 [
@@ -103,116 +162,47 @@ It is a JSON array of rules:
 ]
 ```
 
-T3 Code creates the file with its defaults and adds new defaults on later startups.
-New defaults do not replace commands you customized. If a new default overlaps one
-of your shortcuts, [rule order](#precedence) decides which runs.
-Invalid rules are ignored; if the file cannot be parsed, T3 Code uses defaults.
+New default bindings are added on startup without overwriting customized commands. Invalid rules are ignored; an unparseable file falls back to defaults.
 
-## Rule shape
+### Rule shape and key syntax
 
-Each rule requires a `key` shortcut and a `command` ID. An optional `when`
-expression restricts when it runs.
+Each rule requires `key` and `command`, plus an optional `when` condition. Project scripts use `script.{id}.run` (e.g. `script.test.run`).
 
-Project scripts use `script.{id}.run`, such as `script.test.run`.
+Join modifiers and keys with `+` (`mod`, `cmd`/`meta`, `ctrl`/`control`, `alt`/`option`, `shift`).
 
-## Key syntax
+### When conditions
 
-Join modifiers and a key with `+`, such as `mod+shift+d` or `ctrl+l`.
-`mod` means Command on macOS and Control elsewhere. Other modifiers are
-`cmd` / `meta`, `ctrl` / `control`, `alt` / `option`, and `shift`.
+Available context keys: `terminalFocus`, `terminalOpen`, `previewFocus`, `previewOpen`, `rightPanelOpen`, `modelPickerOpen`, `usagePageOpen`, `composerFocus`, `draftThreadRoute`, `turnRunning`, `composerEmpty`, `editableFocus`, `timelineKeys`, `vimMode`, `composerVimNormal`, `isWeb`, `isDesktop`, `isMac`. `timelineKeys` is true when plain keys can [scroll the thread](#move-through-a-thread); `vimMode` is true when **Vim mode** is enabled; `composerVimNormal` is true while the composer is in Vim `NORMAL` mode; `isMac` is true on macOS and iPadOS. Unknown keys evaluate to `false`.
 
-## When conditions
-
-Available context keys are `terminalFocus`, `terminalOpen`, `previewFocus`,
-`previewOpen`, `rightPanelOpen`, `modelPickerOpen`, `usagePageOpen`, `composerFocus`,
-`draftThreadRoute`, `turnRunning`, `editableFocus`, `isWeb`, and `isDesktop`.
-`rightPanelOpen` applies only to `rightPanel.new` and is true while the right panel is
-open; the default `mod+t` uses it to open the panel's new-tab menu.
-`draftThreadRoute` is true on a draft thread, including a restored draft, until it is first sent.
-`editableFocus` is true while a text field, the composer, or another editor has
-the keyboard. `isWeb` is true in a browser tab. `isDesktop` is true in the
-desktop app. Unknown keys evaluate to `false`.
-
-`mod+1` through `mod+9` jump to the first nine threads, and to models while the
-model picker is open. The thread jumps do not run while the model picker is open.
-Those defaults use `isDesktop` so they do not steal the
-browser's tab-switch shortcuts. Remove that condition in Settings if you want
-the same jumps in a browser.
-
-Combine keys with `!` for not, `&&` for and, `||` for or, and parentheses:
+Combine with `!`, `&&`, `||`, and parentheses:
 
 ```json
 { "key": "mod+j", "command": "terminal.toggle", "when": "terminalOpen && !terminalFocus" }
 ```
 
-## Find in the current thread
-
-`chat.find` searches conversation messages and proposed plans in the active thread. Entering a
-query searches the entire thread, including older messages. Thread search requires server support;
-update an older server to enable it. Select **Retry** if a search fails. It defaults to
-`mod+f` outside terminals and previews. Press **Enter** or **Shift+Enter** to move between matches,
-and **Escape** to close find.
-
-## Find on a browser page
-
-`preview.find` (`mod+f` while a browser has focus) searches the open page in the desktop app. It
-is also in the browser's **⋮** menu and the command palette. A page that handles `mod+f` itself,
-such as a code editor, keeps its own find. Use the **⋮** menu to reach the browser's find there.
-Streamed browser tabs and T3 Code in a web browser do not support it.
+> Tip: `mod+1`–`mod+9` default to `isDesktop` so they don't hijack browser tabs. Remove that condition in Settings if you want thread jumps on web.
 
 ## Precedence
 
-The last rule whose key and condition both match wins, even if it belongs to a
-different command. Put a more specific rule after a general one when they share
-a shortcut.
+The last matching rule in `keybindings.json` wins, even across different commands. Place more specific rules after general ones.
 
 ## Commands with special behavior
 
-`thread.stop` interrupts the running turn in the focused thread. It has no default
-shortcut; assign one in **Settings → Keybindings**.
+- `thread.stop`: Interrupts the running turn (unbound by default).
+- `thread.regenerateTitle`: Regenerates the focused thread's title (unbound by default).
+- `plans.toggle`: Shows or hides the [Plans view](./plans.md) in the right panel (unbound by default).
+- `plans.open`: Opens the full-screen [Plans page](./plans.md#plans-page) with the search, filters, and sort you used last (unbound by default).
+- `issues.open` / `projectBoards.open`: Open the Issues and Project boards pages (see [Source control](./source-control.md#project-boards); unbound by default).
+- `thread.undo` (`mod+z`): Undoes recent sidebar actions (unpin, settle, snooze, archive, discard draft) within 5 seconds, including consecutive actions of the same kind.
+- `navigation.back` (`mod+[`) / `navigation.forward` (`mod+]`): Moves through visited pages.
+- `chat.new` / `chat.newLocal` / `chat.newWithoutProject` (`mod+alt+n`): Start new threads using your [new-thread defaults](./thread-sidebar.md#start-a-thread) or [without a project](./thread-sidebar.md#start-without-a-project).
 
-`thread.regenerateTitle` generates a new title for the focused thread, like
-**Regenerate title** in the thread menu. It has no default shortcut.
+## Reserved and platform shortcuts
 
-`thread.undo` (`mod+z` by default) reverses the actions shown in the notice at the
-bottom of the sidebar, such as unpin, settle, snooze, archive, or discarding a
-draft. Consecutive
-actions of the same kind undo together. The notice remains available for five
-seconds after the latest action. Right after an action, the shortcut works even
-in a text field such as the composer. Once you type or press another key, the
-field gets its own undo back. Terminals always keep their native shortcut.
-
-`navigation.back` (`mod+[` by default) and `navigation.forward` (`mod+]`) move
-through the pages you have visited, like a browser's back and forward buttons.
-
-`chat.new` may ask you to choose a project when there is more than one.
-`chat.newLocal` skips that chooser. Both use your
-[new-thread defaults](./thread-sidebar.md#start-a-thread). `chat.newWithoutProject`
-(`mod+alt+n`) starts a thread [without a project](./thread-sidebar.md#start-without-a-project).
-
-## Reserved shortcuts
-
-In the desktop app, `mod+w` closes the focused terminal or the active right-panel
-tab. When nothing remains to close, it does nothing; it never closes the window. In a browser, `mod+w`
-closes the browser tab; rebind `rightPanel.close` and `terminal.close` to an available
-shortcut such as `alt+w`.
-
-`mod+shift+t` reopens the last closed tab across the app, including files,
-diffs, pull requests, browsers, and devices, in the order you closed them.
-A browser opens in a fresh session without its old page history. Incognito tabs
-can reopen until you reload or quit the app. This shortcut does not undo deleted work.
-Browsers also use it to reopen browser tabs; choose another binding in Settings
-if the browser takes it first.
-
-Many defaults include `!terminalFocus` so they do not intercept terminal input.
-Keep that condition when remapping them if you want the same behavior.
+- `mod+w` (desktop) closes the focused terminal, the selected range of right-panel tabs, or the active tab if there is no range. On web, browsers intercept `mod+w`. Rebind `rightPanel.close` and `terminal.close` to a shortcut such as `alt+w`.
+- `mod+shift+t`: Reopens the last closed panel tab (files, diffs, PRs, browsers, devices) in order. Browser tabs reopen as fresh sessions. Rebind on web if your browser intercepts it.
+- Keep `!terminalFocus` when remapping shortcuts that shouldn't intercept terminal input. `sidebar.toggle` ignores `Ctrl+B` inside terminals so `tmux` keeps its prefix (`Cmd+B` still works on macOS).
 
 ## Desktop quit shortcut
 
-Use `Cmd+Q` on macOS or `Ctrl+Q` on Windows and Linux. In the default **Hold** mode,
-hold for 1.2 seconds or press twice within 500 milliseconds. Holding requires
-keyboard repeat; if repeat is disabled, use two presses or the application menu.
-
-Change **Settings → General → Confirmations → Quit shortcut** to **Direct** for a
-single press or **Double press** for two presses only. Choosing **Quit** from the
-application menu always quits immediately.
+`Cmd+Q` (macOS) or `Ctrl+Q` (Windows/Linux) defaults to **Hold** mode: hold for 1.2 seconds or press twice within 500 ms. Change this in **Settings → General → Confirmations → Quit shortcut** to **Direct** or **Double press**. Quitting from the application menu always exits immediately.

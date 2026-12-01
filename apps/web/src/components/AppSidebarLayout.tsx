@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
 import {
   useEffect,
@@ -9,7 +10,12 @@ import {
 } from "react";
 import { useLocation, useRouter, type AnyRouter } from "@tanstack/react-router";
 
-import { moveWorkspaceFocus, workspaceAreaProps } from "../lib/workspaceFocus";
+import {
+  moveWorkspaceFocus,
+  moveWorkspaceFocusDirection,
+  REVEAL_SIDEBAR_ACTION,
+  workspaceAreaProps,
+} from "../lib/workspaceFocus";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { isElectron } from "../env";
 import {
@@ -20,10 +26,13 @@ import {
 import { getLocalStorageItem, removeLocalStorageItem } from "../hooks/useLocalStorage";
 import {
   isRichTextBoldShortcut,
+  isSidebarToggleShortcut,
   resolveShortcutCommand,
+  resolveWorkspaceDirectionShortcutCommand,
   shortcutLabelForCommand,
+  type WorkspaceDirectionCommand,
 } from "../keybindings";
-import { isEditableFocused } from "../lib/editableFocus";
+import { isComposerVimNormalFocused, isEditableFocused } from "../lib/editableFocus";
 import { isPreviewFocused } from "../lib/previewFocus";
 import { isTerminalFocused } from "../lib/terminalFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
@@ -31,7 +40,8 @@ import { selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { cn, isMacPlatform } from "../lib/utils";
 import { primaryServerKeybindingsAtom } from "../state/server";
-import { useEnvironmentIdentificationMode } from "../hooks/useSettings";
+import { getClientSettings, useEnvironmentIdentificationMode } from "../hooks/useSettings";
+import type { PaneDirection } from "../vim/paneNavigation";
 import {
   PanelAnimationSuppressionProvider,
   usePanelAnimationSettings,
@@ -61,10 +71,10 @@ import {
   useSidebar,
   useSidebarVisibility,
 } from "./ui/sidebar";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { registerCommands, registerMenuAction } from "../shortcuts/dispatcher";
 import { resolveThreadRouteRef } from "../threadRoutes";
+import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 const MACOS_TRAFFIC_LIGHTS_LEFT_INSET = "var(--desktop-window-controls-inset, 90px)";
 
@@ -118,11 +128,10 @@ function readInitialThreadSidebarWidth(): number {
   try {
     return resolveInitialThreadSidebarWidth(
       getLocalStorageItem(THREAD_SIDEBAR_WIDTH_STORAGE_KEY, Schema.Finite),
-      window.innerWidth,
     );
   } catch (error) {
     console.error("Could not read persisted thread sidebar width.", error);
-    return resolveInitialThreadSidebarWidth(null, window.innerWidth);
+    return resolveInitialThreadSidebarWidth(null);
   }
 }
 
@@ -172,6 +181,13 @@ export function registerNavigationHistoryCommands(router: AnyRouter): () => void
   );
 }
 
+const WORKSPACE_DIRECTION_BY_COMMAND: Record<WorkspaceDirectionCommand, PaneDirection> = {
+  "workspace.focusLeft": "left",
+  "workspace.focusDown": "down",
+  "workspace.focusUp": "up",
+  "workspace.focusRight": "right",
+};
+
 // Capture phase, so F6 also leaves widgets that swallow keys, such as the terminal.
 function registerWorkspaceFocusCommands(router: AnyRouter): () => void {
   const move = (direction: 1 | -1) => (event: KeyboardEvent) => {
@@ -188,6 +204,31 @@ function registerWorkspaceFocusCommands(router: AnyRouter): () => void {
         capture: true,
         when: (event) => !isKeybindingCaptureTarget(event),
         context: () => readRoutePanelsOpen(router),
+        // Ctrl+h/j/k/l pane jumps resolve here rather than as plain commands so they win over
+        // older defaults that startup backfill leaves after them in keybindings.json.
+        onKeyDown: (event) => {
+          if (event.isComposing || isCommandPaletteOpen()) return false;
+          const command = resolveWorkspaceDirectionShortcutCommand(
+            event,
+            appAtomRegistry.get(primaryServerKeybindingsAtom),
+            {
+              context: {
+                terminalFocus: isTerminalFocused(),
+                previewFocus: isPreviewFocused(),
+                editableFocus: isEditableFocused(event.target),
+                composerVimNormal: isComposerVimNormalFocused(event.target),
+                vimMode: getClientSettings().composerVimMode,
+                modelPickerOpen: isModelPickerOpen(),
+                ...readRoutePanelsOpen(router),
+              },
+            },
+          );
+          if (command === null) return false;
+          event.preventDefault();
+          event.stopPropagation();
+          moveWorkspaceFocusDirection(WORKSPACE_DIRECTION_BY_COMMAND[command]);
+          return true;
+        },
       },
     ),
     // A focused desktop browser forwards the keys; its renderer focus is stale.
@@ -314,10 +355,11 @@ function registerAppShellCommands(router: AnyRouter, shellElement: Element): () 
 }
 
 function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
+  const gt = useGT();
   const router = useRouter();
   const usagePageOpen = useLocation({ select: (location) => location.pathname === "/usage" });
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const { toggleSidebar } = useSidebar();
+  const { isMobile, setOpen, setOpenMobile, toggleSidebar } = useSidebar();
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
   const isSidebarVisible = useSidebarVisibility();
   const environmentIdentificationMode = useEnvironmentIdentificationMode();
@@ -347,15 +389,17 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
         // the toggle stays available everywhere else.
         return;
       }
-      const command = resolveShortcutCommand(event, keybindings, {
-        context: {
-          terminalFocus: isTerminalFocused(),
-          previewFocus: isPreviewFocused(),
-          ...readRoutePanelsOpen(router),
-          usagePageOpen,
-        },
-      });
-      if (command !== "sidebar.toggle") return;
+      if (
+        !isSidebarToggleShortcut(event, keybindings, {
+          context: {
+            terminalFocus: isTerminalFocused(),
+            previewFocus: isPreviewFocused(),
+            ...readRoutePanelsOpen(router),
+            usagePageOpen,
+          },
+        })
+      )
+        return;
 
       event.preventDefault();
       event.stopPropagation();
@@ -371,6 +415,14 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
       unsubscribe?.();
     };
   }, [keybindings, router, showSidebar, toggleSidebar, usagePageOpen]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the command palette's Go To sidebar reveal while this shell has a sidebar
+  useEffect(() => {
+    if (!showSidebar) return;
+    return registerMenuAction(REVEAL_SIDEBAR_ACTION, () =>
+      isMobile ? setOpenMobile(true) : setOpen(true),
+    );
+  }, [isMobile, setOpen, setOpenMobile, showSidebar]);
 
   // The control lives as long as the shell, so it carries the shell's commands. Created
   // once so re-renders never re-register them.
@@ -389,23 +441,24 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
       data-sidebar-control=""
     >
       {showSidebar ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <SidebarTrigger
-                variant={isSidebarVisible && stageBackdropVariant ? "media-navigation" : "ghost"}
-                className={cn(
-                  "pointer-events-auto",
-                  isSidebarVisible && stageBackdropVariant && "relative top-auto translate-y-0",
-                )}
-                aria-label="Toggle main sidebar"
-              />
-            }
-          />
-          <TooltipPopup side="bottom">
-            Toggle main sidebar{shortcutLabel ? ` (${shortcutLabel})` : ""}
-          </TooltipPopup>
-        </Tooltip>
+        <SharedTooltipTrigger
+          render={
+            <SidebarTrigger
+              variant={isSidebarVisible && stageBackdropVariant ? "media-navigation" : "ghost"}
+              className={cn(
+                "pointer-events-auto",
+                isSidebarVisible && stageBackdropVariant && "relative top-auto translate-y-0",
+              )}
+              aria-label={gt("Toggle main sidebar")}
+            />
+          }
+          label={
+            shortcutLabel
+              ? gt("Toggle main sidebar ({shortcut})", { shortcut: shortcutLabel })
+              : gt("Toggle main sidebar")
+          }
+          side="bottom"
+        />
       ) : null}
     </div>
   );
@@ -418,7 +471,8 @@ export function AppSidebarLayout({
   children: ReactNode;
   showSidebar?: boolean;
 }) {
-  const sidebarArea = workspaceAreaProps("sidebar", 0, "Threads");
+  const gt = useGT();
+  const sidebarArea = workspaceAreaProps("sidebar", 0, gt("Threads"));
   const [sidebarRouteReveal] = useState<SidebarRouteReveal>(() => ({
     observedKey: null,
     pendingKey: null,
@@ -441,7 +495,7 @@ export function AppSidebarLayout({
     } catch (error) {
       console.error("Could not clear persisted thread sidebar width.", error);
     }
-    setSidebarWidth(resolveInitialThreadSidebarWidth(null, viewportWidth));
+    setSidebarWidth(resolveInitialThreadSidebarWidth(null));
   };
   const isWindowFullscreen = useSyncExternalStore(
     subscribeToWindowFullscreen,
@@ -475,8 +529,9 @@ export function AppSidebarLayout({
               data-app-sidebar=""
               {...sidebarArea}
               role="navigation"
-              aria-label="Threads"
+              aria-label={gt("Threads")}
               resizable={{
+                collapseOnResize: true,
                 maxWidth: sidebarMaximumWidth,
                 minWidth: sidebarMinimumWidth,
                 shouldAcceptWidth: ({ currentWidth, nextWidth, wrapper }) =>

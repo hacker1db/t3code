@@ -14,8 +14,17 @@ on:
 
 permissions:
   contents: read
-  issues: write
-  pull-requests: write
+
+# Per-PR events supersede each other at the run level, in arrival order (a job-level group
+# is joined when the job starts, so an older run's slower job could cancel the newer one).
+# Other comments and pushes get a unique group so they never cancel a PR's run.
+concurrency:
+  group: >-
+    ${{ (github.event_name == 'pull_request_target' ||
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '/recheck-vouch')))
+      && format('pr-vouch-run-{0}', github.event.pull_request.number || github.event.issue.number)
+      || format('pr-vouch-run-{0}', github.run_id) }}
+  cancel-in-progress: true
 
 jobs:
   collect-targets:
@@ -25,6 +34,8 @@ jobs:
       github.event_name != 'issue_comment' ||
       (github.event.issue.pull_request && contains(github.event.comment.body, '/recheck-vouch'))
     runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: read
     outputs:
       targets: ${{ steps.collect.outputs.targets }}
     steps:
@@ -71,9 +82,9 @@ jobs:
     needs: collect-targets
     if: ${{ needs.collect-targets.outputs.targets != '[]' }}
     runs-on: ubuntu-24.04
-    concurrency:
-      group: pr-vouch-${{ matrix.target.number }}
-      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: write
     strategy:
       fail-fast: false
       matrix:
@@ -81,12 +92,48 @@ jobs:
     steps:
       - id: vouch
         name: Check PR author trust
-        uses: mitchellh/vouch/action/check-user@d66fa29a64600490892131ad87597c30c91fcac4 # v1.5.0
-        with:
-          user: ${{ matrix.target.user }}
-          allow-fail: true
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_AUTHOR: ${{ matrix.target.user }}
+        with:
+          script: |
+            const username = process.env.PR_AUTHOR;
+            if (username.endsWith("[bot]")) {
+              core.setOutput("status", "bot");
+              return;
+            }
+
+            let permission;
+            try {
+              const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
+                ...context.repo,
+                username,
+              });
+              permission = data.permission;
+            } catch (error) {
+              if (![403, 404].includes(error.status)) throw error;
+            }
+
+            if (["admin", "write"].includes(permission)) {
+              core.setOutput("status", "collaborator");
+              return;
+            }
+
+            const { data: file } = await github.rest.repos.getContent({
+              ...context.repo,
+              path: ".github/VOUCHED.td",
+              ref: context.payload.repository.default_branch,
+            });
+            const text = Buffer.from(file.content, "base64").toString("utf8");
+            const login = username.toLowerCase();
+            for (const line of text.split("\n")) {
+              const entry = /^(-?)github:(\S+)/i.exec(line.trim());
+              if (entry?.[2].toLowerCase() === login) {
+                core.setOutput("status", entry[1] ? "denounced" : "vouched");
+                return;
+              }
+            }
+            core.setOutput("status", "unknown");
 
       - name: Sync PR labels
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0

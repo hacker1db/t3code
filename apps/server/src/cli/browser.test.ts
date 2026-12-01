@@ -14,6 +14,7 @@ import { ChildProcessSpawner } from "effect/process";
 import packageJson from "../../package.json" with { type: "json" };
 import * as PreviewBrowserHost from "../preview/PreviewBrowserHost.ts";
 import { browserCommand } from "./browser.ts";
+import { PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 const USERNS_RESTRICTION = "/proc/sys/kernel/apparmor_restrict_unprivileged_userns";
 const BROWSER_ROOT = "/home/me/.t3/tools/chrome-headless-shell";
@@ -134,6 +135,6 @@ it.effect.each([
     expect(result.loads).toEqual([LOAD]);
     expect(result.profile).toBe(input.written);
     expect(result.output).toContain(input.said);
-    expect(result.output).toContain("This host is ready for T3's browser.");
+    expect(result.output).toContain(`This host is ready for ${PRODUCT_SHORT_NAME}'s browser.`);
   }),
 );

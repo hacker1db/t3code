@@ -48,6 +48,7 @@ import {
 import { sessionModelStateFromInitialize } from "@t3tools/provider-acp/server/runtimeModel";
 import { discoverGrokSkills } from "./skills.ts";
 import { grokProbeEnvironment } from "./probeEnvironment.ts";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 const GROK_PRESENTATION = {
   displayName: "Grok",
@@ -92,7 +93,7 @@ export const buildInitialGrokProviderSnapshot = Effect.fn(
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Grok is disabled in T3 Code settings.",
+        message: `Grok is disabled in ${PRODUCT_NAME} settings.`,
       },
     });
   }
@@ -418,7 +419,7 @@ export const checkGrokProviderStatus = Effect.fn("checkGrokProviderStatus")(func
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Grok is disabled in T3 Code settings.",
+        message: `Grok is disabled in ${PRODUCT_NAME} settings.`,
       },
     });
   }

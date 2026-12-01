@@ -4,6 +4,10 @@ import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { msg } from "gt-react";
+
+import { m } from "../i18n/messages";
+import { CLI_NAME } from "@t3tools/brand";
 
 type DesktopCliCommandBridge = DesktopBridge["cliCommand"];
 
@@ -12,7 +16,7 @@ class DesktopCliCommandUnavailableError extends Schema.TaggedError<DesktopCliCom
   {},
 ) {
   override get message(): string {
-    return "The t3 command is unavailable.";
+    return m(msg("The {cliName} command is unavailable.", { cliName: CLI_NAME }));
   }
 }
 
@@ -21,7 +25,7 @@ class DesktopCliCommandLoadError extends Schema.TaggedError<DesktopCliCommandLoa
   { cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return "Failed to load the t3 command state.";
+    return m(msg("Failed to load the {cliName} command state.", { cliName: CLI_NAME }));
   }
 }
 

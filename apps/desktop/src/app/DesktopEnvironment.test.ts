@@ -63,13 +63,18 @@ describe("DesktopEnvironment", () => {
   it.effect("keeps implicit development state separate from production state", () =>
     Effect.gen(function* () {
       const development = yield* makeEnvironment(
-        {},
+        { forkChannel: "stable" },
         { VITE_DEV_SERVER_URL: "http://localhost:5173" },
       );
-      const production = yield* makeEnvironment();
+      const production = yield* makeEnvironment({ forkChannel: "stable" });
+      const nightly = yield* makeEnvironment({ forkChannel: "nightly" });
 
-      assert.equal(development.stateDir, "/Users/alice/.t3/dev");
-      assert.equal(production.stateDir, "/Users/alice/.t3/userdata");
+      const support = "/Users/alice/Library/Application Support";
+      assert.equal(development.stateDir, `${support}/Zerobit Code/dev`);
+      // Each channel has its own Zerobit home; neither opens stock T3 Code's ~/.t3.
+      assert.equal(production.stateDir, `${support}/Zerobit Code/userdata`);
+      assert.equal(production.forkIdentity.appId, "dev.hacker1db.zerobitcode");
+      assert.equal(nightly.stateDir, `${support}/Zerobit Code Nightly/userdata`);
     }),
   );
 });

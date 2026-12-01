@@ -1,15 +1,21 @@
 // @effect-diagnostics nodeBuiltinImport:off - Probes the server's native SQLite ownership lock.
 import * as NodeSqlite from "node:sqlite";
 
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { msg } from "gt-i18n";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+import { m } from "../i18n/messages.ts";
 import { BACKEND_QUIT_STOP_TIMEOUT } from "./DesktopBackendManager.ts";
+import { CLI_NAME, PRODUCT_SHORT_NAME, PRODUCT_NAME } from "@t3tools/brand";
 
 // The fields of the server's `server-runtime.json` that identify the owner of a T3 home.
 const HomeOwnerRuntimeState = Schema.Struct({
@@ -92,15 +98,119 @@ export const readLiveHomeOwner = Effect.fn("DesktopHomeOwner.readLiveHomeOwner")
 export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
   Option.match(owner, {
     onNone: () =>
-      "Another T3 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server.",
+      m(
+        msg(
+          "Another {productName} server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `{cliName} update`. If the older launcher cannot update, run `{cliName} service uninstall` and optionally reinstall with `{cliName} service install` from a current CLI. Pass `--base-dir` with the service's {productShortName} home to each command. Then reopen {productName}. You can also set a separate T3CODE_HOME and pair with the running server.",
+          { productShortName: PRODUCT_SHORT_NAME, cliName: CLI_NAME, productName: PRODUCT_NAME },
+        ),
+      ),
     onSome: (owner) => {
-      const kind = owner.serviceManaged
-        ? "The T3 Code background service"
-        : "Another T3 Code server (for example `t3 serve`, or one started over SSH)";
-      const version = owner.serverVersion ? `, version ${owner.serverVersion}` : "";
-      const stop = owner.serviceManaged
-        ? "Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home"
-        : "If a T3 Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server";
-      return `${kind} is using this T3 home (PID ${owner.pid}, port ${owner.port}${version}). ${stop}, and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server.`;
+      const variables = {
+        pid: String(owner.pid),
+        port: String(owner.port),
+        version: owner.serverVersion ?? "",
+      };
+      if (owner.serviceManaged) {
+        return owner.serverVersion
+          ? m(
+              msg(
+                "The {productName} background service is using this {productShortName} home (PID {pid}, port {port}, version {version}). Stop it with `{cliName} service uninstall`, passing `--base-dir` with this {productShortName} home, and reopen {productName}. You can also set a separate T3CODE_HOME and pair with the running server.",
+              ),
+              {
+                productShortName: PRODUCT_SHORT_NAME,
+                cliName: CLI_NAME,
+                ...variables,
+                productName: PRODUCT_NAME,
+              },
+            )
+          : m(
+              msg(
+                "The {productName} background service is using this {productShortName} home (PID {pid}, port {port}). Stop it with `{cliName} service uninstall`, passing `--base-dir` with this {productShortName} home, and reopen {productName}. You can also set a separate T3CODE_HOME and pair with the running server.",
+              ),
+              {
+                productShortName: PRODUCT_SHORT_NAME,
+                cliName: CLI_NAME,
+                ...variables,
+                productName: PRODUCT_NAME,
+              },
+            );
+      }
+      return owner.serverVersion
+        ? m(
+            msg(
+              "Another {productName} server (for example `{cliName} serve`, or one started over SSH) is using this {productShortName} home (PID {pid}, port {port}, version {version}). If a {productName} app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen {productName}. You can also set a separate T3CODE_HOME and pair with the running server.",
+            ),
+            {
+              productShortName: PRODUCT_SHORT_NAME,
+              cliName: CLI_NAME,
+              ...variables,
+              productName: PRODUCT_NAME,
+            },
+          )
+        : m(
+            msg(
+              "Another {productName} server (for example `{cliName} serve`, or one started over SSH) is using this {productShortName} home (PID {pid}, port {port}). If a {productName} app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen {productName}. You can also set a separate T3CODE_HOME and pair with the running server.",
+            ),
+            {
+              productShortName: PRODUCT_SHORT_NAME,
+              cliName: CLI_NAME,
+              ...variables,
+              productName: PRODUCT_NAME,
+            },
+          );
     },
   });
+
+const decodePairOutput = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ appLink: Schema.String })),
+);
+
+/** The app link from `t3 pair --json`; it prints one JSON line last. */
+export const parsePairAppLink = (stdout: string): Option.Option<string> =>
+  Option.fromUndefinedOr(stdout.trim().split("\n").at(-1)).pipe(
+    Option.flatMap(decodePairOutput),
+    Option.map((output) => output.appLink),
+  );
+
+const HOME_OWNER_PAIRING_TIMEOUT = Duration.seconds(30);
+
+/** Mints a one-time pairing link for the live server that owns this T3 home, through the bundled CLI. */
+export const mintHomeOwnerPairingLink = Effect.fn("DesktopHomeOwner.mintHomeOwnerPairingLink")(
+  function* () {
+    const environment = yield* DesktopEnvironment.DesktopEnvironment;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const handle = yield* spawner.spawn(
+      ChildProcess.make(
+        yield* HostProcess.ExecutablePath,
+        [
+          ...(environment.isPackaged ? ["--require", environment.compileCachePath] : []),
+          environment.backendEntryPath,
+          "pair",
+          "--json",
+          "--label",
+          `${PRODUCT_NAME} Desktop`,
+          "--base-dir",
+          environment.baseDir,
+        ],
+        {
+          cwd: environment.backendCwd,
+          env: { ELECTRON_RUN_AS_NODE: "1" },
+          extendEnv: true,
+          stdin: "ignore",
+          stderr: "ignore",
+        },
+      ),
+    );
+    const [stdout, exitCode] = yield* Effect.all(
+      [handle.stdout.pipe(Stream.decodeText(), Stream.mkString), handle.exitCode],
+      { concurrency: "unbounded" },
+    );
+    return exitCode === 0 ? parsePairAppLink(stdout) : Option.none<string>();
+  },
+  Effect.scoped,
+  Effect.timeoutOrElse({
+    duration: HOME_OWNER_PAIRING_TIMEOUT,
+    orElse: () => Effect.succeed(Option.none<string>()),
+  }),
+  Effect.orElseSucceed(() => Option.none<string>()),
+);

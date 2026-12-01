@@ -13,6 +13,7 @@ import * as ServerConfig from "../config.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import { scratchDirectories } from "../scratchDirectory.ts";
 import { isFilesystemRoot, managedWorktreesDirectories } from "../worktreesDirectory.ts";
 
 export class UnknownWorkspaceError extends Schema.TaggedError<UnknownWorkspaceError>()(
@@ -23,7 +24,7 @@ export class UnknownWorkspaceError extends Schema.TaggedError<UnknownWorkspaceEr
   },
 ) {
   override get message(): string {
-    return `'${this.cwd}' is not a registered project, a managed worktree, or a thread's worktree.`;
+    return `'${this.cwd}' is not a registered project, a tracked folder, a managed worktree, or a thread's worktree.`;
   }
 }
 
@@ -72,15 +73,19 @@ export const make = Effect.gen(function* () {
     function* (realPath) {
       const within = (root: string | null) => root !== null && isWithinRoot(path, realPath, root);
       const worktreeSettings = yield* settings.getSettings.pipe(
-        Effect.orElseSucceed(() => ({ worktreesDirectory: "", previousWorktreesDirectories: [] })),
+        Effect.orElseSucceed(() => ({
+          worktreesDirectory: "",
+          previousWorktreesDirectories: [],
+          scratchDirectory: "",
+          previousScratchDirectories: [],
+        })),
       );
       const home = yield* HostProcess.HomeDirectory;
-      const managedDirectories = managedWorktreesDirectories(
-        worktreeSettings,
-        config.worktreesDir,
-        path,
-        home,
-      );
+      // Earlier scratch locations keep the folders of No project threads made before a move.
+      const managedDirectories = [
+        ...managedWorktreesDirectories(worktreeSettings, config.worktreesDir, path, home),
+        ...scratchDirectories(worktreeSettings, config.baseDir, path, home),
+      ];
       const managed = (yield* Effect.forEach(managedDirectories, resolveRoot)).filter(
         (root) => root !== null,
       );
@@ -89,6 +94,12 @@ export const make = Effect.gen(function* () {
       const projects = yield* projectStore.listShells().pipe(Effect.orElseSucceed(() => []));
       for (const project of projects) {
         if (within(yield* resolveRoot(project.workspaceRoot))) return true;
+      }
+      // After every project folder: most tracked folders sit inside one and need no lookup.
+      for (const project of projects) {
+        for (const folder of project.trackedFolders ?? []) {
+          if (within(yield* resolveRoot(folder.path))) return true;
+        }
       }
 
       const threads = yield* sql<{ readonly worktreePath: string; readonly projectId: string }>`

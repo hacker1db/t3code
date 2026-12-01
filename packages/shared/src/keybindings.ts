@@ -20,6 +20,7 @@ export {
   shortcutKeyFromEvent,
   type ShortcutEventLike,
   type ShortcutModifierStateLike,
+  type ShortcutKeyboardLayoutMap,
 } from "./keybindingMatching.ts";
 
 export const US_SHIFTED_TO_UNSHIFTED_KEYS: ReadonlyMap<string, string> = new Map([
@@ -54,6 +55,44 @@ type WhenToken =
   | { type: "lparen" }
   | { type: "rparen" };
 
+/**
+ * Plain keys that scroll the thread. They run only while `timelineKeys` is true, that is with
+ * the keyboard outside text fields, terminals, previews, menus and dialogs, so typing is safe.
+ */
+const TIMELINE_KEYS_WHEN = "timelineKeys";
+const TIMELINE_KEYBINDINGS = [
+  ["j", "thread.scrollDown"],
+  ["k", "thread.scrollUp"],
+  ["d", "thread.scrollHalfPageDown"],
+  ["u", "thread.scrollHalfPageUp"],
+  ["g", "thread.scrollToTop"],
+  ["shift+g", "thread.scrollToBottom"],
+] as const satisfies ReadonlyArray<readonly [string, KeybindingRule["command"]]>;
+
+const THREAD_LINK_NAVIGATION_WHEN =
+  "!terminalFocus && !previewFocus && (!editableFocus || composerFocus)";
+const THREAD_LINK_NAVIGATION_KEYBINDINGS = [
+  ["l", "thread.openSubagent"],
+  ["h", "thread.openParent"],
+] as const satisfies ReadonlyArray<readonly [string, KeybindingRule["command"]]>;
+
+const PROJECT_NAVIGATION_WHEN = "!terminalFocus && !previewFocus";
+const PROJECT_NAVIGATION_KEYBINDINGS = [
+  ["j", "thread.nextInProject"],
+  ["k", "thread.previousInProject"],
+  ["l", "project.next"],
+  ["h", "project.previous"],
+] as const satisfies ReadonlyArray<readonly [string, KeybindingRule["command"]]>;
+
+const VIM_PANE_FOCUS_WHEN =
+  "vimMode && !terminalFocus && !previewFocus && (!editableFocus || composerVimNormal)";
+const VIM_PANE_FOCUS_KEYBINDINGS = [
+  ["ctrl+h", "workspace.focusLeft"],
+  ["ctrl+j", "workspace.focusDown"],
+  ["ctrl+k", "workspace.focusUp"],
+  ["ctrl+l", "workspace.focusRight"],
+] as const satisfies ReadonlyArray<readonly [string, KeybindingRule["command"]]>;
+
 export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+b", command: "sidebar.toggle" },
   { key: "f6", command: "workspace.focusNext" },
@@ -65,6 +104,7 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+]", command: "navigation.forward", when: "!terminalFocus" },
   { key: "mod+j", command: "terminal.toggle" },
   { key: "mod+alt+b", command: "rightPanel.toggle" },
+  { key: "mod+alt+e", command: "rightPanel.toggleMaximized" },
   { key: "mod+shift+b", command: "threadPanel.toggle", when: "!terminalFocus" },
   { key: "mod+t", command: "rightPanel.new", when: "rightPanelOpen && !terminalFocus" },
   { key: "mod+d", command: "terminal.split", when: "terminalFocus" },
@@ -72,6 +112,8 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+shift+d", command: "composer.dictation", when: "!terminalFocus" },
   { key: "mod+n", command: "terminal.new", when: "terminalFocus" },
   { key: "mod+w", command: "terminal.close", when: "terminalFocus" },
+  { key: "ctrl+alt+[", command: "terminal.previous", when: "terminalFocus && !isMac" },
+  { key: "ctrl+alt+]", command: "terminal.next", when: "terminalFocus && !isMac" },
   { key: "mod+w", command: "rightPanel.close", when: "!terminalFocus" },
   { key: "mod+shift+t", command: "view.reopenClosed" },
   { key: "mod+d", command: "diff.toggle", when: "!terminalFocus" },
@@ -127,6 +169,11 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+o", command: "editor.openFavorite" },
   { key: "mod+shift+[", command: "thread.previous" },
   { key: "mod+shift+]", command: "thread.next" },
+  // Browser-style cycling through the sidebar's threads, from anywhere but the terminal.
+  { key: "ctrl+tab", command: "thread.next", when: "!terminalFocus" },
+  { key: "ctrl+shift+tab", command: "thread.previous", when: "!terminalFocus" },
+  { key: "cmd+shift+[", command: "terminal.previous", when: "terminalFocus && isMac" },
+  { key: "cmd+shift+]", command: "terminal.next", when: "terminalFocus && isMac" },
   { key: "mod+shift+c", command: "thread.copyReference", when: "!terminalFocus" },
   { key: "mod+shift+s", command: "thread.settle", when: "!terminalFocus" },
   { key: "mod+shift+p", command: "thread.pin", when: "!terminalFocus" },
@@ -141,6 +188,23 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
     command,
     when: "modelPickerOpen && isDesktop",
   })),
+  // Ctrl on macOS, where it is free of Command chords; elsewhere Ctrl is `mod`, so Alt.
+  // shift+j/k walk threads inside the current project, shift+l/h walk projects.
+  ...PROJECT_NAVIGATION_KEYBINDINGS.flatMap(([letter, command]) => [
+    { key: `ctrl+shift+${letter}`, command, when: `isMac && ${PROJECT_NAVIGATION_WHEN}` },
+    { key: `alt+shift+${letter}`, command, when: `!isMac && ${PROJECT_NAVIGATION_WHEN}` },
+  ]),
+  // l opens a subagent, h returns to the parent. The handlers pass a key back to the composer
+  // when the chord would edit its text (see ChatView's thread navigation commands).
+  ...THREAD_LINK_NAVIGATION_KEYBINDINGS.flatMap(([letter, command]) => [
+    { key: `ctrl+${letter}`, command, when: `isMac && ${THREAD_LINK_NAVIGATION_WHEN}` },
+    { key: `alt+${letter}`, command, when: `!isMac && ${THREAD_LINK_NAVIGATION_WHEN}` },
+  ]),
+  // After the chords above, so these win the plain keys; Usage's own letters follow.
+  ...TIMELINE_KEYBINDINGS.map(([key, command]) => ({ key, command, when: TIMELINE_KEYS_WHEN })),
+  // On Windows and Linux Ctrl is `mod` (diff, usage), so the half-page chords are macOS only.
+  { key: "ctrl+d", command: "thread.scrollHalfPageDown", when: `isMac && ${TIMELINE_KEYS_WHEN}` },
+  { key: "ctrl+u", command: "thread.scrollHalfPageUp", when: `isMac && ${TIMELINE_KEYS_WHEN}` },
   { key: "c", command: "usage.cost", when: "usagePageOpen" },
   { key: "t", command: "usage.tokens", when: "usagePageOpen" },
   { key: "l", command: "usage.limits", when: "usagePageOpen" },
@@ -148,6 +212,12 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+shift+2", command: "usage.period.week", when: "usagePageOpen" },
   { key: "mod+shift+3", command: "usage.period.month", when: "usagePageOpen" },
   { key: "mod+shift+4", command: "usage.period.quarter", when: "usagePageOpen" },
+  // Directional pane jumps when Vim mode is enabled; gated off in terminals, inputs, and insert mode.
+  ...VIM_PANE_FOCUS_KEYBINDINGS.map(([key, command]) => ({
+    key,
+    command,
+    when: VIM_PANE_FOCUS_WHEN,
+  })),
 ];
 
 function normalizeKeyToken(token: string): string {
@@ -167,8 +237,10 @@ export function parseKeybindingShortcut(value: string): KeybindingShortcut | nul
     trailingEmptyCount += 1;
     tokens.pop();
   }
-  if (trailingEmptyCount > 0) {
+  if (trailingEmptyCount === 2) {
     tokens.push("+");
+  } else if (trailingEmptyCount !== 0) {
+    return null;
   }
   if (tokens.some((token) => token.length === 0)) {
     return null;
