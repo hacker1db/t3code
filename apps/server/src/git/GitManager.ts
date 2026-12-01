@@ -86,6 +86,7 @@ import {
 } from "../textGeneration/TextGenerationPresets.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
+import * as PullRequestStackBackend from "../pullRequest/PullRequestStackBackend.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { createdPullRequestKey } from "./linkCreatedPullRequest.ts";
@@ -848,6 +849,7 @@ function toPullRequestHeadRemoteInfo(pr: {
 export const make = Effect.gen(function* () {
   const gitCore = yield* GitVcsDriver.GitVcsDriver;
   const sourceControlProviders = yield* SourceControlProviderRegistry.SourceControlProviderRegistry;
+  const stackBackend = yield* Effect.serviceOption(PullRequestStackBackend.PullRequestStackBackend);
   const textGeneration = yield* TextGeneration.TextGeneration;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const projectSetupScriptRunner = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
@@ -3041,7 +3043,11 @@ export const make = Effect.gen(function* () {
       }
     }
     const layers = stacks.find((stack) => stack.some((layer) => layer.headRefName === branch));
+    const nativeStack = Option.isNone(stackBackend)
+      ? null
+      : yield* stackBackend.value.linkLayers({ cwd, layers: layers ?? stacks[0] ?? [] });
     return {
+      ...(nativeStack === null ? {} : { nativeStack }),
       layers: layers ?? stacks[0] ?? [],
       retargeted,
       rebaseNeeded,

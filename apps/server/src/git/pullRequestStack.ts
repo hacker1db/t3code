@@ -32,6 +32,12 @@ export interface PullRequestStackSyncResult {
   readonly updatedDescriptions: ReadonlyArray<number>;
   /** The remote the rebase hints' new bases live on. */
   readonly remoteName: string | null;
+  /** How the open layers were linked on the host; absent when nothing was linked. */
+  readonly nativeStack?: {
+    readonly backend: "gh-stack" | "builtin";
+    readonly stackNumber: number | null;
+    readonly reason: string | null;
+  };
 }
 
 export function renderStackSection(

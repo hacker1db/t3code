@@ -110,6 +110,7 @@ import {
   ThreadId,
   type TerminalMetadataStreamEvent,
   type PullRequestRef,
+  PullRequestOperationError,
   WS_METHODS,
   WsRpcGroup,
 } from "@t3tools/contracts";
@@ -271,6 +272,7 @@ import * as UsageService from "./usage/UsageService.ts";
 import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import * as TriageService from "./triage/TriageService.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
+import * as PullRequestStackBackend from "./pullRequest/PullRequestStackBackend.ts";
 import * as IssueService from "./issue/IssueService.ts";
 import * as ProjectBoardService from "./issue/ProjectBoardService.ts";
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
@@ -1526,6 +1528,19 @@ export const layerWsRpc = (
       const feedbackStore = yield* FeedbackStore.FeedbackStore;
       const guestShares = yield* GuestShareService.GuestShareService;
       const pullRequests = yield* PullRequestService.PullRequestService;
+      const stackBackend = yield* Effect.serviceOption(
+        PullRequestStackBackend.PullRequestStackBackend,
+      );
+      const requireStackBackend = (operation: string) =>
+        Effect.fromOption(stackBackend).pipe(
+          Effect.mapError(
+            () =>
+              new PullRequestOperationError({
+                operation,
+                detail: "This server cannot manage pull request stacks.",
+              }),
+          ),
+        );
       const issues = yield* IssueService.IssueService;
       const threadIssues = yield* ThreadIssueService.ThreadIssueService;
       const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
@@ -3060,6 +3075,12 @@ export const layerWsRpc = (
           withPullRequestViewer(input, pullRequests.labelCandidates(input)),
         [WS_METHODS.pullRequestsSetLabels]: (input) =>
           withPullRequestViewer(input, pullRequests.setLabels(input)),
+        [WS_METHODS.pullRequestsStackBackend]: (input) =>
+          requireStackBackend("stackBackend").pipe(
+            Effect.flatMap((backend) => backend.statusForProject(input.projectId)),
+          ),
+        [WS_METHODS.pullRequestsLinkStack]: (input) =>
+          requireStackBackend("linkStack").pipe(Effect.flatMap((backend) => backend.link(input))),
         [WS_METHODS.sourceControlLookupRepository]: (input) =>
           sourceControlRepositories.lookupRepository(input),
         [WS_METHODS.sourceControlCloneRepository]: (input) =>

@@ -287,6 +287,12 @@ import {
   PullRequestUpdateInput,
 } from "./pullRequest.ts";
 import {
+  PullRequestStackBackendStatus,
+  PullRequestStackBackendStatusInput,
+  PullRequestStackLinkInput,
+  PullRequestStackLinkResult,
+} from "./pullRequestStackBackend.ts";
+import {
   RelayClientInstallFailedError,
   RelayClientInstallProgressEventSchema,
   RelayClientStatusSchema,
@@ -725,6 +731,8 @@ export const WS_METHODS = {
   pullRequestsRequestReviewers: "pullRequests.requestReviewers",
   pullRequestsLabelCandidates: "pullRequests.labelCandidates",
   pullRequestsSetLabels: "pullRequests.setLabels",
+  pullRequestsStackBackend: "pullRequests.stackBackend",
+  pullRequestsLinkStack: "pullRequests.linkStack",
 
   // Issue tracking methods
   issuesList: "issues.list",
@@ -1483,6 +1491,18 @@ const WsPullRequestsLabelCandidatesRpc = Rpc.make(WS_METHODS.pullRequestsLabelCa
 const WsPullRequestsSetLabelsRpc = Rpc.make(WS_METHODS.pullRequestsSetLabels, {
   payload: PullRequestLabelChangeInput,
   success: Schema.Void,
+  error: PullRequestRpcError,
+});
+
+const WsPullRequestsStackBackendRpc = Rpc.make(WS_METHODS.pullRequestsStackBackend, {
+  payload: PullRequestStackBackendStatusInput,
+  success: PullRequestStackBackendStatus,
+  error: PullRequestRpcError,
+});
+
+const WsPullRequestsLinkStackRpc = Rpc.make(WS_METHODS.pullRequestsLinkStack, {
+  payload: PullRequestStackLinkInput,
+  success: PullRequestStackLinkResult,
   error: PullRequestRpcError,
 });
 
@@ -2709,6 +2729,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsPullRequestsRequestReviewersRpc,
   WsPullRequestsLabelCandidatesRpc,
   WsPullRequestsSetLabelsRpc,
+  WsPullRequestsStackBackendRpc,
+  WsPullRequestsLinkStackRpc,
   WsSourceControlLookupRepositoryRpc,
   WsSourceControlCloneRepositoryRpc,
   WsSourceControlPublishRepositoryRpc,

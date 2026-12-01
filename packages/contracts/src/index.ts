@@ -36,6 +36,7 @@ export * from "./projectClone.ts";
 export * from "./speech.ts";
 export * from "./pullRequest.ts";
 export * from "./pullRequestReviewGuide.ts";
+export * from "./pullRequestStackBackend.ts";
 export * from "./issue.ts";
 export * from "./projectBoard.ts";
 export * from "./orchestrationDispatch.ts";

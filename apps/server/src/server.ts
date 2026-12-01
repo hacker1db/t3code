@@ -61,6 +61,7 @@ import { speechHttpApiLayer } from "./speech/http.ts";
 import { speechStreamRouteLayer } from "./speech/stream.ts";
 import * as PullRequestProviderRegistry from "./pullRequest/PullRequestProviderRegistry.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
+import * as PullRequestStackBackend from "./pullRequest/PullRequestStackBackend.ts";
 import * as IssueService from "./issue/IssueService.ts";
 import * as ProjectBoardService from "./issue/ProjectBoardService.ts";
 import * as IssueTrackerConnections from "./issue/IssueTrackerConnections.ts";
@@ -482,6 +483,8 @@ const layerIssueService = ProjectBoardService.layer.pipe(
 const layerThreadIssueService = ThreadIssueService.layer;
 
 const layerGitManager = GitManager.layer.pipe(
+  // GitManager reads it optionally, so it is merged here for the RPC and MCP handlers too.
+  Layer.provideMerge(PullRequestStackBackend.layer),
   Layer.provide(Layer.merge(ProjectionStoreV2.layer, ProjectStore.layer)),
   Layer.provide(layerPullRequestService.pipe(Layer.provide(RuntimeLayer.layerProjectService))),
   Layer.provideMerge(RuntimeLayer.layerProjectSetupScriptRunner),
