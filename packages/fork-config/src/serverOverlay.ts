@@ -96,3 +96,11 @@ export function overlayServerSettings(
   }
   return out;
 }
+
+/** init.lua's `client` section with overrides applied, for the desktop shell's client settings. */
+export function luaClientSettingsSection(
+  effective: EffectiveConfig | undefined,
+): Record<string, unknown> | undefined {
+  const section = effective?.sections.client;
+  return isPlainObject(section) ? section : undefined;
+}

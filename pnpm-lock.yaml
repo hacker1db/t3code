@@ -495,6 +495,9 @@ importers:
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@t3tools/fork-config':
+        specifier: workspace:*
+        version: link:../../packages/fork-config
       '@t3tools/shared':
         specifier: workspace:*
         version: link:../../packages/shared
