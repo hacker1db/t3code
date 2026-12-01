@@ -115,19 +115,48 @@ async function isSafeTargetName(host: OpenWithHost, path: string): Promise<boole
     return (await host.stat(NodePath.posix.join(path, "Contents", "Info.plist"))) === null;
   }
   if ((stat.mode & 0o111) !== 0) return false;
-  // Extensionless files (README, Makefile, .gitignore) carry no handler of their own.
-  return extension === "" || SAFE_DOCUMENT_EXTENSIONS.has(extension);
+  const name = NodePath.posix.basename(path);
+  const dot = name.lastIndexOf(".");
+  // Launch Services reads the text after the last dot, even in a dotfile such as ".command".
+  if (dot === -1) return true;
+  if (dot === 0 && SAFE_DOTFILE_NAMES.has(name.toLowerCase())) return true;
+  return SAFE_DOCUMENT_EXTENSIONS.has(name.slice(dot).toLowerCase());
 }
+
+const SAFE_DOTFILE_NAMES = new Set([
+  ".gitignore",
+  ".gitattributes",
+  ".gitmodules",
+  ".editorconfig",
+  ".npmrc",
+  ".nvmrc",
+  ".prettierrc",
+  ".prettierignore",
+  ".eslintrc",
+  ".eslintignore",
+  ".dockerignore",
+  ".env",
+  ".envrc",
+]);
 
 /**
  * Plain folders and known document types only, never executables or bundles. Checks both the
  * name given and the symlink-resolved path, so a link named notes.md to run.command is refused.
  */
 export async function isOpenTargetAllowed(host: OpenWithHost, targetPath: string) {
+  return (await resolveAllowedTarget(host, targetPath)) !== null;
+}
+
+/** The symlink-resolved path to launch, or null when the name or its target is not allowed. */
+async function resolveAllowedTarget(
+  host: OpenWithHost,
+  targetPath: string,
+): Promise<string | null> {
   const resolved = await host.realpath(targetPath);
-  if (resolved === null) return false;
-  if (!(await isSafeTargetName(host, targetPath))) return false;
-  return resolved === targetPath || isSafeTargetName(host, resolved);
+  if (resolved === null) return null;
+  if (!(await isSafeTargetName(host, targetPath))) return null;
+  if (resolved !== targetPath && !(await isSafeTargetName(host, resolved))) return null;
+  return resolved;
 }
 
 // Apps that run what they open. Launch Services may list them for a document type, but only a
@@ -230,9 +259,13 @@ export async function openPathWithApplication(
   input: OpenPathWithApplicationInput,
   allowlist: OpenWithAllowlist,
 ): Promise<boolean> {
-  const targetPath = await validateTargetPath(host, input.path);
-  if (targetPath === null || !(await isOpenTargetAllowed(host, targetPath))) return false;
-  if (input.application === null) return host.openPath(targetPath);
+  const requestedPath = await validateTargetPath(host, input.path);
+  if (requestedPath === null) return false;
+  const targetPath = await resolveAllowedTarget(host, requestedPath);
+  if (targetPath === null) return false;
+  // Launch the checked, resolved path, and refuse if a link was swapped in since the check.
+  const stillResolves = async () => (await host.realpath(requestedPath)) === targetPath;
+  if (input.application === null) return (await stillResolves()) && host.openPath(targetPath);
   const application = await resolveAllowedApplication(
     host,
     targetPath,
@@ -240,6 +273,7 @@ export async function openPathWithApplication(
     allowlist,
   );
   if (application === null) return false;
+  if (!(await stillResolves())) return false;
   if (host.platform === "darwin") {
     return host.execFile("/usr/bin/open", macOpenArgs(application, targetPath)).then(
       () => true,

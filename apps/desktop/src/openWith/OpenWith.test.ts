@@ -367,6 +367,57 @@ describe("openPathWithApplication", () => {
     expect(calls).toEqual([]);
   });
 
+  it("reads a dotfile's extension the way Launch Services does", async () => {
+    const { host } = makeHost("darwin", {
+      "/work/.command": file,
+      "/work/.terminal": file,
+      "/work/.env": file,
+      "/work/.notes.md": file,
+    });
+    expect(await isOpenTargetAllowed(host, "/work/.command")).toBe(false);
+    expect(await isOpenTargetAllowed(host, "/work/.terminal")).toBe(false);
+    expect(await isOpenTargetAllowed(host, "/work/.env")).toBe(true);
+    expect(await isOpenTargetAllowed(host, "/work/.notes.md")).toBe(true);
+  });
+
+  it("launches the resolved path and refuses a link swapped after the check", async () => {
+    const links: Record<string, string> = { "/work/notes.md": "/work/real.md" };
+    const { host, calls } = makeHost(
+      "darwin",
+      { "/work/real.md": file, "/work/run.command": file },
+      {},
+      links,
+    );
+    expect(
+      await openPathWithApplication(
+        host,
+        { path: "/work/notes.md", application: null },
+        allowlist(),
+      ),
+    ).toBe(true);
+    expect(calls.map((call) => call.command)).toEqual(["/work/real.md"]);
+
+    const realpath = host.realpath;
+    let checks = 0;
+    const swapping: OpenWithHost = {
+      ...host,
+      realpath: async (path) => {
+        checks += 1;
+        if (checks > 1) links["/work/notes.md"] = "/work/run.command";
+        return realpath(path);
+      },
+    };
+    calls.length = 0;
+    expect(
+      await openPathWithApplication(
+        swapping,
+        { path: "/work/notes.md", application: null },
+        allowlist(),
+      ),
+    ).toBe(false);
+    expect(calls).toEqual([]);
+  });
+
   it("opens folders and documents with their default app, and refuses packages", async () => {
     const { host, calls } = makeHost("darwin", {
       "/work": directory,
