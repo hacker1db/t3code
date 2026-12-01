@@ -14,6 +14,8 @@ import {
   PullRequestReviewDecision,
   PullRequestReviewGuide,
   PullRequestReviewGuideRun,
+  PullRequestStackBackendKind,
+  PullRequestStackLinkResult,
   PullRequestState,
   PullRequestUnavailableError,
   PullRequestVisibility,
@@ -465,6 +467,15 @@ export const SyncPullRequestStackResult = Schema.Struct({
     Schema.Struct({ number: Schema.Int, headBranch: Schema.String, command: Schema.String }),
   ),
   updatedDescriptions: Schema.Array(Schema.Int),
+  nativeStack: Schema.optional(
+    Schema.Struct({
+      backend: PullRequestStackBackendKind,
+      stackNumber: Schema.NullOr(Schema.Int),
+      reason: Schema.NullOr(Schema.String),
+    }).annotate({
+      description: "gh-stack: the open layers form a GitHub stack. builtin: reason says why not.",
+    }),
+  ),
   next: Schema.optional(Schema.String),
 });
 export type SyncPullRequestStackResult = typeof SyncPullRequestStackResult.Type;
@@ -490,6 +501,46 @@ const SyncPullRequestStackTool = Tool.make("sync_pull_request_stack", {
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true)
   .annotate(Tool.OpenWorld, true);
+
+const LinkPullRequestStackTool = Tool.make("pull_request_stack_link", {
+  description:
+    "Stack open PRs in this thread's repository, bottom to top: each PR then targets the branch of the one below, and every description lists the stack. Uses GitHub's native stacks (gh stack) when available, else a builtin stack. Never pushes.",
+  parameters: Schema.Struct({
+    environmentId: OrchestratorMcpEnvironmentTarget,
+    threadId: Schema.optional(ThreadId.annotate({ description: "Thread. Default: this thread." })),
+    numbers: Schema.Array(PositiveInt)
+      .check(Schema.isMinLength(2), Schema.isMaxLength(12))
+      .annotate({ description: "PR numbers, bottom to top." }),
+  }),
+  success: PullRequestStackLinkResult,
+  failure: PullRequestToolError,
+  dependencies,
+})
+  .annotate(Tool.Title, "Stack pull requests")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutForge);
+
+const UnstackPullRequestsTool = Tool.make("pull_request_stack_unstack", {
+  description:
+    "Dissolve a GitHub-native stack by its stack number. Its PRs stay open with their current bases. Ask the user first.",
+  parameters: Schema.Struct({
+    environmentId: OrchestratorMcpEnvironmentTarget,
+    threadId: Schema.optional(ThreadId.annotate({ description: "Thread. Default: this thread." })),
+    stackNumber: PositiveInt,
+  }),
+  success: Schema.Struct({ stackNumber: Schema.Int }),
+  failure: PullRequestToolError,
+  dependencies,
+})
+  .annotate(Tool.Title, "Unstack pull requests")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, true)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutForge);
 
 const GuideTarget = Schema.Struct({
   url: PullRequestTargetInput.fields.url,
@@ -949,6 +1000,8 @@ export const PullRequestsToolkit = Toolkit.make(
   WatchPullRequestTool,
   UnwatchPullRequestTool,
   SyncPullRequestStackTool,
+  LinkPullRequestStackTool,
+  UnstackPullRequestsTool,
   WritePullRequestGuidesTool,
   ReadPullRequestGuideTool,
   ReadPullRequestTool,

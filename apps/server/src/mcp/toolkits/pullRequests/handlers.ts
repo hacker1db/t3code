@@ -31,6 +31,7 @@ import * as PullRequestWatchService from "../../../pullRequest/PullRequestWatchS
 import { resolveTarget, type ResolvedTarget } from "../../../pullRequest/pullRequestTarget.ts";
 import * as PullRequestReviewGuideService from "../../../pullRequest/PullRequestReviewGuideService.ts";
 import * as PullRequestService from "../../../pullRequest/PullRequestService.ts";
+import * as PullRequestStackBackend from "../../../pullRequest/PullRequestStackBackend.ts";
 import { reviewPositionInPatch } from "../../../pullRequest/pullRequestReviewPosition.ts";
 import {
   ownPullRequestRepositories,
@@ -351,6 +352,12 @@ const make = Effect.gen(function* () {
   const watches = yield* PullRequestWatchService.PullRequestWatchService;
   const pullRequests = yield* PullRequestService.PullRequestService;
   const git = yield* GitManager.GitManager;
+  const stackBackend = yield* Effect.serviceOption(PullRequestStackBackend.PullRequestStackBackend);
+  const requireStackBackend = Effect.fromOption(stackBackend).pipe(
+    Effect.mapError(
+      () => new PullRequestStackFailedError({ detail: "This server cannot manage stacks." }),
+    ),
+  );
 
   const projects = yield* ProjectService.ProjectService;
   const random = yield* SecureRandom.SecureRandom;
@@ -1037,6 +1044,7 @@ const make = Effect.gen(function* () {
           retargeted: result.retargeted,
           rebaseNeeded,
           updatedDescriptions: result.updatedDescriptions,
+          ...(result.nativeStack === undefined ? {} : { nativeStack: result.nativeStack }),
           ...(rebaseNeeded.length > 0
             ? {
                 next: "A parent was squashed or rebased, so the listed layers still carry its commits. Ask the user before running each rebase command and force-pushing it with `git push --force-with-lease`.",
@@ -1045,6 +1053,33 @@ const make = Effect.gen(function* () {
               ? { next: CHILD_PULL_REQUEST_REPORT_NEXT }
               : {}),
         };
+      }),
+    ),
+    pull_request_stack_link: writesThread((input) =>
+      Effect.gen(function* () {
+        const thread = yield* requireThread(PullRequestLinkFailedError, input.threadId);
+        const backend = yield* requireStackBackend;
+        return yield* backend
+          .link({ projectId: thread.projectId, numbers: input.numbers })
+          .pipe(
+            Effect.mapError(
+              (cause) => new PullRequestStackFailedError({ detail: cause.detail, cause }),
+            ),
+          );
+      }),
+    ),
+    pull_request_stack_unstack: writesThread((input) =>
+      Effect.gen(function* () {
+        const thread = yield* requireThread(PullRequestLinkFailedError, input.threadId);
+        const backend = yield* requireStackBackend;
+        yield* backend
+          .unstack({ projectId: thread.projectId, stackNumber: input.stackNumber })
+          .pipe(
+            Effect.mapError(
+              (cause) => new PullRequestStackFailedError({ detail: cause.detail, cause }),
+            ),
+          );
+        return { stackNumber: input.stackNumber };
       }),
     ),
     watch_pull_request: writesThread((input) => setWatching(input, true)),

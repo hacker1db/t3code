@@ -157,6 +157,16 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     "sync-pr-stack",
     "pull-request",
   ),
+  pull_request_stack_link: tool(
+    ["Stack", "Stacking", "Stacked", "pull requests"],
+    "update-pr",
+    "pull-request",
+  ),
+  pull_request_stack_unstack: tool(
+    ["Unstack", "Unstacking", "Unstacked", "pull requests"],
+    "update-pr",
+    "pull-request",
+  ),
   write_pull_request_guides: tool(
     ["Write", "Writing", "Started writing", "review guides"],
     "write-pr-guides",
