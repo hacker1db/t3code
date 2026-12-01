@@ -2022,6 +2022,10 @@
   "f844c41fac2d339c": "Текущий",
   "69154433587763c0": "Нет подходящих действий.",
   "90c3a382ecefa0ce": "Нет подходящих команд, проектов или тредов.",
+  "5ebcecf2239612d1": "Vim mode",
+  "9cc23815f968fc60": "Turn off vim mode",
+  "84bce7eeb6d810d2": "Turn on vim mode",
+  "80704cf35da59765": "Vim keys in the composer and file viewers",
   "60e47b3da5901619": "Настройки · {section}",
   "a03e4c1348ad9ba8": "Системная",
   "8bf65a425f50d140": "Светлая",
@@ -3244,6 +3248,8 @@
   "1e358a7392662403": "Некорректные данные запуска терминала",
   "78afe8f657a424b5": "Окружение не смогло сообщить данные использования.",
   "7e007018635dcd2b": "Это подключение не может изменять треды или проекты.",
+  "f9c2c2e8c9f75225": "Search backward",
+  "ee3e8bd8b7918aec": "Поиск",
   "87e3e1be8d076ca6": "Не удалось связаться с окружением. Повторите попытку.",
   "74a8fc3d3e10acaf": "Ссылка для входа неполная",
   "820397d04d4ea2df": "Закройте эту страницу и снова начните вход из своего агента.",
@@ -3331,10 +3337,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "на компьютере, который открыл эту страницу"
-      ]
+      "c": [" ", "на компьютере, который открыл эту страницу"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3346,10 +3349,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· этот доступ получит любой, кто это запустит"
-      ]
+      "c": [" ", "· этот доступ получит любой, кто это запустит"]
     }
   ],
   "c54cc9c75db9dc58": "Подтверждайте только тот вход, который вы только что начали.",
@@ -3927,6 +3927,9 @@
   "43fd98c90903aa3d": "Не удалось скопировать относительный путь",
   "a1ca50dcda1f7421": "Не удалось скопировать полный путь",
   "690690bf818d6f66": "API буфера обмена недоступен.",
+  "4d07efd1f3f3fc8f": "Default application",
+  "7eabec3f9d1d6e23": "Choose application…",
+  "6f198c972f304b64": "Clear recent applications",
   "4967584e8d0fb1c2": "Предпросмотр медиа",
   "67589dd912eacb7c": "Открыть во встроенном браузере",
   "5807c08e225c6b3d": "Скачать",
@@ -4138,7 +4141,13 @@
   ],
   "d951cb8c12ccd52e": "Открыть в…",
   "88c91fd12cf0f7d7": "Выберите редактор",
+  "83b43b1c340bbc8a": "Could not open with the default application",
+  "d21a9ca3a27a6cd6": "Could not open with {application}",
   "52ca471b3e83aa9a": "Default",
+  "1aee1ebc49f88408": "Open with",
+  "1d2c36fa58bdc2ed": "Default application",
+  "af8a74fc138f0379": "Choose application…",
+  "3512cfca1b713603": "Clear recent applications",
   "8413f3e7f703f14e": "Показать/скрыть панель сведений о треде",
   "a728e041b203714a": "Показать/скрыть сведения о треде ({shortcut})",
   "5417d84fba7b6b84": "Показать/скрыть сведения о треде",
@@ -7137,6 +7146,7 @@
       "c": "PR"
     }
   ],
+  "3504e689411bf90a": "Link into stack…",
   "98035bebbcecd0bf": [
     "Переоткрыть",
     " ",
@@ -7301,6 +7311,8 @@
   "ca287eb07dcd839a": "{term, select, mr {Открыть мерж-реквест #{number} на хостинге} cr {Открыть запрос на изменение #{number} на хостинге} other {Открыть пул-реквест #{number} на хостинге}}",
   "9e895407c233789c": "Открыть репозиторий {repository}",
   "2b55951478b71805": "Назад к пул-реквестам",
+  "7fe3f014442bbc51": "Local stack: each pull request targets the branch below it and its description lists the stack. It is not a GitHub stack.",
+  "32044b8cc4c6c57f": "Local stack",
   "efe5701992b34dfd": "получает изменения из",
   "26c22a87e8064697": "Вкладки пул-реквеста",
   "ccb3210828c51d7a": "{term, select, mr {Не удалось слить этот мерж-реквест} cr {Не удалось слить этот запрос на изменение} other {Не удалось слить этот пул-реквест}}",
@@ -7428,6 +7440,18 @@
       "c": "оставил комментарий"
     }
   ],
+  "93761191da8a951c": "Could not stack the pull requests",
+  "127ae9d958eeb550": "Linked into a GitHub stack",
+  "e03e35de69eca73d": "Linked into a local stack",
+  "9662c248654c2410": "Pull request numbers, bottom to top",
+  "9d6abd8c83dde46f": "41, 42, 43",
+  "4efdb2d1f608cf00": "Checking how this project stacks pull requests…",
+  "272e31b4209d114a": "Uses GitHub stacks (gh stack {version}).",
+  "ba546cfc009b131e": "Uses a local stack: bases are chained and each description lists it.",
+  "aa0b5c9bd568050e": "Uses a local stack. {reason}",
+  "230319bba3f3ff2a": "Link stack",
+  "dbae2a28a5823c38": "Link into stack",
+  "612f563e8f6fe800": "List open pull requests in this repository from the bottom of the stack to the top. Each one then targets the branch of the one below it.",
   "404ee0e0134b60ae": "Поиск «{query}» на всех хостах",
   "ca612a0074954046": "Проверка...",
   "8b04f78f836b6c11": "По этим фильтрам ничего нет",
@@ -7562,14 +7586,16 @@
   "f62eeb32134aff8d": "{term, select, mr {Откройте этот мерж-реквест, чтобы слить его стек} cr {Откройте этот запрос на изменение, чтобы слить его стек} other {Откройте этот пул-реквест, чтобы слить его стек}}",
   "7cd7da2abec6141e": "Закрыть сразу или протянуть по строкам, чтобы закрыть несколько",
   "bb0614eb361e525d": "Может быть устаревшим",
-  "f1152662c2b89b0d": [
-    "Стек #",
+  "abb6dc501c373027": [
+    "GitHub stack #",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     }
   ],
+  "1a1bed964605a433": "Could not unstack",
+  "b2722862d39b4a3c": "The gh stack extension could not unstack it. Check it on the server.",
   "ce703d4ba40dc9b4": "Слияние стека...",
   "8a883c4fbc127b68": "Включение автослияния стека...",
   "ac7feb9c583b02a0": "Rebase стека...",
@@ -7589,11 +7615,14 @@
   "b6f729119107a145": "{count, plural, one {Слить стек до '#'{number} в {base} ({count} {term, select, mr {мерж-реквест} cr {запрос на изменение} other {пул-реквест}})} few {Слить стек до '#'{number} в {base} ({count} {term, select, mr {мерж-реквеста} cr {запроса на изменение} other {пул-реквеста}})} many {Слить стек до '#'{number} в {base} ({count} {term, select, mr {мерж-реквестов} cr {запросов на изменение} other {пул-реквестов}})} other {Слить стек до '#'{number} в {base} ({count} {term, select, mr {мерж-реквеста} cr {запроса на изменение} other {пул-реквеста}})}}",
   "d4bfcdc6bb7676a3": "{count, plural, one {Слить {count} {term, select, mr {мерж-реквест} cr {запрос на изменение} other {пул-реквест}}?} few {Слить {count} {term, select, mr {мерж-реквеста} cr {запроса на изменение} other {пул-реквеста}}?} many {Слить {count} {term, select, mr {мерж-реквестов} cr {запросов на изменение} other {пул-реквестов}}?} other {Слить {count} {term, select, mr {мерж-реквеста} cr {запроса на изменение} other {пул-реквеста}}?}}",
   "9c28753c777c37b7": "{count, plural, one {Включить автослияние для {count} {term, select, mr {мерж-реквеста} cr {запроса на изменение} other {пул-реквеста}}?} few {Включить автослияние для {count} {term, select, mr {мерж-реквестов} cr {запросов на изменение} other {пул-реквестов}}?} many {Включить автослияние для {count} {term, select, mr {мерж-реквестов} cr {запросов на изменение} other {пул-реквестов}}?} other {Включить автослияние для {count} {term, select, mr {мерж-реквеста} cr {запроса на изменение} other {пул-реквеста}}?}}",
+  "c125de817738168b": "Unstack GitHub stack #{number}?",
   "b9f2a24a3757f6c9": "{count, plural, one {Выполнить rebase {count} {term, select, mr {мерж-реквеста} cr {запроса на изменение} other {пул-реквеста}}?} few {Выполнить rebase {count} {term, select, mr {мерж-реквестов} cr {запросов на изменение} other {пул-реквестов}}?} many {Выполнить rebase {count} {term, select, mr {мерж-реквестов} cr {запросов на изменение} other {пул-реквестов}}?} other {Выполнить rebase {count} {term, select, mr {мерж-реквеста} cr {запроса на изменение} other {пул-реквеста}}?}}",
   "d1bcf19eb2753fff": "#{number} и несмёрженные слои под ним будут слиты в {base} методом {method}. {host} проверит их правила перед слиянием или постановкой в очередь и выполнит rebase оставшегося стека после слияния.",
   "a86b49982e18784d": "#{number} и несмёрженные слои под ним будут слиты в {base} методом {method}, когда каждый из них выполнит требования {host}. Это может произойти сразу.",
+  "b5afe22ae12de209": "Dissolve the stack on GitHub with gh stack. Its open pull requests stay open with their current bases; merged or queued ones stay stacked.",
   "31d2f22f5a282719": "Удалённые ветки будут перебазированы снизу вверх на {base}. Это переписывает историю веток и может перезапустить проверки. Если слой завершится ошибкой, предыдущие обновления сохранятся.",
   "a0adf78733c368ae": "Слить стек",
+  "3caf6162782e33b5": "Unstack",
   "140dc384c58b74f3": "Rebase стека",
   "2ae374dd9a808904": [
     "Посмотреть стек #",
@@ -7637,6 +7666,7 @@
   ],
   "33d18dda74f6d7b3": "Отменить автослияние стека",
   "30440f98e929440a": "Rebase стека",
+  "3c5c4354071ac7d9": "Unstack…",
   "13718a03e3144142": "Каждый сливаемый слой должен быть открыт и готов к ревью.",
   "012c67c7f1a99e33": "Автослияние стека",
   "4aafe1baf113088a": "Слить стек",
@@ -7800,6 +7830,9 @@
   "088bf6e16e4b2021": "Squash и слияние",
   "5bc6dff0b3c8881e": "Rebase и слияние",
   "965d1caaafb2d40b": "Fast-forward слияние",
+  "e577a01bc12f395c": "Automatic",
+  "4e17dcd1864abbdd": "GitHub stacks (gh stack)",
+  "03e65b94b6c0466a": "Built-in chain",
   "f4cfb7364b140ea7": "Исправить в этом треде",
   "0a852506a368f97b": "Исправить замечания в этом треде",
   "0bea8e77dd872a03": "Исправить замечания в треде",
@@ -9885,6 +9918,10 @@
   "643c435693e92025": "Сбросить на последний выбранный",
   "9290d5de050e5302": "Способ слияния пул-реквестов по умолчанию",
   "3619911bbdb05fc1": "Последний выбранный",
+  "1ff8a41730763004": "How linked pull requests become a stack. Automatic uses GitHub's native stacks through the gh stack extension where it is installed and the repository has stacks, and otherwise chains each pull request onto the branch below.",
+  "4811913398f9ff7f": "Reset pull request stacks to default",
+  "12f75ba71c19294f": "Сбросить на автоматическую",
+  "e0c9afc66ff07a7a": "Pull request stacks",
   "87717de46afcdaed": "Как новые рабочие деревья в этом проекте заполняют git-подмодули.",
   "3212b4d0725a27c7": "Как новые рабочие деревья заполняют git-подмодули. Проекты и их t3.json могут это переопределить.",
   "74a80f6d7962be21": "Сбросить подмодули рабочих деревьев к значению по умолчанию",
@@ -11246,7 +11283,6 @@
     }
   ],
   "a8c2b705bbb43a80": "Совпадений не найдено.",
-  "ee3e8bd8b7918aec": "Поиск",
   "858561b97fdd72f2": "Поиск настроек",
   "fed2d32de2b0c566": "Очистить поиск по настройкам",
   "833639e235c97484": "Результаты поиска по настройкам",
@@ -12702,6 +12738,7 @@
   "7d0ab4cf50686d31": "заблаговременно автоматически открывать дифф пул-реквест pr правая панель агент завершение",
   "5256dd2ed3a24332": "меню команд доллар $ слеш /",
   "ade91c8927c48175": "поле ввода форматирование tiptap жирный курсив markdown стили wysiwyg",
+  "9dde1e55a996728d": "vim vi neovim modal normal insert visual keys hjkl composer viewer diff",
   "34d74827c2a8b009": "enter return command ctrl многострочный промпт новая строка поле ввода",
   "9d1013084c46ecce": "очередь корректировка выполняющийся ход отправить поведение по умолчанию поле ввода",
   "e5e7f5e1fb1f2e4c": "субагент боковой чат привязанный тред щелчок правая панель боковая панель основное окно command ctrl средняя кнопка",
@@ -12772,6 +12809,7 @@
   "12abd0fe135419bc": "авто pull ветка по умолчанию текущий checkout fast forward upstream",
   "a22700a2aa679898": "Способ слияния по умолчанию",
   "c4548ce84893201b": "пул-реквест слияние squash rebase последний выбранный",
+  "4ba10eba7c6a51a0": "stack stacked pull requests gh stack github native builtin chain",
   "f6c5ffe0b40ce8e2": "linear jira issue трекер задачи команда api ключ подключить привязать проект",
   "a4380762611c94e4": "Контроль версий",
   "2f251b69a6c324f3": "Интервал git fetch",
@@ -13263,7 +13301,6 @@
   "3fdcf67a7784790b": "Сбросить цену для {model} на автоматическую",
   "5780db6b91f30079": "Отменить сброс",
   "5fa2a72e1683ccc3": "Удалить строку",
-  "12f75ba71c19294f": "Сбросить на автоматическую",
   "8d1dfbc57b91d58e": "Пустые цены кеша используют цену ввода. Введите 0 для бесплатных токенов. Использование сопоставленной модели учитывается как модель, с которой она сопоставлена.",
   "3823a9490a8a4778": "Ячейки с разными значениями сохраняют цену каждого окружения, пока вы их не измените.",
   "a6b9c952d640c03a": "Не сохранено · {error}",

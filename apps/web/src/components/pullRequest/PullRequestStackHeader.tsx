@@ -18,7 +18,7 @@ export function PullRequestStackHeader({
       <div className="flex items-center justify-between gap-2">
         <span>
           <T>
-            Stack #<Var>{number}</Var>
+            GitHub stack #<Var>{number}</Var>
           </T>
         </span>
         {notice ? (

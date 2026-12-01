@@ -2023,6 +2023,10 @@
   "f844c41fac2d339c": "当前",
   "69154433587763c0": "没有匹配的操作。",
   "90c3a382ecefa0ce": "没有匹配的命令、项目或会话。",
+  "5ebcecf2239612d1": "Vim mode",
+  "9cc23815f968fc60": "Turn off vim mode",
+  "84bce7eeb6d810d2": "Turn on vim mode",
+  "80704cf35da59765": "Vim keys in the composer and file viewers",
   "60e47b3da5901619": "设置 · {section}",
   "a03e4c1348ad9ba8": "跟随系统",
   "8bf65a425f50d140": "浅色",
@@ -3249,6 +3253,8 @@
   "1e358a7392662403": "无效的终端启动参数",
   "78afe8f657a424b5": "此环境无法报告用量。",
   "7e007018635dcd2b": "此连接无法更改会话或项目。",
+  "f9c2c2e8c9f75225": "Search backward",
+  "ee3e8bd8b7918aec": "搜索",
   "87e3e1be8d076ca6": "无法访问此环境。请重试。",
   "74a8fc3d3e10acaf": "此登录链接不完整",
   "820397d04d4ea2df": "请关闭此页面，然后从你的智能体重新发起登录。",
@@ -3336,10 +3342,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "位于打开此页面的计算机上"
-      ]
+      "c": [" ", "位于打开此页面的计算机上"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3351,10 +3354,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· 运行它的任何人都会获得此访问权限"
-      ]
+      "c": [" ", "· 运行它的任何人都会获得此访问权限"]
     }
   ],
   "c54cc9c75db9dc58": "请只批准你刚刚发起的登录。",
@@ -3933,6 +3933,9 @@
   "43fd98c90903aa3d": "复制相对路径失败",
   "a1ca50dcda1f7421": "复制完整路径失败",
   "690690bf818d6f66": "剪贴板 API 不可用。",
+  "4d07efd1f3f3fc8f": "Default application",
+  "7eabec3f9d1d6e23": "Choose application…",
+  "6f198c972f304b64": "Clear recent applications",
   "4967584e8d0fb1c2": "预览媒体",
   "67589dd912eacb7c": "在内置浏览器中打开",
   "5807c08e225c6b3d": "下载",
@@ -4143,7 +4146,13 @@
   ],
   "d951cb8c12ccd52e": "打开方式…",
   "88c91fd12cf0f7d7": "选择编辑器",
+  "83b43b1c340bbc8a": "Could not open with the default application",
+  "d21a9ca3a27a6cd6": "Could not open with {application}",
   "52ca471b3e83aa9a": "Default",
+  "1aee1ebc49f88408": "Open with",
+  "1d2c36fa58bdc2ed": "Default application",
+  "af8a74fc138f0379": "Choose application…",
+  "3512cfca1b713603": "Clear recent applications",
   "8413f3e7f703f14e": "切换会话详情面板",
   "a728e041b203714a": "切换会话详情 ({shortcut})",
   "5417d84fba7b6b84": "切换会话详情",
@@ -7147,6 +7156,7 @@
     " ",
     "编号"
   ],
+  "3504e689411bf90a": "Link into stack…",
   "98035bebbcecd0bf": [
     "重新打开",
     " ",
@@ -7314,6 +7324,8 @@
   "ca287eb07dcd839a": "在托管平台上打开 {term, select, mr {MR} cr {change request} other {PR}} #{number}",
   "9e895407c233789c": "打开 {repository} 仓库",
   "2b55951478b71805": "返回到 PR",
+  "7fe3f014442bbc51": "Local stack: each pull request targets the branch below it and its description lists the stack. It is not a GitHub stack.",
+  "32044b8cc4c6c57f": "Local stack",
   "efe5701992b34dfd": "接收来自以下分支的更改",
   "26c22a87e8064697": "PR 标签页",
   "ccb3210828c51d7a": "无法合并此 {term, select, mr {MR} cr {change request} other {PR}}",
@@ -7441,6 +7453,18 @@
       "c": "已评论"
     }
   ],
+  "93761191da8a951c": "Could not stack the pull requests",
+  "127ae9d958eeb550": "Linked into a GitHub stack",
+  "e03e35de69eca73d": "Linked into a local stack",
+  "9662c248654c2410": "Pull request numbers, bottom to top",
+  "9d6abd8c83dde46f": "41, 42, 43",
+  "4efdb2d1f608cf00": "Checking how this project stacks pull requests…",
+  "272e31b4209d114a": "Uses GitHub stacks (gh stack {version}).",
+  "ba546cfc009b131e": "Uses a local stack: bases are chained and each description lists it.",
+  "aa0b5c9bd568050e": "Uses a local stack. {reason}",
+  "230319bba3f3ff2a": "Link stack",
+  "dbae2a28a5823c38": "Link into stack",
+  "612f563e8f6fe800": "List open pull requests in this repository from the bottom of the stack to the top. Each one then targets the branch of the one below it.",
   "404ee0e0134b60ae": "正在所有托管平台上搜索“{query}”",
   "ca612a0074954046": "正在检查…",
   "8b04f78f836b6c11": "这些筛选条件下没有结果",
@@ -7576,14 +7600,16 @@
   "f62eeb32134aff8d": "打开此 {term, select, mr {MR} cr {change request} other {PR}} 以合并其堆叠",
   "7cd7da2abec6141e": "立即关闭，或跨行拖动以关闭多个",
   "bb0614eb361e525d": "可能已过期",
-  "f1152662c2b89b0d": [
-    "堆叠 #",
+  "abb6dc501c373027": [
+    "GitHub stack #",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     }
   ],
+  "1a1bed964605a433": "Could not unstack",
+  "b2722862d39b4a3c": "The gh stack extension could not unstack it. Check it on the server.",
   "ce703d4ba40dc9b4": "正在合并堆叠…",
   "8a883c4fbc127b68": "正在启用堆叠自动合并…",
   "ac7feb9c583b02a0": "正在对堆叠变基…",
@@ -7603,11 +7629,14 @@
   "b6f729119107a145": "{count, plural, other {将堆叠合并至 '#'{number} 并并入 {base}（{count} 个 {term, select, mr {MR} cr {change request} other {PR}}）}}",
   "d4bfcdc6bb7676a3": "{count, plural, other {合并 {count} 个 {term, select, mr {merge request} cr {change request} other {pull request}}？}}",
   "9c28753c777c37b7": "{count, plural, other {自动合并 {count} 个 {term, select, mr {merge request} cr {change request} other {pull request}}？}}",
+  "c125de817738168b": "Unstack GitHub stack #{number}?",
   "b9f2a24a3757f6c9": "{count, plural, other {变基 {count} 个 {term, select, mr {merge request} cr {change request} other {pull request}}？}}",
   "d1bcf19eb2753fff": "使用 {method} 将 #{number} 及其下方未合并的各层合并到 {base}。{host} 会在合并或排队前检查它们的规则，并在合并后对剩余堆叠执行变基。",
   "a86b49982e18784d": "当 #{number} 及其下方未合并的各层都满足 {host} 的要求时，使用 {method} 将它们合并到 {base}。这可能会立即发生。",
+  "b5afe22ae12de209": "Dissolve the stack on GitHub with gh stack. Its open pull requests stay open with their current bases; merged or queued ones stay stacked.",
   "31d2f22f5a282719": "将远端分支自下而上变基到 {base}。这会重写分支历史，并可能重新运行检查。如果某一层失败，之前的更新会保留。",
   "a0adf78733c368ae": "合并堆叠",
+  "3caf6162782e33b5": "Unstack",
   "140dc384c58b74f3": "对堆叠变基",
   "2ae374dd9a808904": [
     "查看堆叠 #",
@@ -7652,6 +7681,7 @@
   ],
   "33d18dda74f6d7b3": "取消堆叠自动合并",
   "30440f98e929440a": "对堆叠变基",
+  "3c5c4354071ac7d9": "Unstack…",
   "13718a03e3144142": "要合并的每一层都必须处于开放状态，且已准备好接受审查。",
   "012c67c7f1a99e33": "自动合并堆叠",
   "4aafe1baf113088a": "合并堆叠",
@@ -7815,6 +7845,9 @@
   "088bf6e16e4b2021": "压缩并合并",
   "5bc6dff0b3c8881e": "变基并合并",
   "965d1caaafb2d40b": "快进合并",
+  "e577a01bc12f395c": "Automatic",
+  "4e17dcd1864abbdd": "GitHub stacks (gh stack)",
+  "03e65b94b6c0466a": "Built-in chain",
   "f4cfb7364b140ea7": "在此会话中修复",
   "0a852506a368f97b": "在此会话中修复问题",
   "0bea8e77dd872a03": "在会话中修复问题",
@@ -9901,6 +9934,10 @@
   "643c435693e92025": "重置为上次选择",
   "9290d5de050e5302": "默认 PR 合并方式",
   "3619911bbdb05fc1": "上次选择",
+  "1ff8a41730763004": "How linked pull requests become a stack. Automatic uses GitHub's native stacks through the gh stack extension where it is installed and the repository has stacks, and otherwise chains each pull request onto the branch below.",
+  "4811913398f9ff7f": "Reset pull request stacks to default",
+  "12f75ba71c19294f": "重置为自动",
+  "e0c9afc66ff07a7a": "Pull request stacks",
   "87717de46afcdaed": "此项目的新工作树如何初始化 Git 子模块。",
   "3212b4d0725a27c7": "新工作树如何初始化 Git 子模块。项目及其 t3.json 可以覆盖此设置。",
   "74a80f6d7962be21": "重置工作树子模块为默认值",
@@ -11259,7 +11296,6 @@
     }
   ],
   "a8c2b705bbb43a80": "没有匹配结果。",
-  "ee3e8bd8b7918aec": "搜索",
   "858561b97fdd72f2": "搜索设置",
   "fed2d32de2b0c566": "清除设置搜索",
   "833639e235c97484": "设置搜索结果",
@@ -12726,6 +12762,7 @@
   "7d0ab4cf50686d31": "主动 自动打开 差异 PR pr 右侧面板 智能体 完成",
   "5256dd2ed3a24332": "命令 菜单 美元 $ 斜杠 /",
   "ade91c8927c48175": "输入框 富文本 tiptap 粗体 斜体 markdown 样式 所见即所得",
+  "9dde1e55a996728d": "vim vi neovim modal normal insert visual keys hjkl composer viewer diff",
   "34d74827c2a8b009": "enter 回车 command ctrl 多行 提示词 换行 输入框",
   "9d1013084c46ecce": "排队 引导 运行中 轮次 发送 默认行为 输入框",
   "e5e7f5e1fb1f2e4c": "子智能体 侧聊 关联会话 单击 右侧面板 侧边面板 主视图 command ctrl 中键单击",
@@ -12796,6 +12833,7 @@
   "12abd0fe135419bc": "自动拉取 默认分支 当前工作副本 快进 上游",
   "a22700a2aa679898": "默认合并方式",
   "c4548ce84893201b": "PR 合并 压缩 变基 上次选择",
+  "4ba10eba7c6a51a0": "stack stacked pull requests gh stack github native builtin chain",
   "f6c5ffe0b40ce8e2": "linear jira issue 跟踪器 团队 api 密钥 连接 绑定 项目",
   "a4380762611c94e4": "版本控制",
   "2f251b69a6c324f3": "Git 获取间隔",
@@ -13288,7 +13326,6 @@
   "3fdcf67a7784790b": "将 {model} 的价格重置为自动",
   "5780db6b91f30079": "撤销重置",
   "5fa2a72e1683ccc3": "移除行",
-  "12f75ba71c19294f": "重置为自动",
   "8d1dfbc57b91d58e": "缓存价格留空时使用输入价格。填 0 表示 token 免费。被映射的模型，其用量计入映射目标模型。",
   "3823a9490a8a4778": "混合的单元格会保留各环境的费率，直到你编辑它们。",
   "a6b9c952d640c03a": "未保存 · {error}",

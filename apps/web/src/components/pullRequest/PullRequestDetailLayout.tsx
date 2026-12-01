@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { ArrowLeftIcon, FileDiffIcon, LockIcon } from "lucide-react";
+import { ArrowLeftIcon, FileDiffIcon, LayersIcon, LockIcon } from "lucide-react";
 import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
@@ -29,6 +29,24 @@ export function PullRequestPrivateBadge() {
         {gt("Private")}
       </span>
     </Badge>
+  );
+}
+
+/** A builtin stack: chained bases and a stack list in each description, not a GitHub stack. */
+export function PullRequestLocalStackBadge() {
+  const gt = useGT();
+  return (
+    <SharedTooltipTrigger
+      render={<Badge size="control" variant="outline" />}
+      label={gt(
+        "Local stack: each pull request targets the branch below it and its description lists the stack. It is not a GitHub stack.",
+      )}
+    >
+      <span className="flex items-center gap-1 text-muted-foreground">
+        <LayersIcon className="size-3.5" />
+        {gt("Local stack")}
+      </span>
+    </SharedTooltipTrigger>
   );
 }
 

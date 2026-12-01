@@ -16,6 +16,7 @@ import {
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
+  BUILTIN_STACK_SECTION_START,
   type EnvironmentId,
   type PullRequestAction,
   type PullRequestDetail,
@@ -92,6 +93,7 @@ import { MiddleTruncate } from "../ui/middle-truncate";
 import {
   PullRequestChecksStatusLine,
   PullRequestDetailHeaderBody,
+  PullRequestLocalStackBadge,
   PullRequestPrivateBadge,
   PullRequestDetailTabBar,
 } from "./PullRequestDetailLayout";
@@ -1609,6 +1611,9 @@ export function PullRequestDetailPanel({
           {detail ? (
             <>
               {detail.visibility === "private" ? <PullRequestPrivateBadge /> : null}
+              {!nativeStack && detail.body.includes(BUILTIN_STACK_SECTION_START) ? (
+                <PullRequestLocalStackBadge />
+              ) : null}
               {context === "page" ? (
                 <PullRequestThreadLinks
                   display="count"

@@ -15,7 +15,10 @@ import { cn } from "../../lib/utils";
 import type { EnvironmentPresentation } from "../../state/environments";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { resolveEnvModeLabel, WORKTREE_SUBMODULES_LABELS } from "../BranchToolbar.logic";
-import { PULL_REQUEST_MERGE_METHOD_LABELS } from "../pullRequest/pullRequestDetail.logic";
+import {
+  PULL_REQUEST_MERGE_METHOD_LABELS,
+  PULL_REQUEST_STACK_BACKEND_LABELS,
+} from "../pullRequest/pullRequestDetail.logic";
 import { Button, InlineButton } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -82,6 +85,11 @@ function formatValue(
     }
     if (key === "worktreeSubmodules" && value in WORKTREE_SUBMODULES_LABELS) {
       return resolve(WORKTREE_SUBMODULES_LABELS[value as WorktreeSubmodules]);
+    }
+    if (key === "pullRequestStackBackend" && value in PULL_REQUEST_STACK_BACKEND_LABELS) {
+      return resolve(
+        PULL_REQUEST_STACK_BACKEND_LABELS[value as keyof typeof PULL_REQUEST_STACK_BACKEND_LABELS],
+      );
     }
     if (key === "pullRequestMergeMethod" && value in PULL_REQUEST_MERGE_METHOD_LABELS) {
       return resolve(

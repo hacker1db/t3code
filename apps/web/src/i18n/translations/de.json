@@ -2021,6 +2021,10 @@
   "f844c41fac2d339c": "Aktuell",
   "69154433587763c0": "Keine passenden Aktionen.",
   "90c3a382ecefa0ce": "Keine passenden Befehle, Projekte oder Threads.",
+  "5ebcecf2239612d1": "Vim mode",
+  "9cc23815f968fc60": "Turn off vim mode",
+  "84bce7eeb6d810d2": "Turn on vim mode",
+  "80704cf35da59765": "Vim keys in the composer and file viewers",
   "60e47b3da5901619": "Einstellungen · {section}",
   "a03e4c1348ad9ba8": "System",
   "8bf65a425f50d140": "Hell",
@@ -3246,6 +3250,8 @@
   "1e358a7392662403": "Ungültige Eingabe zum Starten des Terminals",
   "78afe8f657a424b5": "Diese Umgebung konnte keine Nutzung melden.",
   "7e007018635dcd2b": "Diese Verbindung kann keine Threads oder Projekte ändern.",
+  "f9c2c2e8c9f75225": "Search backward",
+  "ee3e8bd8b7918aec": "Suchen",
   "87e3e1be8d076ca6": "Diese Umgebung ist nicht erreichbar. Versuche es erneut.",
   "74a8fc3d3e10acaf": "Dieser Anmeldelink ist unvollständig",
   "820397d04d4ea2df": "Schließe diese Seite und starte die Anmeldung erneut über deinen Agenten.",
@@ -3333,10 +3339,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "auf dem Computer, der diese Seite geöffnet hat"
-      ]
+      "c": [" ", "auf dem Computer, der diese Seite geöffnet hat"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3348,10 +3351,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· wer es ausführt, erhält diesen Zugriff"
-      ]
+      "c": [" ", "· wer es ausführt, erhält diesen Zugriff"]
     }
   ],
   "c54cc9c75db9dc58": "Genehmige nur eine Anmeldung, die du gerade selbst gestartet hast.",
@@ -3929,6 +3929,9 @@
   "43fd98c90903aa3d": "Relativer Pfad konnte nicht kopiert werden",
   "a1ca50dcda1f7421": "Vollständiger Pfad konnte nicht kopiert werden",
   "690690bf818d6f66": "Zwischenablage-API nicht verfügbar.",
+  "4d07efd1f3f3fc8f": "Default application",
+  "7eabec3f9d1d6e23": "Choose application…",
+  "6f198c972f304b64": "Clear recent applications",
   "4967584e8d0fb1c2": "Medienvorschau",
   "67589dd912eacb7c": "Im integrierten Browser öffnen",
   "5807c08e225c6b3d": "Herunterladen",
@@ -4142,7 +4145,13 @@
   ],
   "d951cb8c12ccd52e": "Öffnen in…",
   "88c91fd12cf0f7d7": "Editor wählen",
+  "83b43b1c340bbc8a": "Could not open with the default application",
+  "d21a9ca3a27a6cd6": "Could not open with {application}",
   "52ca471b3e83aa9a": "Default",
+  "1aee1ebc49f88408": "Open with",
+  "1d2c36fa58bdc2ed": "Default application",
+  "af8a74fc138f0379": "Choose application…",
+  "3512cfca1b713603": "Clear recent applications",
   "8413f3e7f703f14e": "Thread-Detailpanel umschalten",
   "a728e041b203714a": "Thread-Details umschalten ({shortcut})",
   "5417d84fba7b6b84": "Thread-Details umschalten",
@@ -7136,6 +7145,7 @@
     },
     "-Nummer kopieren"
   ],
+  "3504e689411bf90a": "Link into stack…",
   "98035bebbcecd0bf": [
     {
       "t": "Branch",
@@ -7302,6 +7312,8 @@
   "ca287eb07dcd839a": "{term, select, mr {Merge Request #{number} auf dem Host öffnen} cr {Änderungsanfrage #{number} auf dem Host öffnen} other {Pull Request #{number} auf dem Host öffnen}}",
   "9e895407c233789c": "Repository {repository} öffnen",
   "2b55951478b71805": "Zurück zu den Pull Requests",
+  "7fe3f014442bbc51": "Local stack: each pull request targets the branch below it and its description lists the stack. It is not a GitHub stack.",
+  "32044b8cc4c6c57f": "Local stack",
   "efe5701992b34dfd": "erhält Änderungen von",
   "26c22a87e8064697": "Pull-Request-Tabs",
   "ccb3210828c51d7a": "{term, select, mr {Dieser Merge Request konnte nicht gemergt werden} cr {Diese Änderungsanfrage konnte nicht gemergt werden} other {Dieser Pull Request konnte nicht gemergt werden}}",
@@ -7429,6 +7441,18 @@
       "c": "hat kommentiert"
     }
   ],
+  "93761191da8a951c": "Could not stack the pull requests",
+  "127ae9d958eeb550": "Linked into a GitHub stack",
+  "e03e35de69eca73d": "Linked into a local stack",
+  "9662c248654c2410": "Pull request numbers, bottom to top",
+  "9d6abd8c83dde46f": "41, 42, 43",
+  "4efdb2d1f608cf00": "Checking how this project stacks pull requests…",
+  "272e31b4209d114a": "Uses GitHub stacks (gh stack {version}).",
+  "ba546cfc009b131e": "Uses a local stack: bases are chained and each description lists it.",
+  "aa0b5c9bd568050e": "Uses a local stack. {reason}",
+  "230319bba3f3ff2a": "Link stack",
+  "dbae2a28a5823c38": "Link into stack",
+  "612f563e8f6fe800": "List open pull requests in this repository from the bottom of the stack to the top. Each one then targets the branch of the one below it.",
   "404ee0e0134b60ae": "Alle Hosts werden nach „{query}“ durchsucht",
   "ca612a0074954046": "Wird geprüft...",
   "8b04f78f836b6c11": "Nichts mit diesen Filtern",
@@ -7564,14 +7588,16 @@
   "f62eeb32134aff8d": "{term, select, mr {Öffne diesen Merge Request, um seinen Stack zu mergen} cr {Öffne diese Änderungsanfrage, um ihren Stack zu mergen} other {Öffne diesen Pull Request, um seinen Stack zu mergen}}",
   "7cd7da2abec6141e": "Sofort schließen oder über Zeilen ziehen, um mehrere zu schließen",
   "bb0614eb361e525d": "Möglicherweise veraltet",
-  "f1152662c2b89b0d": [
-    "Stack #",
+  "abb6dc501c373027": [
+    "GitHub stack #",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     }
   ],
+  "1a1bed964605a433": "Could not unstack",
+  "b2722862d39b4a3c": "The gh stack extension could not unstack it. Check it on the server.",
   "ce703d4ba40dc9b4": "Stack wird gemergt...",
   "8a883c4fbc127b68": "Auto-Merge für den Stack wird aktiviert...",
   "ac7feb9c583b02a0": "Stack wird rebased...",
@@ -7591,11 +7617,14 @@
   "b6f729119107a145": "{count, plural, one {Stack bis '#'{number} in {base} mergen ({count} {term, select, mr {Merge Request} cr {Änderungsanfrage} other {Pull Request}})} other {Stack bis '#'{number} in {base} mergen ({count} {term, select, mr {Merge Requests} cr {Änderungsanfragen} other {Pull Requests}})}}",
   "d4bfcdc6bb7676a3": "{count, plural, one {{count} {term, select, mr {Merge Request} cr {Änderungsanfrage} other {Pull Request}} mergen?} other {{count} {term, select, mr {Merge Requests} cr {Änderungsanfragen} other {Pull Requests}} mergen?}}",
   "9c28753c777c37b7": "{count, plural, one {Auto-Merge für {count} {term, select, mr {Merge Request} cr {Änderungsanfrage} other {Pull Request}}?} other {Auto-Merge für {count} {term, select, mr {Merge Requests} cr {Änderungsanfragen} other {Pull Requests}}?}}",
+  "c125de817738168b": "Unstack GitHub stack #{number}?",
   "b9f2a24a3757f6c9": "{count, plural, one {{count} {term, select, mr {Merge Request} cr {Änderungsanfrage} other {Pull Request}} rebasen?} other {{count} {term, select, mr {Merge Requests} cr {Änderungsanfragen} other {Pull Requests}} rebasen?}}",
   "d1bcf19eb2753fff": "#{number} und die darunterliegenden nicht gemergten Ebenen per {method} in {base} mergen. {host} prüft ihre Regeln, bevor sie gemergt oder eingereiht werden, und rebased nach dem Mergen den restlichen Stack.",
   "a86b49982e18784d": "#{number} und die darunterliegenden nicht gemergten Ebenen per {method} in {base} mergen, sobald jede davon die Anforderungen auf {host} erfüllt. Das kann sofort passieren.",
+  "b5afe22ae12de209": "Dissolve the stack on GitHub with gh stack. Its open pull requests stay open with their current bases; merged or queued ones stay stacked.",
   "31d2f22f5a282719": "Die Remote-Branches von unten nach oben auf {base} rebasen. Das schreibt die Branch-Historie um und kann Checks neu starten. Schlägt eine Ebene fehl, bleiben frühere Aktualisierungen bestehen.",
   "a0adf78733c368ae": "Stack mergen",
+  "3caf6162782e33b5": "Unstack",
   "140dc384c58b74f3": "Stack rebasen",
   "2ae374dd9a808904": [
     "Stack #",
@@ -7639,6 +7668,7 @@
   ],
   "33d18dda74f6d7b3": "Auto-Merge für Stack abbrechen",
   "30440f98e929440a": "Stack rebasen",
+  "3c5c4354071ac7d9": "Unstack…",
   "13718a03e3144142": "Jede zu mergende Ebene muss offen und bereit für Review sein.",
   "012c67c7f1a99e33": "Auto-Merge für Stack",
   "4aafe1baf113088a": "Stack mergen",
@@ -7800,6 +7830,9 @@
   "088bf6e16e4b2021": "Squash und Merge",
   "5bc6dff0b3c8881e": "Rebase und Merge",
   "965d1caaafb2d40b": "Fast-Forward-Merge",
+  "e577a01bc12f395c": "Automatic",
+  "4e17dcd1864abbdd": "GitHub stacks (gh stack)",
+  "03e65b94b6c0466a": "Built-in chain",
   "f4cfb7364b140ea7": "In diesem Thread beheben",
   "0a852506a368f97b": "Befunde in diesem Thread beheben",
   "0bea8e77dd872a03": "Befunde in einem Thread beheben",
@@ -9885,6 +9918,10 @@
   "643c435693e92025": "Auf „Zuletzt ausgewählt“ zurücksetzen",
   "9290d5de050e5302": "Standard-Merge-Methode für Pull Requests",
   "3619911bbdb05fc1": "Zuletzt ausgewählt",
+  "1ff8a41730763004": "How linked pull requests become a stack. Automatic uses GitHub's native stacks through the gh stack extension where it is installed and the repository has stacks, and otherwise chains each pull request onto the branch below.",
+  "4811913398f9ff7f": "Reset pull request stacks to default",
+  "12f75ba71c19294f": "Auf automatisch zurücksetzen",
+  "e0c9afc66ff07a7a": "Pull request stacks",
   "87717de46afcdaed": "Wie neue Worktrees in diesem Projekt Git-Submodule befüllen.",
   "3212b4d0725a27c7": "Wie neue Worktrees Git-Submodule befüllen. Projekte und ihre t3.json können das überschreiben.",
   "74a80f6d7962be21": "Worktree-Submodule auf Standard zurücksetzen",
@@ -11244,7 +11281,6 @@
     }
   ],
   "a8c2b705bbb43a80": "Keine Treffer gefunden.",
-  "ee3e8bd8b7918aec": "Suchen",
   "858561b97fdd72f2": "Einstellungen durchsuchen",
   "fed2d32de2b0c566": "Einstellungssuche leeren",
   "833639e235c97484": "Suchergebnisse in den Einstellungen",
@@ -12703,6 +12739,7 @@
   "7d0ab4cf50686d31": "proaktiv automatisch öffnen diff pull request pr rechter bereich agent abschluss",
   "5256dd2ed3a24332": "befehlsmenü dollar $ slash /",
   "ade91c8927c48175": "eingabefeld rich text tiptap fett kursiv markdown formatiert wysiwyg",
+  "9dde1e55a996728d": "vim vi neovim modal normal insert visual keys hjkl composer viewer diff",
   "34d74827c2a8b009": "enter return befehl strg ctrl mehrzeilig prompt neue zeile eingabefeld",
   "9d1013084c46ecce": "warteschlange einreihen umlenken laufende runde senden standardverhalten eingabefeld",
   "e5e7f5e1fb1f2e4c": "subagent nebenchat verknüpfter thread klick rechte leiste seitenleiste hauptansicht befehl strg mittelklick",
@@ -12773,6 +12810,7 @@
   "12abd0fe135419bc": "automatisch pullen standard-branch aktueller checkout fast forward upstream",
   "a22700a2aa679898": "Standard-Merge-Methode",
   "c4548ce84893201b": "pull request merge squash rebase zuletzt gewählt",
+  "4ba10eba7c6a51a0": "stack stacked pull requests gh stack github native builtin chain",
   "f6c5ffe0b40ce8e2": "linear jira issues tracker team api-schlüssel verbinden zuordnen projekt",
   "a4380762611c94e4": "Versionskontrolle",
   "2f251b69a6c324f3": "Git-Fetch-Intervall",
@@ -13264,7 +13302,6 @@
   "3fdcf67a7784790b": "Preis für {model} auf automatisch zurücksetzen",
   "5780db6b91f30079": "Zurücksetzen rückgängig machen",
   "5fa2a72e1683ccc3": "Zeile entfernen",
-  "12f75ba71c19294f": "Auf automatisch zurücksetzen",
   "8d1dfbc57b91d58e": "Leere Cache-Preise verwenden den Eingabepreis. Gib 0 für kostenlose Tokens ein. Die Nutzung eines zugeordneten Modells zählt als das Modell, dem es zugeordnet ist.",
   "3823a9490a8a4778": "Gemischte Zellen behalten den Preis jeder Umgebung, bis du sie bearbeitest.",
   "a6b9c952d640c03a": "Nicht gespeichert · {error}",

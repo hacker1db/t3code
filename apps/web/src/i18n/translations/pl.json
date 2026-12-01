@@ -2022,6 +2022,10 @@
   "f844c41fac2d339c": "Bieżący",
   "69154433587763c0": "Brak pasujących akcji.",
   "90c3a382ecefa0ce": "Brak pasujących poleceń, projektów ani wątków.",
+  "5ebcecf2239612d1": "Vim mode",
+  "9cc23815f968fc60": "Turn off vim mode",
+  "84bce7eeb6d810d2": "Turn on vim mode",
+  "80704cf35da59765": "Vim keys in the composer and file viewers",
   "60e47b3da5901619": "Ustawienia · {section}",
   "a03e4c1348ad9ba8": "System",
   "8bf65a425f50d140": "Jasny",
@@ -3245,6 +3249,8 @@
   "1e358a7392662403": "Nieprawidłowe dane wejściowe uruchomienia terminala",
   "78afe8f657a424b5": "To środowisko nie mogło zgłosić użycia.",
   "7e007018635dcd2b": "To połączenie nie może zmieniać wątków ani projektów.",
+  "f9c2c2e8c9f75225": "Search backward",
+  "ee3e8bd8b7918aec": "Szukaj",
   "87e3e1be8d076ca6": "Nie udało się dotrzeć do tego środowiska. Spróbuj ponownie.",
   "74a8fc3d3e10acaf": "Ten link logowania jest niekompletny",
   "820397d04d4ea2df": "Zamknij tę stronę i rozpocznij logowanie ponownie ze swojego agenta.",
@@ -3332,10 +3338,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "na komputerze, który otworzył tę stronę"
-      ]
+      "c": [" ", "na komputerze, który otworzył tę stronę"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3347,10 +3350,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· dostęp otrzymuje każdy, kto go uruchamia"
-      ]
+      "c": [" ", "· dostęp otrzymuje każdy, kto go uruchamia"]
     }
   ],
   "c54cc9c75db9dc58": "Zatwierdzaj tylko logowanie, które właśnie rozpocząłeś.",
@@ -3928,6 +3928,9 @@
   "43fd98c90903aa3d": "Nie udało się skopiować ścieżki względnej",
   "a1ca50dcda1f7421": "Nie udało się skopiować pełnej ścieżki",
   "690690bf818d6f66": "Clipboard API jest niedostępne.",
+  "4d07efd1f3f3fc8f": "Default application",
+  "7eabec3f9d1d6e23": "Choose application…",
+  "6f198c972f304b64": "Clear recent applications",
   "4967584e8d0fb1c2": "Podejrzyj multimedia",
   "67589dd912eacb7c": "Otwórz w zintegrowanej przeglądarce",
   "5807c08e225c6b3d": "Pobierz",
@@ -4140,7 +4143,13 @@
   ],
   "d951cb8c12ccd52e": "Otwórz w…",
   "88c91fd12cf0f7d7": "Wybierz edytor",
+  "83b43b1c340bbc8a": "Could not open with the default application",
+  "d21a9ca3a27a6cd6": "Could not open with {application}",
   "52ca471b3e83aa9a": "Default",
+  "1aee1ebc49f88408": "Open with",
+  "1d2c36fa58bdc2ed": "Default application",
+  "af8a74fc138f0379": "Choose application…",
+  "3512cfca1b713603": "Clear recent applications",
   "8413f3e7f703f14e": "Przełącz panel szczegółów wątku",
   "a728e041b203714a": "Przełącz szczegóły wątku ({shortcut})",
   "5417d84fba7b6b84": "Przełącz szczegóły wątku",
@@ -7143,6 +7152,7 @@
     " ",
     "numer"
   ],
+  "3504e689411bf90a": "Link into stack…",
   "98035bebbcecd0bf": [
     "Otwórz ponownie",
     " ",
@@ -7309,6 +7319,8 @@
   "ca287eb07dcd839a": "Otwórz {term, select, mr {merge request} cr {change request} other {pull request}} #{number} na hoście",
   "9e895407c233789c": "Otwórz repozytorium {repository}",
   "2b55951478b71805": "Powrót do pull requestów",
+  "7fe3f014442bbc51": "Local stack: each pull request targets the branch below it and its description lists the stack. It is not a GitHub stack.",
+  "32044b8cc4c6c57f": "Local stack",
   "efe5701992b34dfd": "otrzymuje zmiany z",
   "26c22a87e8064697": "Karty pull requestów",
   "ccb3210828c51d7a": "Nie udało się scalić tego {term, select, mr {merge request} cr {change request} other {pull request}}",
@@ -7436,6 +7448,18 @@
       "c": "skomentował"
     }
   ],
+  "93761191da8a951c": "Could not stack the pull requests",
+  "127ae9d958eeb550": "Linked into a GitHub stack",
+  "e03e35de69eca73d": "Linked into a local stack",
+  "9662c248654c2410": "Pull request numbers, bottom to top",
+  "9d6abd8c83dde46f": "41, 42, 43",
+  "4efdb2d1f608cf00": "Checking how this project stacks pull requests…",
+  "272e31b4209d114a": "Uses GitHub stacks (gh stack {version}).",
+  "ba546cfc009b131e": "Uses a local stack: bases are chained and each description lists it.",
+  "aa0b5c9bd568050e": "Uses a local stack. {reason}",
+  "230319bba3f3ff2a": "Link stack",
+  "dbae2a28a5823c38": "Link into stack",
+  "612f563e8f6fe800": "List open pull requests in this repository from the bottom of the stack to the top. Each one then targets the branch of the one below it.",
   "404ee0e0134b60ae": "Przeszukiwanie wszystkich hostów pod kątem “{query}”",
   "ca612a0074954046": "Sprawdzanie...",
   "8b04f78f836b6c11": "Nic przy tych filtrach",
@@ -7570,14 +7594,16 @@
   "f62eeb32134aff8d": "Otwórz {term, select, mr {merge request} cr {change request} other {pull request}}, aby scalić jego stack",
   "7cd7da2abec6141e": "Zamknij natychmiast albo przeciągnij po wierszach, aby zamknąć kilka",
   "bb0614eb361e525d": "Może być nieaktualne",
-  "f1152662c2b89b0d": [
-    "Stos #",
+  "abb6dc501c373027": [
+    "GitHub stack #",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     }
   ],
+  "1a1bed964605a433": "Could not unstack",
+  "b2722862d39b4a3c": "The gh stack extension could not unstack it. Check it on the server.",
   "ce703d4ba40dc9b4": "Scalanie stacku...",
   "8a883c4fbc127b68": "Włączanie automatycznego scalania stacku...",
   "ac7feb9c583b02a0": "Rebase stacku...",
@@ -7597,11 +7623,14 @@
   "b6f729119107a145": "{count, plural, one {Scal stack przez '#'{number} do {base} ({count} {term, select, mr {merge request} cr {change request} other {pull request}})} few {Scal stack przez '#'{number} do {base} ({count} {term, select, mr {merge requests} cr {change requests} other {pull requests}})} many {Scal stack przez '#'{number} do {base} ({count} {term, select, mr {merge requests} cr {change requests} other {pull requests}})} other {Scal stack przez '#'{number} do {base} ({count} {term, select, mr {merge requests} cr {change requests} other {pull requests}})}}",
   "d4bfcdc6bb7676a3": "{count, plural, one {Scalić {count} {term, select, mr {merge request} cr {change request} other {pull request}}?} few {Scalić {count} {term, select, mr {merge requests} cr {change requests} other {pull requests}}?} many {Scalić {count} {term, select, mr {merge requests} cr {change requests} other {pull requests}}?} other {Scalić {count} {term, select, mr {merge requests} cr {change requests} other {pull requests}}?}}",
   "9c28753c777c37b7": "{count, plural, one {Automatycznie scalić {count} {term, select, mr {merge request} cr {change request} other {pull request}}?} other {Automatycznie scalić {count} {term, select, mr {merge request} cr {change request} other {pull request}}?}}",
+  "c125de817738168b": "Unstack GitHub stack #{number}?",
   "b9f2a24a3757f6c9": "{count, plural, one {Wykonać rebase {count} {term, select, mr {merge request} cr {change request} other {pull request}}?} few {Wykonać rebase {count} {term, select, mr {merge requests} cr {change requests} other {pull requests}}?} many {Wykonać rebase {count} {term, select, mr {merge requests} cr {change requests} other {pull requests}}?} other {Wykonać rebase {count} {term, select, mr {merge requests} cr {change requests} other {pull requests}}?}}",
   "d1bcf19eb2753fff": "Scal #{number} wraz z jego nienaniesionymi warstwami poniżej do {base} metodą {method}. {host} sprawdza swoje reguły przed scaleniem lub dodaniem do kolejki, a po scaleniu wykonuje rebase pozostałego stacku.",
   "a86b49982e18784d": "Scal #{number} i jego niescalone warstwy poniżej do {base} metodą {method}, gdy każde z nich spełni wymagania na {host}. Może to nastąpić natychmiast.",
+  "b5afe22ae12de209": "Dissolve the stack on GitHub with gh stack. Its open pull requests stay open with their current bases; merged or queued ones stay stacked.",
   "31d2f22f5a282719": "Wykonaj rebase zdalnych gałęzi od dołu do góry na {base}. To przepisuje historię gałęzi i może ponownie uruchomić sprawdzenia. Jeśli któraś warstwa nie powiedzie się, wcześniejsze aktualizacje pozostają.",
   "a0adf78733c368ae": "Scal stack",
+  "3caf6162782e33b5": "Unstack",
   "140dc384c58b74f3": "Wykonaj rebase stacku",
   "2ae374dd9a808904": [
     "Pokaż stack #",
@@ -7645,6 +7674,7 @@
   ],
   "33d18dda74f6d7b3": "Anuluj automatyczne scalanie stacku",
   "30440f98e929440a": "Wykonaj rebase stacku",
+  "3c5c4354071ac7d9": "Unstack…",
   "13718a03e3144142": "Każda scalana warstwa musi być otwarta i gotowa do przeglądu.",
   "012c67c7f1a99e33": "Automatyczne scalanie stacku",
   "4aafe1baf113088a": "Scal stack",
@@ -7808,6 +7838,9 @@
   "088bf6e16e4b2021": "Squash i scal",
   "5bc6dff0b3c8881e": "Rebase i scal",
   "965d1caaafb2d40b": "Scalenie fast-forward",
+  "e577a01bc12f395c": "Automatic",
+  "4e17dcd1864abbdd": "GitHub stacks (gh stack)",
+  "03e65b94b6c0466a": "Built-in chain",
   "f4cfb7364b140ea7": "Napraw w tym wątku",
   "0a852506a368f97b": "Napraw uwagi w tym wątku",
   "0bea8e77dd872a03": "Napraw uwagi w wątku",
@@ -9893,6 +9926,10 @@
   "643c435693e92025": "Resetuj do ostatnio wybranego",
   "9290d5de050e5302": "Domyślna metoda scalania pull requestów",
   "3619911bbdb05fc1": "Ostatnio wybrane",
+  "1ff8a41730763004": "How linked pull requests become a stack. Automatic uses GitHub's native stacks through the gh stack extension where it is installed and the repository has stacks, and otherwise chains each pull request onto the branch below.",
+  "4811913398f9ff7f": "Reset pull request stacks to default",
+  "12f75ba71c19294f": "Zresetuj na automatyczne",
+  "e0c9afc66ff07a7a": "Pull request stacks",
   "87717de46afcdaed": "Jak nowe worktree w tym projekcie wypełniają submoduły gita.",
   "3212b4d0725a27c7": "Jak nowe worktree wypełniają submoduły gita. Projekty i ich t3.json mogą to nadpisać.",
   "74a80f6d7962be21": "Resetuj submoduły worktree do wartości domyślnej",
@@ -11253,7 +11290,6 @@
     }
   ],
   "a8c2b705bbb43a80": "Nie znaleziono dopasowań.",
-  "ee3e8bd8b7918aec": "Szukaj",
   "858561b97fdd72f2": "Szukaj w ustawieniach",
   "fed2d32de2b0c566": "Wyczyść wyszukiwanie ustawień",
   "833639e235c97484": "Wyniki wyszukiwania ustawień",
@@ -12711,6 +12747,7 @@
   "7d0ab4cf50686d31": "proaktywnie automatycznie otwórz diff pull request pr prawy panel agent zakończenie",
   "5256dd2ed3a24332": "menu komend dolar $ ukośnik /",
   "ade91c8927c48175": "composer rich text tiptap pogrubienie kursywa markdown stylizowany wysiwyg",
+  "9dde1e55a996728d": "vim vi neovim modal normal insert visual keys hjkl composer viewer diff",
   "34d74827c2a8b009": "enter return komenda ctrl wielolinijkowy prompt nowa linia composer",
   "9d1013084c46ecce": "kolejka steruj uruchomione tura wyślij domyślne zachowanie composer",
   "e5e7f5e1fb1f2e4c": "podagent czat boczny powiązany wątek kliknięcie prawy panel panel boczny widok główny komenda ctrl środkowe kliknięcie",
@@ -12781,6 +12818,7 @@
   "12abd0fe135419bc": "automatyczny pull domyślna gałąź bieżący checkout fast forward upstream",
   "a22700a2aa679898": "Domyślna metoda scalania",
   "c4548ce84893201b": "pull request scalenie squash rebase ostatnio wybrane",
+  "4ba10eba7c6a51a0": "stack stacked pull requests gh stack github native builtin chain",
   "f6c5ffe0b40ce8e2": "linear jira zgłoszenia tracker zespół klucz api połącz powiąż projekt",
   "a4380762611c94e4": "Kontrola wersji",
   "2f251b69a6c324f3": "Interwał git fetch",
@@ -13272,7 +13310,6 @@
   "3fdcf67a7784790b": "Zresetuj cenę {model} na automatyczną",
   "5780db6b91f30079": "Cofnij reset",
   "5fa2a72e1683ccc3": "Usuń wiersz",
-  "12f75ba71c19294f": "Zresetuj na automatyczne",
   "8d1dfbc57b91d58e": "Puste stawki cache używają ceny wejścia. Wpisz 0, aby tokeny były darmowe. Użycie mapowanego modelu liczy się jako model, na który jest mapowany.",
   "3823a9490a8a4778": "Mieszane komórki zachowują stawkę każdego środowiska, dopóki ich nie edytujesz.",
   "a6b9c952d640c03a": "Niezapisane · {error}",

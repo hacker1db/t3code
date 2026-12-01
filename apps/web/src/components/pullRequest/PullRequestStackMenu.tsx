@@ -5,7 +5,7 @@ import type {
   PullRequestMergeMethod,
 } from "@t3tools/contracts";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { ClockIcon, RefreshCwIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { ClockIcon, RefreshCwIcon, TriangleAlertIcon, UngroupIcon, XIcon } from "lucide-react";
 import { msg, T, useGT, Var } from "gt-react";
 import { useState } from "react";
 
@@ -80,10 +80,11 @@ export function PullRequestStackMenu({
   const gt = useGT();
   const [open, setOpen] = useState(false);
   const [confirmation, setConfirmation] = useState<
-    "merge" | "enable-auto-merge" | "update-branch" | null
+    "merge" | "enable-auto-merge" | "update-branch" | "unstack" | null
   >(null);
   const [pending, setPending] = useState(false);
   const runAction = useAtomCommand(pullRequestEnvironment.runAction, { reportFailure: false });
+  const unstackCommand = useAtomCommand(pullRequestEnvironment.unstack, { reportFailure: false });
   const top = stack.layers.at(-1);
   const unmerged = stack.layers.filter((layer) => layer.state !== "merged");
   const hasClosed = unmerged.some((layer) => layer.state !== "open");
@@ -105,7 +106,29 @@ export function PullRequestStackMenu({
     mergeLayers.some((layer) => layer.isDraft);
   const staleReason = notice ?? gt("Checking the stack with the host…");
   const rebaseDisabled = pending || stale || hasUnknownHead || hasClosed || unmerged.length === 0;
+  const unstack = async () => {
+    if (pending) return;
+    setPending(true);
+    setConfirmation(null);
+    const result = await unstackCommand({
+      environmentId,
+      input: { projectId: reference.projectId, stackNumber: stack.number },
+    });
+    setPending(false);
+    onActed();
+    if (result._tag === "Failure") {
+      toastManager.add({
+        type: "error",
+        title: m(msg("Could not unstack")),
+        description: readableFailure(
+          squashAtomCommandFailure(result),
+          m(msg("The gh stack extension could not unstack it. Check it on the server.")),
+        ),
+      });
+    }
+  };
   const run = async () => {
+    if (confirmation === "unstack") return void unstack();
     if (
       pending ||
       !confirmation ||
@@ -215,7 +238,8 @@ export function PullRequestStackMenu({
       });
     }
   };
-  const confirmationLayers = confirmation === "update-branch" ? unmerged : mergeLayers;
+  const confirmationLayers =
+    confirmation === "update-branch" || confirmation === "unstack" ? unmerged : mergeLayers;
   const leadsWithAutoMerge = canAutoMerge && preferAutoMerge;
   return (
     <>
@@ -309,6 +333,10 @@ export function PullRequestStackMenu({
                   <T>Rebase stack</T>
                 </MenuItem>
               ) : null}
+              <MenuItem disabled={pending} onClick={() => setConfirmation("unstack")}>
+                <UngroupIcon aria-hidden />
+                <T>Unstack…</T>
+              </MenuItem>
               {mergeHasClosed || mergeLayers.some((layer) => layer.isDraft) ? (
                 <p className="px-2 py-1 text-xs text-muted-foreground">
                   <T>Every layer being merged must be open and ready for review.</T>
@@ -383,13 +411,15 @@ export function PullRequestStackMenu({
                         term: changeRequestTermKind(terminology),
                       },
                     )
-                  : gt(
-                      "{count, plural, one {Rebase {count} {term, select, mr {merge request} cr {change request} other {pull request}}?} other {Rebase {count} {term, select, mr {merge requests} cr {change requests} other {pull requests}}?}}",
-                      {
-                        count: unmerged.length,
-                        term: changeRequestTermKind(terminology),
-                      },
-                    )}
+                  : confirmation === "unstack"
+                    ? gt("Unstack GitHub stack #{number}?", { number: stack.number })
+                    : gt(
+                        "{count, plural, one {Rebase {count} {term, select, mr {merge request} cr {change request} other {pull request}}?} other {Rebase {count} {term, select, mr {merge requests} cr {change requests} other {pull requests}}?}}",
+                        {
+                          count: unmerged.length,
+                          term: changeRequestTermKind(terminology),
+                        },
+                      )}
             </DialogTitle>
             <DialogDescription>
               {confirmation === "merge"
@@ -412,10 +442,14 @@ export function PullRequestStackMenu({
                         host: hostLabel,
                       },
                     )
-                  : gt(
-                      "Rebase the remote branches from bottom to top onto {base}. This rewrites branch history and may restart checks. If a layer fails, earlier updates remain.",
-                      { base: stack.base },
-                    )}
+                  : confirmation === "unstack"
+                    ? gt(
+                        "Dissolve the stack on GitHub with gh stack. Its open pull requests stay open with their current bases; merged or queued ones stay stacked.",
+                      )
+                    : gt(
+                        "Rebase the remote branches from bottom to top onto {base}. This rewrites branch history and may restart checks. If a layer fails, earlier updates remain.",
+                        { base: stack.base },
+                      )}
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
@@ -439,7 +473,9 @@ export function PullRequestStackMenu({
                 ? gt("Merge stack")
                 : confirmation === "enable-auto-merge"
                   ? gt("Enable auto-merge")
-                  : gt("Rebase stack")}
+                  : confirmation === "unstack"
+                    ? gt("Unstack")
+                    : gt("Rebase stack")}
             </Button>
           </DialogFooter>
         </DialogPopup>

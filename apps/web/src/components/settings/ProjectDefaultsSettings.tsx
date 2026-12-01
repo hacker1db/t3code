@@ -21,7 +21,10 @@ import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import { resolveEnvModeLabel, WORKTREE_SUBMODULES_LABELS } from "../BranchToolbar.logic";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig";
-import { PULL_REQUEST_MERGE_METHOD_LABELS } from "../pullRequest/pullRequestDetail.logic";
+import {
+  PULL_REQUEST_MERGE_METHOD_LABELS,
+  PULL_REQUEST_STACK_BACKEND_LABELS,
+} from "../pullRequest/pullRequestDetail.logic";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { toastManager } from "../ui/toast";
@@ -112,6 +115,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
   const mixedAutoPull = useScopedSettingsMixed(["defaultAutoPull"]);
   const mixedAgentCredits = useScopedSettingsMixed(["removeAgentCreditsOnMerge"]);
   const mixedMergeMethod = useScopedSettingsMixed(["pullRequestMergeMethod"]);
+  const mixedStackBackend = useScopedSettingsMixed(["pullRequestStackBackend"]);
   const modelSource = useScopedSettingSource(["defaultModelSelection"]);
   const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
   const unavailable = connectedEnvironments.length === 0;
@@ -555,6 +559,52 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                   </SelectItem>
                   <SelectItem value="rebase">
                     {m(PULL_REQUEST_MERGE_METHOD_LABELS.rebase)}
+                  </SelectItem>
+                </SelectPopup>
+              </Select>
+            }
+          />
+          <SettingsRow
+            serverScoped
+            settingKeys={["pullRequestStackBackend"]}
+            mixed={mixedStackBackend}
+            {...searchableSetting("pull-request-stack-backend")}
+            description={gt(
+              "How linked pull requests become a stack. Automatic uses GitHub's native stacks through the gh stack extension where it is installed and the repository has stacks, and otherwise chains each pull request onto the branch below.",
+            )}
+            resetAction={
+              settings.pullRequestStackBackend !== "auto" ? (
+                <SettingResetButton
+                  ariaLabel={gt("Reset pull request stacks to default")}
+                  tooltip={gt("Reset to automatic")}
+                  onClick={() => updateSettings({ pullRequestStackBackend: "auto" })}
+                />
+              ) : null
+            }
+            control={
+              <Select
+                value={mixedStackBackend ? null : settings.pullRequestStackBackend}
+                onValueChange={(value) => {
+                  if (value === "auto" || value === "gh-stack" || value === "builtin")
+                    updateSettings({ pullRequestStackBackend: value });
+                }}
+              >
+                <SelectTrigger size="sm" aria-label={gt("Pull request stacks")}>
+                  <SelectValue>
+                    {(value: string | null) =>
+                      value === "auto" || value === "gh-stack" || value === "builtin"
+                        ? m(PULL_REQUEST_STACK_BACKEND_LABELS[value])
+                        : gt("Mixed", { $context: "values differ across targets" })
+                    }
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  <SelectItem value="auto">{m(PULL_REQUEST_STACK_BACKEND_LABELS.auto)}</SelectItem>
+                  <SelectItem value="gh-stack">
+                    {m(PULL_REQUEST_STACK_BACKEND_LABELS["gh-stack"])}
+                  </SelectItem>
+                  <SelectItem value="builtin">
+                    {m(PULL_REQUEST_STACK_BACKEND_LABELS.builtin)}
                   </SelectItem>
                 </SelectPopup>
               </Select>

@@ -2022,6 +2022,10 @@
   "f844c41fac2d339c": "Atual",
   "69154433587763c0": "Nenhuma ação correspondente.",
   "90c3a382ecefa0ce": "Nenhum comando, projeto ou thread correspondente.",
+  "5ebcecf2239612d1": "Vim mode",
+  "9cc23815f968fc60": "Turn off vim mode",
+  "84bce7eeb6d810d2": "Turn on vim mode",
+  "80704cf35da59765": "Vim keys in the composer and file viewers",
   "60e47b3da5901619": "Configurações · {section}",
   "a03e4c1348ad9ba8": "Sistema",
   "8bf65a425f50d140": "Claro",
@@ -3245,6 +3249,8 @@
   "1e358a7392662403": "Entrada de inicialização do terminal inválida",
   "78afe8f657a424b5": "Este ambiente não conseguiu informar o uso.",
   "7e007018635dcd2b": "Esta conexão não pode alterar threads nem projetos.",
+  "f9c2c2e8c9f75225": "Search backward",
+  "ee3e8bd8b7918aec": "Pesquisar",
   "87e3e1be8d076ca6": "Não foi possível acessar este ambiente. Tente novamente.",
   "74a8fc3d3e10acaf": "Este link de login está incompleto",
   "820397d04d4ea2df": "Feche esta página e inicie o login novamente pelo seu agente.",
@@ -3332,10 +3338,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "no computador que abriu esta página"
-      ]
+      "c": [" ", "no computador que abriu esta página"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3347,10 +3350,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· quem executar recebe este acesso"
-      ]
+      "c": [" ", "· quem executar recebe este acesso"]
     }
   ],
   "c54cc9c75db9dc58": "Aprove apenas um login que você acabou de iniciar.",
@@ -3928,6 +3928,9 @@
   "43fd98c90903aa3d": "Falha ao copiar o caminho relativo",
   "a1ca50dcda1f7421": "Falha ao copiar o caminho completo",
   "690690bf818d6f66": "API da área de transferência indisponível.",
+  "4d07efd1f3f3fc8f": "Default application",
+  "7eabec3f9d1d6e23": "Choose application…",
+  "6f198c972f304b64": "Clear recent applications",
   "4967584e8d0fb1c2": "Pré-visualizar mídia",
   "67589dd912eacb7c": "Abrir no navegador integrado",
   "5807c08e225c6b3d": "Baixar",
@@ -4139,7 +4142,13 @@
   ],
   "d951cb8c12ccd52e": "Abrir no…",
   "88c91fd12cf0f7d7": "Escolher editor",
+  "83b43b1c340bbc8a": "Could not open with the default application",
+  "d21a9ca3a27a6cd6": "Could not open with {application}",
   "52ca471b3e83aa9a": "Default",
+  "1aee1ebc49f88408": "Open with",
+  "1d2c36fa58bdc2ed": "Default application",
+  "af8a74fc138f0379": "Choose application…",
+  "3512cfca1b713603": "Clear recent applications",
   "8413f3e7f703f14e": "Alternar painel de detalhes da thread",
   "a728e041b203714a": "Alternar detalhes da thread ({shortcut})",
   "5417d84fba7b6b84": "Alternar detalhes da thread",
@@ -7141,6 +7150,7 @@
       "c": "do PR"
     }
   ],
+  "3504e689411bf90a": "Link into stack…",
   "98035bebbcecd0bf": [
     "Reabrir",
     " ",
@@ -7305,6 +7315,8 @@
   "ca287eb07dcd839a": "Abrir {term, select, mr {o merge request} cr {a solicitação de alteração} other {o pull request}} #{number} no host",
   "9e895407c233789c": "Abrir o repositório {repository}",
   "2b55951478b71805": "Voltar aos pull requests",
+  "7fe3f014442bbc51": "Local stack: each pull request targets the branch below it and its description lists the stack. It is not a GitHub stack.",
+  "32044b8cc4c6c57f": "Local stack",
   "efe5701992b34dfd": "recebe alterações de",
   "26c22a87e8064697": "Abas do pull request",
   "ccb3210828c51d7a": "Não foi possível mesclar {term, select, mr {este merge request} cr {esta solicitação de alteração} other {este pull request}}",
@@ -7432,6 +7444,18 @@
       "c": "comentou"
     }
   ],
+  "93761191da8a951c": "Could not stack the pull requests",
+  "127ae9d958eeb550": "Linked into a GitHub stack",
+  "e03e35de69eca73d": "Linked into a local stack",
+  "9662c248654c2410": "Pull request numbers, bottom to top",
+  "9d6abd8c83dde46f": "41, 42, 43",
+  "4efdb2d1f608cf00": "Checking how this project stacks pull requests…",
+  "272e31b4209d114a": "Uses GitHub stacks (gh stack {version}).",
+  "ba546cfc009b131e": "Uses a local stack: bases are chained and each description lists it.",
+  "aa0b5c9bd568050e": "Uses a local stack. {reason}",
+  "230319bba3f3ff2a": "Link stack",
+  "dbae2a28a5823c38": "Link into stack",
+  "612f563e8f6fe800": "List open pull requests in this repository from the bottom of the stack to the top. Each one then targets the branch of the one below it.",
   "404ee0e0134b60ae": "Pesquisando “{query}” em todos os hosts",
   "ca612a0074954046": "Verificando...",
   "8b04f78f836b6c11": "Nada com estes filtros",
@@ -7566,14 +7590,16 @@
   "f62eeb32134aff8d": "Abra {term, select, mr {este merge request} cr {esta solicitação de alteração} other {este pull request}} para mesclar a pilha",
   "7cd7da2abec6141e": "Feche imediatamente ou arraste pelas linhas para fechar vários",
   "bb0614eb361e525d": "Pode estar desatualizado",
-  "f1152662c2b89b0d": [
-    "Pilha #",
+  "abb6dc501c373027": [
+    "GitHub stack #",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     }
   ],
+  "1a1bed964605a433": "Could not unstack",
+  "b2722862d39b4a3c": "The gh stack extension could not unstack it. Check it on the server.",
   "ce703d4ba40dc9b4": "Mesclando a pilha...",
   "8a883c4fbc127b68": "Ativando o merge automático da pilha...",
   "ac7feb9c583b02a0": "Fazendo rebase da pilha...",
@@ -7593,11 +7619,14 @@
   "b6f729119107a145": "{count, plural, one {Mesclar a pilha até o '#'{number} em {base} ({count} {term, select, mr {merge request} cr {solicitação de alteração} other {pull request}})} other {Mesclar a pilha até o '#'{number} em {base} ({count} {term, select, mr {merge requests} cr {solicitações de alteração} other {pull requests}})}}",
   "d4bfcdc6bb7676a3": "{count, plural, one {Mesclar {count} {term, select, mr {merge request} cr {solicitação de alteração} other {pull request}}?} other {Mesclar {count} {term, select, mr {merge requests} cr {solicitações de alteração} other {pull requests}}?}}",
   "9c28753c777c37b7": "{count, plural, one {Mesclar automaticamente {count} {term, select, mr {merge request} cr {solicitação de alteração} other {pull request}}?} other {Mesclar automaticamente {count} {term, select, mr {merge requests} cr {solicitações de alteração} other {pull requests}}?}}",
+  "c125de817738168b": "Unstack GitHub stack #{number}?",
   "b9f2a24a3757f6c9": "{count, plural, one {Fazer rebase de {count} {term, select, mr {merge request} cr {solicitação de alteração} other {pull request}}?} other {Fazer rebase de {count} {term, select, mr {merge requests} cr {solicitações de alteração} other {pull requests}}?}}",
   "d1bcf19eb2753fff": "Mescla o #{number} e as camadas não mescladas abaixo dele em {base} usando {method}. {host} verifica as regras antes de mesclá-las ou enfileirá-las e faz rebase do restante da pilha depois do merge.",
   "a86b49982e18784d": "Mescla o #{number} e as camadas não mescladas abaixo dele em {base} usando {method} quando todas atenderem aos requisitos de {host}. Isso pode acontecer imediatamente.",
+  "b5afe22ae12de209": "Dissolve the stack on GitHub with gh stack. Its open pull requests stay open with their current bases; merged or queued ones stay stacked.",
   "31d2f22f5a282719": "Faz rebase dos branches remotos, de baixo para cima, sobre {base}. Isso reescreve o histórico dos branches e pode reiniciar as verificações. Se uma camada falhar, as atualizações anteriores permanecem.",
   "a0adf78733c368ae": "Mesclar pilha",
+  "3caf6162782e33b5": "Unstack",
   "140dc384c58b74f3": "Fazer rebase da pilha",
   "2ae374dd9a808904": [
     "Ver pilha #",
@@ -7641,6 +7670,7 @@
   ],
   "33d18dda74f6d7b3": "Cancelar merge automático da pilha",
   "30440f98e929440a": "Fazer rebase da pilha",
+  "3c5c4354071ac7d9": "Unstack…",
   "13718a03e3144142": "Todas as camadas a mesclar precisam estar abertas e prontas para revisão.",
   "012c67c7f1a99e33": "Merge automático da pilha",
   "4aafe1baf113088a": "Mesclar pilha",
@@ -7804,6 +7834,9 @@
   "088bf6e16e4b2021": "Squash e merge",
   "5bc6dff0b3c8881e": "Rebase e merge",
   "965d1caaafb2d40b": "Merge fast-forward",
+  "e577a01bc12f395c": "Automatic",
+  "4e17dcd1864abbdd": "GitHub stacks (gh stack)",
+  "03e65b94b6c0466a": "Built-in chain",
   "f4cfb7364b140ea7": "Corrigir nesta thread",
   "0a852506a368f97b": "Corrigir os apontamentos nesta thread",
   "0bea8e77dd872a03": "Corrigir os apontamentos em uma thread",
@@ -9893,6 +9926,10 @@
   "643c435693e92025": "Redefinir para o último selecionado",
   "9290d5de050e5302": "Método de merge padrão de pull requests",
   "3619911bbdb05fc1": "Último selecionado",
+  "1ff8a41730763004": "How linked pull requests become a stack. Automatic uses GitHub's native stacks through the gh stack extension where it is installed and the repository has stacks, and otherwise chains each pull request onto the branch below.",
+  "4811913398f9ff7f": "Reset pull request stacks to default",
+  "12f75ba71c19294f": "Redefinir para automático",
+  "e0c9afc66ff07a7a": "Pull request stacks",
   "87717de46afcdaed": "Como os novos worktrees deste projeto preenchem os submódulos git.",
   "3212b4d0725a27c7": "Como os novos worktrees preenchem os submódulos git. Os projetos e o t3.json deles podem substituir isso.",
   "74a80f6d7962be21": "Redefinir os submódulos de worktrees para o padrão",
@@ -11252,7 +11289,6 @@
     }
   ],
   "a8c2b705bbb43a80": "Nenhum resultado encontrado.",
-  "ee3e8bd8b7918aec": "Pesquisar",
   "858561b97fdd72f2": "Buscar configurações",
   "fed2d32de2b0c566": "Limpar pesquisa de configurações",
   "833639e235c97484": "Resultados da pesquisa de configurações",
@@ -12710,6 +12746,7 @@
   "7d0ab4cf50686d31": "proativo abrir automaticamente diff pull request pr painel direito agente conclusão",
   "5256dd2ed3a24332": "menu de comandos cifrão $ barra /",
   "ade91c8927c48175": "editor de mensagens rich text tiptap negrito itálico markdown estilizado wysiwyg",
+  "9dde1e55a996728d": "vim vi neovim modal normal insert visual keys hjkl composer viewer diff",
   "34d74827c2a8b009": "enter return command ctrl várias linhas prompt nova linha editor de mensagens",
   "9d1013084c46ecce": "fila enfileirar direcionar turno em execução enviar comportamento padrão editor de mensagens",
   "e5e7f5e1fb1f2e4c": "subagente chat paralelo thread vinculada clique painel direito painel lateral visualização principal comando ctrl clique do meio",
@@ -12780,6 +12817,7 @@
   "12abd0fe135419bc": "pull automático branch padrão checkout atual fast forward upstream",
   "a22700a2aa679898": "Método de merge padrão",
   "c4548ce84893201b": "pull request merge mesclar squash rebase último selecionado",
+  "4ba10eba7c6a51a0": "stack stacked pull requests gh stack github native builtin chain",
   "f6c5ffe0b40ce8e2": "linear jira issues rastreador equipe chave api conectar vincular projeto",
   "a4380762611c94e4": "Controle de versão",
   "2f251b69a6c324f3": "Intervalo do git fetch",
@@ -13272,7 +13310,6 @@
   "3fdcf67a7784790b": "Redefinir o preço de {model} para automático",
   "5780db6b91f30079": "Desfazer redefinição",
   "5fa2a72e1683ccc3": "Remover linha",
-  "12f75ba71c19294f": "Redefinir para automático",
   "8d1dfbc57b91d58e": "Taxas de cache em branco usam o preço de entrada. Informe 0 para tokens gratuitos. O uso de um modelo mapeado conta como o modelo para o qual ele é mapeado.",
   "3823a9490a8a4778": "Células mistas mantêm a taxa de cada ambiente até você editá-las.",
   "a6b9c952d640c03a": "Não salvo · {error}",

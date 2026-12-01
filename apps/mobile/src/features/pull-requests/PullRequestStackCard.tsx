@@ -41,7 +41,7 @@ export function PullRequestStackCard(props: {
   return (
     <PullRequestCardGroup>
       <PullRequestCardRow
-        title={gt("Stack", { $context: "stacked pull requests" })}
+        title={gt("GitHub stack #{number}", { number: stack.number })}
         icon={PullRequestGlyph.stack}
         value={gt("{position} of {total}", { position, total: stack.layers.length })}
         accessibilityLabel={

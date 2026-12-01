@@ -2022,6 +2022,10 @@
   "f844c41fac2d339c": "Current",
   "69154433587763c0": "No matching actions.",
   "90c3a382ecefa0ce": "No matching commands, projects, or threads.",
+  "5ebcecf2239612d1": "Vim mode",
+  "9cc23815f968fc60": "Turn off vim mode",
+  "84bce7eeb6d810d2": "Turn on vim mode",
+  "80704cf35da59765": "Vim keys in the composer and file viewers",
   "60e47b3da5901619": "Settings · {section}",
   "a03e4c1348ad9ba8": "System",
   "8bf65a425f50d140": "Light",
@@ -3245,6 +3249,8 @@
   "1e358a7392662403": "Invalid terminal launch input",
   "78afe8f657a424b5": "This environment could not report usage.",
   "7e007018635dcd2b": "This connection cannot change threads or projects.",
+  "f9c2c2e8c9f75225": "Search backward",
+  "ee3e8bd8b7918aec": "Search",
   "87e3e1be8d076ca6": "Could not reach this environment. Try again.",
   "74a8fc3d3e10acaf": "This sign-in link is incomplete",
   "820397d04d4ea2df": "Close this page and start the sign-in again from your agent.",
@@ -3332,10 +3338,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "on the computer that opened this page"
-      ]
+      "c": [" ", "on the computer that opened this page"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3347,10 +3350,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· whoever runs it gets this access"
-      ]
+      "c": [" ", "· whoever runs it gets this access"]
     }
   ],
   "c54cc9c75db9dc58": "Only approve a sign-in you just started.",
@@ -3929,6 +3929,9 @@
   "43fd98c90903aa3d": "Failed to copy relative path",
   "a1ca50dcda1f7421": "Failed to copy full path",
   "690690bf818d6f66": "Clipboard API unavailable.",
+  "4d07efd1f3f3fc8f": "Default application",
+  "7eabec3f9d1d6e23": "Choose application…",
+  "6f198c972f304b64": "Clear recent applications",
   "4967584e8d0fb1c2": "Preview media",
   "67589dd912eacb7c": "Open in integrated browser",
   "5807c08e225c6b3d": "Download",
@@ -4141,7 +4144,13 @@
   ],
   "d951cb8c12ccd52e": "Open in…",
   "88c91fd12cf0f7d7": "Choose editor",
+  "83b43b1c340bbc8a": "Could not open with the default application",
+  "d21a9ca3a27a6cd6": "Could not open with {application}",
   "52ca471b3e83aa9a": "Default",
+  "1aee1ebc49f88408": "Open with",
+  "1d2c36fa58bdc2ed": "Default application",
+  "af8a74fc138f0379": "Choose application…",
+  "3512cfca1b713603": "Clear recent applications",
   "8413f3e7f703f14e": "Toggle thread details panel",
   "a728e041b203714a": "Toggle thread details ({shortcut})",
   "5417d84fba7b6b84": "Toggle thread details",
@@ -7144,6 +7153,7 @@
     " ",
     "number"
   ],
+  "3504e689411bf90a": "Link into stack…",
   "98035bebbcecd0bf": [
     "Reopen",
     " ",
@@ -7310,6 +7320,8 @@
   "ca287eb07dcd839a": "Open {term, select, mr {merge request} cr {change request} other {pull request}} #{number} on host",
   "9e895407c233789c": "Open {repository} repository",
   "2b55951478b71805": "Back to pull requests",
+  "7fe3f014442bbc51": "Local stack: each pull request targets the branch below it and its description lists the stack. It is not a GitHub stack.",
+  "32044b8cc4c6c57f": "Local stack",
   "efe5701992b34dfd": "receives changes from",
   "26c22a87e8064697": "Pull request tabs",
   "ccb3210828c51d7a": "Could not merge this {term, select, mr {merge request} cr {change request} other {pull request}}",
@@ -7437,6 +7449,18 @@
       "c": "commented"
     }
   ],
+  "93761191da8a951c": "Could not stack the pull requests",
+  "127ae9d958eeb550": "Linked into a GitHub stack",
+  "e03e35de69eca73d": "Linked into a local stack",
+  "9662c248654c2410": "Pull request numbers, bottom to top",
+  "9d6abd8c83dde46f": "41, 42, 43",
+  "4efdb2d1f608cf00": "Checking how this project stacks pull requests…",
+  "272e31b4209d114a": "Uses GitHub stacks (gh stack {version}).",
+  "ba546cfc009b131e": "Uses a local stack: bases are chained and each description lists it.",
+  "aa0b5c9bd568050e": "Uses a local stack. {reason}",
+  "230319bba3f3ff2a": "Link stack",
+  "dbae2a28a5823c38": "Link into stack",
+  "612f563e8f6fe800": "List open pull requests in this repository from the bottom of the stack to the top. Each one then targets the branch of the one below it.",
   "404ee0e0134b60ae": "Searching every host for “{query}”",
   "ca612a0074954046": "Checking...",
   "8b04f78f836b6c11": "Nothing under these filters",
@@ -7571,14 +7595,16 @@
   "f62eeb32134aff8d": "Open this {term, select, mr {merge request} cr {change request} other {pull request}} to merge its stack",
   "7cd7da2abec6141e": "Close immediately, or drag across rows to close several",
   "bb0614eb361e525d": "May be stale",
-  "f1152662c2b89b0d": [
-    "Stack #",
+  "abb6dc501c373027": [
+    "GitHub stack #",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     }
   ],
+  "1a1bed964605a433": "Could not unstack",
+  "b2722862d39b4a3c": "The gh stack extension could not unstack it. Check it on the server.",
   "ce703d4ba40dc9b4": "Merging stack...",
   "8a883c4fbc127b68": "Enabling stack auto-merge...",
   "ac7feb9c583b02a0": "Rebasing stack...",
@@ -7598,11 +7624,14 @@
   "b6f729119107a145": "{count, plural, one {Merge stack through '#'{number} into {base} ({count} {term, select, mr {merge request} cr {change request} other {pull request}})} other {Merge stack through '#'{number} into {base} ({count} {term, select, mr {merge requests} cr {change requests} other {pull requests}})}}",
   "d4bfcdc6bb7676a3": "{count, plural, one {Merge {count} {term, select, mr {merge request} cr {change request} other {pull request}}?} other {Merge {count} {term, select, mr {merge requests} cr {change requests} other {pull requests}}?}}",
   "9c28753c777c37b7": "{count, plural, one {Auto-merge {count} {term, select, mr {merge request} cr {change request} other {pull request}}?} other {Auto-merge {count} {term, select, mr {merge requests} cr {change requests} other {pull requests}}?}}",
+  "c125de817738168b": "Unstack GitHub stack #{number}?",
   "b9f2a24a3757f6c9": "{count, plural, one {Rebase {count} {term, select, mr {merge request} cr {change request} other {pull request}}?} other {Rebase {count} {term, select, mr {merge requests} cr {change requests} other {pull requests}}?}}",
   "d1bcf19eb2753fff": "Merge #{number} and its unmerged layers below into {base} using {method}. {host} checks their rules before merging or queueing them and rebases the remaining stack after merging.",
   "a86b49982e18784d": "Merge #{number} and its unmerged layers below into {base} using {method} once every one of them meets the requirements on {host}. This may happen immediately.",
+  "b5afe22ae12de209": "Dissolve the stack on GitHub with gh stack. Its open pull requests stay open with their current bases; merged or queued ones stay stacked.",
   "31d2f22f5a282719": "Rebase the remote branches from bottom to top onto {base}. This rewrites branch history and may restart checks. If a layer fails, earlier updates remain.",
   "a0adf78733c368ae": "Merge stack",
+  "3caf6162782e33b5": "Unstack",
   "140dc384c58b74f3": "Rebase stack",
   "2ae374dd9a808904": [
     "View stack #",
@@ -7646,6 +7675,7 @@
   ],
   "33d18dda74f6d7b3": "Cancel stack auto-merge",
   "30440f98e929440a": "Rebase stack",
+  "3c5c4354071ac7d9": "Unstack…",
   "13718a03e3144142": "Every layer being merged must be open and ready for review.",
   "012c67c7f1a99e33": "Auto-merge stack",
   "4aafe1baf113088a": "Merge stack",
@@ -7809,6 +7839,9 @@
   "088bf6e16e4b2021": "Squash and merge",
   "5bc6dff0b3c8881e": "Rebase and merge",
   "965d1caaafb2d40b": "Fast-forward merge",
+  "e577a01bc12f395c": "Automatic",
+  "4e17dcd1864abbdd": "GitHub stacks (gh stack)",
+  "03e65b94b6c0466a": "Built-in chain",
   "f4cfb7364b140ea7": "Fix in this thread",
   "0a852506a368f97b": "Fix findings in this thread",
   "0bea8e77dd872a03": "Fix findings in a thread",
@@ -9895,6 +9928,10 @@
   "643c435693e92025": "Reset to last selected",
   "9290d5de050e5302": "Default pull request merge method",
   "3619911bbdb05fc1": "Last selected",
+  "1ff8a41730763004": "How linked pull requests become a stack. Automatic uses GitHub's native stacks through the gh stack extension where it is installed and the repository has stacks, and otherwise chains each pull request onto the branch below.",
+  "4811913398f9ff7f": "Reset pull request stacks to default",
+  "12f75ba71c19294f": "Reset to automatic",
+  "e0c9afc66ff07a7a": "Pull request stacks",
   "87717de46afcdaed": "How new worktrees in this project populate git submodules.",
   "3212b4d0725a27c7": "How new worktrees populate git submodules. Projects and their t3.json can override it.",
   "74a80f6d7962be21": "Reset worktree submodules to default",
@@ -11255,7 +11292,6 @@
     }
   ],
   "a8c2b705bbb43a80": "No matches found.",
-  "ee3e8bd8b7918aec": "Search",
   "858561b97fdd72f2": "Search settings",
   "fed2d32de2b0c566": "Clear settings search",
   "833639e235c97484": "Settings search results",
@@ -12713,6 +12749,7 @@
   "7d0ab4cf50686d31": "proactive automatically open diff pull request pr right panel agent completion",
   "5256dd2ed3a24332": "command menu dollar $ slash /",
   "ade91c8927c48175": "composer rich text tiptap bold italic markdown styled wysiwyg",
+  "9dde1e55a996728d": "vim vi neovim modal normal insert visual keys hjkl composer viewer diff",
   "34d74827c2a8b009": "enter return command ctrl multiline prompt new line composer",
   "9d1013084c46ecce": "queue steer running turn send default behavior composer",
   "e5e7f5e1fb1f2e4c": "subagent side chat linked thread click right panel side panel main view command ctrl middle click",
@@ -12783,6 +12820,7 @@
   "12abd0fe135419bc": "auto pull default branch current checkout fast forward upstream",
   "a22700a2aa679898": "Default merge method",
   "c4548ce84893201b": "pull request merge squash rebase last selected",
+  "4ba10eba7c6a51a0": "stack stacked pull requests gh stack github native builtin chain",
   "f6c5ffe0b40ce8e2": "linear jira issues tracker team api key connect bind project",
   "a4380762611c94e4": "Source control",
   "2f251b69a6c324f3": "Git fetch interval",
@@ -13274,7 +13312,6 @@
   "3fdcf67a7784790b": "Reset price for {model} to automatic",
   "5780db6b91f30079": "Undo reset",
   "5fa2a72e1683ccc3": "Remove row",
-  "12f75ba71c19294f": "Reset to automatic",
   "8d1dfbc57b91d58e": "Blank cache rates use the input price. Enter 0 for free tokens. A mapped model’s usage counts as the model it maps to.",
   "3823a9490a8a4778": "Mixed cells keep each environment’s rate until you edit them.",
   "a6b9c952d640c03a": "Not saved · {error}",

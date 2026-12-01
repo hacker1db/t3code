@@ -2020,6 +2020,10 @@
   "f844c41fac2d339c": "現在",
   "69154433587763c0": "一致するアクションはありません。",
   "90c3a382ecefa0ce": "一致するコマンド、プロジェクト、スレッドはありません。",
+  "5ebcecf2239612d1": "Vim mode",
+  "9cc23815f968fc60": "Turn off vim mode",
+  "84bce7eeb6d810d2": "Turn on vim mode",
+  "80704cf35da59765": "Vim keys in the composer and file viewers",
   "60e47b3da5901619": "設定 · {section}",
   "a03e4c1348ad9ba8": "システム",
   "8bf65a425f50d140": "ライト",
@@ -3243,6 +3247,8 @@
   "1e358a7392662403": "ターミナルの起動入力が無効です",
   "78afe8f657a424b5": "この環境は使用量を報告できませんでした。",
   "7e007018635dcd2b": "この接続ではスレッドやプロジェクトを変更できません。",
+  "f9c2c2e8c9f75225": "Search backward",
+  "ee3e8bd8b7918aec": "検索",
   "87e3e1be8d076ca6": "この環境に接続できませんでした。もう一度お試しください。",
   "74a8fc3d3e10acaf": "このサインインリンクは不完全です",
   "820397d04d4ea2df": "このページを閉じて、エージェントからもう一度サインインを開始してください。",
@@ -3330,10 +3336,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "(このページを開いたコンピューター上)"
-      ]
+      "c": [" ", "(このページを開いたコンピューター上)"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3345,10 +3348,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· 実行した人にこのアクセス権が付与されます"
-      ]
+      "c": [" ", "· 実行した人にこのアクセス権が付与されます"]
     }
   ],
   "c54cc9c75db9dc58": "自分で開始したばかりのサインインだけを承認してください。",
@@ -3923,6 +3923,9 @@
   "43fd98c90903aa3d": "相対パスをコピーできませんでした",
   "a1ca50dcda1f7421": "フルパスをコピーできませんでした",
   "690690bf818d6f66": "Clipboard API を利用できません。",
+  "4d07efd1f3f3fc8f": "Default application",
+  "7eabec3f9d1d6e23": "Choose application…",
+  "6f198c972f304b64": "Clear recent applications",
   "4967584e8d0fb1c2": "メディアをプレビュー",
   "67589dd912eacb7c": "統合ブラウザーで開く",
   "5807c08e225c6b3d": "ダウンロード",
@@ -4131,7 +4134,13 @@
   ],
   "d951cb8c12ccd52e": "プログラムから開く…",
   "88c91fd12cf0f7d7": "エディターを選択",
+  "83b43b1c340bbc8a": "Could not open with the default application",
+  "d21a9ca3a27a6cd6": "Could not open with {application}",
   "52ca471b3e83aa9a": "Default",
+  "1aee1ebc49f88408": "Open with",
+  "1d2c36fa58bdc2ed": "Default application",
+  "af8a74fc138f0379": "Choose application…",
+  "3512cfca1b713603": "Clear recent applications",
   "8413f3e7f703f14e": "スレッドの詳細パネルの切り替え",
   "a728e041b203714a": "スレッドの詳細の切り替え ({shortcut})",
   "5417d84fba7b6b84": "スレッドの詳細の切り替え",
@@ -7111,6 +7120,7 @@
     },
     "番号をコピー"
   ],
+  "3504e689411bf90a": "Link into stack…",
   "98035bebbcecd0bf": [
     {
       "t": "Branch",
@@ -7273,6 +7283,8 @@
   "ca287eb07dcd839a": "{term, select, mr {ホストでマージリクエスト #{number} を開く} cr {ホストで変更リクエスト #{number} を開く} other {ホストでプルリクエスト #{number} を開く}}",
   "9e895407c233789c": "{repository} リポジトリを開く",
   "2b55951478b71805": "プルリクエストに戻る",
+  "7fe3f014442bbc51": "Local stack: each pull request targets the branch below it and its description lists the stack. It is not a GitHub stack.",
+  "32044b8cc4c6c57f": "Local stack",
   "efe5701992b34dfd": "の取り込み元は",
   "26c22a87e8064697": "プルリクエストのタブ",
   "ccb3210828c51d7a": "{term, select, mr {このマージリクエストをマージできませんでした} cr {この変更リクエストをマージできませんでした} other {このプルリクエストをマージできませんでした}}",
@@ -7400,6 +7412,18 @@
       "c": "がコメントしました"
     }
   ],
+  "93761191da8a951c": "Could not stack the pull requests",
+  "127ae9d958eeb550": "Linked into a GitHub stack",
+  "e03e35de69eca73d": "Linked into a local stack",
+  "9662c248654c2410": "Pull request numbers, bottom to top",
+  "9d6abd8c83dde46f": "41, 42, 43",
+  "4efdb2d1f608cf00": "Checking how this project stacks pull requests…",
+  "272e31b4209d114a": "Uses GitHub stacks (gh stack {version}).",
+  "ba546cfc009b131e": "Uses a local stack: bases are chained and each description lists it.",
+  "aa0b5c9bd568050e": "Uses a local stack. {reason}",
+  "230319bba3f3ff2a": "Link stack",
+  "dbae2a28a5823c38": "Link into stack",
+  "612f563e8f6fe800": "List open pull requests in this repository from the bottom of the stack to the top. Each one then targets the branch of the one below it.",
   "404ee0e0134b60ae": "すべてのホストで「{query}」を検索しています",
   "ca612a0074954046": "確認しています...",
   "8b04f78f836b6c11": "このフィルターに一致する項目はありません",
@@ -7533,14 +7557,16 @@
   "f62eeb32134aff8d": "{term, select, mr {スタックをマージするには、このマージリクエストを開いてください} cr {スタックをマージするには、この変更リクエストを開いてください} other {スタックをマージするには、このプルリクエストを開いてください}}",
   "7cd7da2abec6141e": "すぐにクローズします。行をドラッグすると複数をクローズできます",
   "bb0614eb361e525d": "古い可能性があります",
-  "f1152662c2b89b0d": [
-    "スタック #",
+  "abb6dc501c373027": [
+    "GitHub stack #",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     }
   ],
+  "1a1bed964605a433": "Could not unstack",
+  "b2722862d39b4a3c": "The gh stack extension could not unstack it. Check it on the server.",
   "ce703d4ba40dc9b4": "スタックをマージしています...",
   "8a883c4fbc127b68": "スタックの自動マージを有効にしています...",
   "ac7feb9c583b02a0": "スタックをリベースしています...",
@@ -7560,11 +7586,14 @@
   "b6f729119107a145": "{count, plural, other {スタックを '#'{number} まで {base} にマージ ({term, select, mr {マージリクエスト {count} 件} cr {変更リクエスト {count} 件} other {プルリクエスト {count} 件}})}}",
   "d4bfcdc6bb7676a3": "{count, plural, other {{term, select, mr {マージリクエスト {count} 件をマージしますか？} cr {変更リクエスト {count} 件をマージしますか？} other {プルリクエスト {count} 件をマージしますか？}}}}",
   "9c28753c777c37b7": "{count, plural, other {{term, select, mr {マージリクエスト {count} 件を自動マージしますか？} cr {変更リクエスト {count} 件を自動マージしますか？} other {プルリクエスト {count} 件を自動マージしますか？}}}}",
+  "c125de817738168b": "Unstack GitHub stack #{number}?",
   "b9f2a24a3757f6c9": "{count, plural, other {{term, select, mr {マージリクエスト {count} 件をリベースしますか？} cr {変更リクエスト {count} 件をリベースしますか？} other {プルリクエスト {count} 件をリベースしますか？}}}}",
   "d1bcf19eb2753fff": "#{number} と、その下の未マージのレイヤーを {method} で {base} にマージします。{host} はマージまたはキューへの追加の前にルールを確認し、マージ後に残りのスタックをリベースします。",
   "a86b49982e18784d": "#{number} と、その下の未マージのレイヤーがすべて {host} の要件を満たしたら、{method} で {base} にマージします。すぐにマージされる場合があります。",
+  "b5afe22ae12de209": "Dissolve the stack on GitHub with gh stack. Its open pull requests stay open with their current bases; merged or queued ones stay stacked.",
   "31d2f22f5a282719": "リモートブランチを下から順に {base} にリベースします。これによりブランチの履歴が書き換えられ、チェックが再実行される場合があります。途中のレイヤーで失敗しても、それまでの更新は残ります。",
   "a0adf78733c368ae": "スタックをマージ",
+  "3caf6162782e33b5": "Unstack",
   "140dc384c58b74f3": "スタックをリベース",
   "2ae374dd9a808904": [
     "スタック #",
@@ -7609,6 +7638,7 @@
   ],
   "33d18dda74f6d7b3": "スタックの自動マージをキャンセル",
   "30440f98e929440a": "スタックをリベース",
+  "3c5c4354071ac7d9": "Unstack…",
   "13718a03e3144142": "マージするすべてのレイヤーがオープンで、レビューの準備完了である必要があります。",
   "012c67c7f1a99e33": "スタックを自動マージ",
   "4aafe1baf113088a": "スタックをマージ",
@@ -7769,6 +7799,9 @@
   "088bf6e16e4b2021": "スカッシュしてマージ",
   "5bc6dff0b3c8881e": "リベースしてマージ",
   "965d1caaafb2d40b": "早送りマージ",
+  "e577a01bc12f395c": "Automatic",
+  "4e17dcd1864abbdd": "GitHub stacks (gh stack)",
+  "03e65b94b6c0466a": "Built-in chain",
   "f4cfb7364b140ea7": "このスレッドで修正",
   "0a852506a368f97b": "このスレッドで指摘事項を修正",
   "0bea8e77dd872a03": "スレッドで指摘事項を修正",
@@ -9840,6 +9873,10 @@
   "643c435693e92025": "前回の選択にリセット",
   "9290d5de050e5302": "プルリクエストのデフォルトのマージ方法",
   "3619911bbdb05fc1": "前回の選択",
+  "1ff8a41730763004": "How linked pull requests become a stack. Automatic uses GitHub's native stacks through the gh stack extension where it is installed and the repository has stacks, and otherwise chains each pull request onto the branch below.",
+  "4811913398f9ff7f": "Reset pull request stacks to default",
+  "12f75ba71c19294f": "自動にリセット",
+  "e0c9afc66ff07a7a": "Pull request stacks",
   "87717de46afcdaed": "このプロジェクトの新しいワークツリーで Git サブモジュールを取り込む方法です。",
   "3212b4d0725a27c7": "新しいワークツリーで Git サブモジュールを取り込む方法です。プロジェクトとその t3.json で上書きできます。",
   "74a80f6d7962be21": "ワークツリーのサブモジュールをデフォルトにリセット",
@@ -11195,7 +11232,6 @@
     }
   ],
   "a8c2b705bbb43a80": "一致するものはありません。",
-  "ee3e8bd8b7918aec": "検索",
   "858561b97fdd72f2": "設定を検索",
   "fed2d32de2b0c566": "設定の検索をクリア",
   "833639e235c97484": "設定の検索結果",
@@ -12650,6 +12686,7 @@
   "7d0ab4cf50686d31": "自動 開く 差分 プルリクエスト PR 右パネル エージェント 完了 proactive",
   "5256dd2ed3a24332": "コマンドメニュー ドル $ スラッシュ / command menu",
   "ade91c8927c48175": "入力欄 リッチテキスト Tiptap 太字 斜体 Markdown スタイル WYSIWYG rich text",
+  "9dde1e55a996728d": "vim vi neovim modal normal insert visual keys hjkl composer viewer diff",
   "34d74827c2a8b009": "Enter Return Command Ctrl 複数行 プロンプト 改行 入力欄 shortcut",
   "9d1013084c46ecce": "キュー 軌道修正 実行中 ターン 送信 デフォルト 動作 入力欄 queue steer",
   "e5e7f5e1fb1f2e4c": "サブエージェント サイドチャット リンクされたスレッド クリック 右パネル サイドパネル メインビュー コマンド ctrl 中クリック",
@@ -12720,6 +12757,7 @@
   "12abd0fe135419bc": "自動プル デフォルトブランチ 現在のチェックアウト 早送り アップストリーム auto pull",
   "a22700a2aa679898": "デフォルトのマージ方法",
   "c4548ce84893201b": "プルリクエスト マージ スカッシュ リベース 前回選択 merge method",
+  "4ba10eba7c6a51a0": "stack stacked pull requests gh stack github native builtin chain",
   "f6c5ffe0b40ce8e2": "linear jira issue トラッカー チーム api キー 接続 バインド プロジェクト",
   "a4380762611c94e4": "ソース管理",
   "2f251b69a6c324f3": "Git フェッチの間隔",
@@ -13210,7 +13248,6 @@
   "3fdcf67a7784790b": "{model} の価格を自動にリセット",
   "5780db6b91f30079": "リセットを元に戻す",
   "5fa2a72e1683ccc3": "行を削除",
-  "12f75ba71c19294f": "自動にリセット",
   "8d1dfbc57b91d58e": "キャッシュの単価が空の場合は入力の価格を使用します。無料のトークンには 0 を入力してください。マッピングしたモデルの使用量は、マッピング先のモデルとしてカウントされます。",
   "3823a9490a8a4778": "値が混在しているセルは、編集するまで各環境の単価を維持します。",
   "a6b9c952d640c03a": "未保存 · {error}",

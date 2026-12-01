@@ -32,6 +32,7 @@ import {
   type PullRequestMergeability,
   type PullRequestReaction,
   type PullRequestMergeMethod,
+  type PullRequestStackBackendSetting,
   type PullRequestRef,
   type RepositoryIdentity,
   type PullRequestConversationThread,
@@ -62,6 +63,12 @@ export const PULL_REQUEST_MERGE_METHOD_LABELS: Record<PullRequestMergeMethod, st
   squash: msg("Squash and merge"),
   rebase: msg("Rebase and merge"),
   "fast-forward": msg("Fast-forward merge"),
+};
+
+export const PULL_REQUEST_STACK_BACKEND_LABELS: Record<PullRequestStackBackendSetting, string> = {
+  auto: msg("Automatic", { $context: "pull request stack backend" }),
+  "gh-stack": msg("GitHub stacks (gh stack)"),
+  builtin: msg("Built-in chain"),
 };
 
 export function allowsSinglePullRequestMerge(input: {

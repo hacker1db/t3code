@@ -1337,6 +1337,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("pull request merge squash rebase last selected")],
   },
   {
+    id: "pull-request-stack-backend",
+    title: msg("Pull request stacks"),
+    to: "/settings/source-control",
+    scope: "project-defaults",
+    searchTerms: [msg("stack stacked pull requests gh stack github native builtin chain")],
+  },
+  {
     id: "issue-trackers",
     title: msg("Issue trackers"),
     to: "/settings/source-control",

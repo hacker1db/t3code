@@ -2022,6 +2022,10 @@
   "f844c41fac2d339c": "Aktuellt",
   "69154433587763c0": "Inga matchande åtgärder.",
   "90c3a382ecefa0ce": "Inga matchande kommandon, projekt eller trådar.",
+  "5ebcecf2239612d1": "Vim mode",
+  "9cc23815f968fc60": "Turn off vim mode",
+  "84bce7eeb6d810d2": "Turn on vim mode",
+  "80704cf35da59765": "Vim keys in the composer and file viewers",
   "60e47b3da5901619": "Inställningar · {section}",
   "a03e4c1348ad9ba8": "System",
   "8bf65a425f50d140": "Ljust",
@@ -3245,6 +3249,8 @@
   "1e358a7392662403": "Ogiltig indata för terminalstart",
   "78afe8f657a424b5": "Den här miljön kunde inte rapportera användning.",
   "7e007018635dcd2b": "Den här anslutningen kan inte ändra trådar eller projekt.",
+  "f9c2c2e8c9f75225": "Search backward",
+  "ee3e8bd8b7918aec": "Sök",
   "87e3e1be8d076ca6": "Kunde inte nå den här miljön. Försök igen.",
   "74a8fc3d3e10acaf": "Den här inloggningslänken är ofullständig",
   "820397d04d4ea2df": "Stäng den här sidan och starta inloggningen igen från din agent.",
@@ -3332,10 +3338,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "på datorn som öppnade den här sidan"
-      ]
+      "c": [" ", "på datorn som öppnade den här sidan"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3347,10 +3350,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· den som kör den får den här åtkomsten"
-      ]
+      "c": [" ", "· den som kör den får den här åtkomsten"]
     }
   ],
   "c54cc9c75db9dc58": "Godkänn bara en inloggning som du själv precis har startat.",
@@ -3928,6 +3928,9 @@
   "43fd98c90903aa3d": "Det gick inte att kopiera den relativa sökvägen",
   "a1ca50dcda1f7421": "Det gick inte att kopiera den fullständiga sökvägen",
   "690690bf818d6f66": "Urklipps-API:t är inte tillgängligt.",
+  "4d07efd1f3f3fc8f": "Default application",
+  "7eabec3f9d1d6e23": "Choose application…",
+  "6f198c972f304b64": "Clear recent applications",
   "4967584e8d0fb1c2": "Förhandsvisa media",
   "67589dd912eacb7c": "Öppna i den integrerade webbläsaren",
   "5807c08e225c6b3d": "Ladda ned",
@@ -4139,7 +4142,13 @@
   ],
   "d951cb8c12ccd52e": "Öppna i…",
   "88c91fd12cf0f7d7": "Välj redigerare",
+  "83b43b1c340bbc8a": "Could not open with the default application",
+  "d21a9ca3a27a6cd6": "Could not open with {application}",
   "52ca471b3e83aa9a": "Default",
+  "1aee1ebc49f88408": "Open with",
+  "1d2c36fa58bdc2ed": "Default application",
+  "af8a74fc138f0379": "Choose application…",
+  "3512cfca1b713603": "Clear recent applications",
   "8413f3e7f703f14e": "Växla panelen med tråddetaljer",
   "a728e041b203714a": "Växla tråddetaljer ({shortcut})",
   "5417d84fba7b6b84": "Växla tråddetaljer",
@@ -7142,6 +7151,7 @@
       "c": "PR:en"
     }
   ],
+  "3504e689411bf90a": "Link into stack…",
   "98035bebbcecd0bf": [
     "Öppna",
     " ",
@@ -7308,6 +7318,8 @@
   "ca287eb07dcd839a": "Öppna {term, select, mr {merge request} cr {ändringsbegäran} other {pull request}} #{number} på värden",
   "9e895407c233789c": "Öppna repot {repository}",
   "2b55951478b71805": "Tillbaka till pull requests",
+  "7fe3f014442bbc51": "Local stack: each pull request targets the branch below it and its description lists the stack. It is not a GitHub stack.",
+  "32044b8cc4c6c57f": "Local stack",
   "efe5701992b34dfd": "tar emot ändringar från",
   "26c22a87e8064697": "Flikar för pull request",
   "ccb3210828c51d7a": "Kunde inte merga den här {term, select, mr {merge requesten} cr {ändringsbegäran} other {pull requesten}}",
@@ -7435,6 +7447,18 @@
       "c": "kommenterade"
     }
   ],
+  "93761191da8a951c": "Could not stack the pull requests",
+  "127ae9d958eeb550": "Linked into a GitHub stack",
+  "e03e35de69eca73d": "Linked into a local stack",
+  "9662c248654c2410": "Pull request numbers, bottom to top",
+  "9d6abd8c83dde46f": "41, 42, 43",
+  "4efdb2d1f608cf00": "Checking how this project stacks pull requests…",
+  "272e31b4209d114a": "Uses GitHub stacks (gh stack {version}).",
+  "ba546cfc009b131e": "Uses a local stack: bases are chained and each description lists it.",
+  "aa0b5c9bd568050e": "Uses a local stack. {reason}",
+  "230319bba3f3ff2a": "Link stack",
+  "dbae2a28a5823c38": "Link into stack",
+  "612f563e8f6fe800": "List open pull requests in this repository from the bottom of the stack to the top. Each one then targets the branch of the one below it.",
   "404ee0e0134b60ae": "Söker på alla värdar efter ”{query}”",
   "ca612a0074954046": "Kontrollerar...",
   "8b04f78f836b6c11": "Inget med de här filtren",
@@ -7569,14 +7593,16 @@
   "f62eeb32134aff8d": "Öppna den här {term, select, mr {merge requesten} cr {ändringsbegäran} other {pull requesten}} för att merga dess stack",
   "7cd7da2abec6141e": "Stäng direkt eller dra över rader för att stänga flera",
   "bb0614eb361e525d": "Kan vara inaktuell",
-  "f1152662c2b89b0d": [
-    "Stack #",
+  "abb6dc501c373027": [
+    "GitHub stack #",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     }
   ],
+  "1a1bed964605a433": "Could not unstack",
+  "b2722862d39b4a3c": "The gh stack extension could not unstack it. Check it on the server.",
   "ce703d4ba40dc9b4": "Mergar stacken...",
   "8a883c4fbc127b68": "Aktiverar automatisk merge för stacken...",
   "ac7feb9c583b02a0": "Rebasar stacken...",
@@ -7596,11 +7622,14 @@
   "b6f729119107a145": "{count, plural, one {Merga stacken till och med '#'{number} in i {base} ({count} {term, select, mr {merge request} cr {ändringsbegäran} other {pull request}})} other {Merga stacken till och med '#'{number} in i {base} ({count} {term, select, mr {merge requests} cr {ändringsbegäranden} other {pull requests}})}}",
   "d4bfcdc6bb7676a3": "{count, plural, one {Merga {count} {term, select, mr {merge request} cr {ändringsbegäran} other {pull request}}?} other {Merga {count} {term, select, mr {merge requests} cr {ändringsbegäranden} other {pull requests}}?}}",
   "9c28753c777c37b7": "{count, plural, one {Merga {count} {term, select, mr {merge request} cr {ändringsbegäran} other {pull request}} automatiskt?} other {Merga {count} {term, select, mr {merge requests} cr {ändringsbegäranden} other {pull requests}} automatiskt?}}",
+  "c125de817738168b": "Unstack GitHub stack #{number}?",
   "b9f2a24a3757f6c9": "{count, plural, one {Rebasa {count} {term, select, mr {merge request} cr {ändringsbegäran} other {pull request}}?} other {Rebasa {count} {term, select, mr {merge requests} cr {ändringsbegäranden} other {pull requests}}?}}",
   "d1bcf19eb2753fff": "Merga #{number} och dess omergade lager under in i {base} med {method}. {host} kontrollerar sina regler innan de mergas eller köas och rebasar resten av stacken efter mergen.",
   "a86b49982e18784d": "Merga #{number} och dess omergade lager under in i {base} med {method} när vart och ett uppfyller kraven på {host}. Det kan ske direkt.",
+  "b5afe22ae12de209": "Dissolve the stack on GitHub with gh stack. Its open pull requests stay open with their current bases; merged or queued ones stay stacked.",
   "31d2f22f5a282719": "Rebasa fjärrgrenarna nerifrån och upp på {base}. Det här skriver om grenhistoriken och kan starta om kontroller. Om ett lager misslyckas finns tidigare uppdateringar kvar.",
   "a0adf78733c368ae": "Merga stacken",
+  "3caf6162782e33b5": "Unstack",
   "140dc384c58b74f3": "Rebasa stacken",
   "2ae374dd9a808904": [
     "Visa stack #",
@@ -7644,6 +7673,7 @@
   ],
   "33d18dda74f6d7b3": "Avbryt automatisk merge för stacken",
   "30440f98e929440a": "Rebasa stacken",
+  "3c5c4354071ac7d9": "Unstack…",
   "13718a03e3144142": "Alla lager som mergas måste vara öppna och redo för granskning.",
   "012c67c7f1a99e33": "Merga stacken automatiskt",
   "4aafe1baf113088a": "Merga stacken",
@@ -7807,6 +7837,9 @@
   "088bf6e16e4b2021": "Squasha och merga",
   "5bc6dff0b3c8881e": "Rebasa och merga",
   "965d1caaafb2d40b": "Fast-forward-merge",
+  "e577a01bc12f395c": "Automatic",
+  "4e17dcd1864abbdd": "GitHub stacks (gh stack)",
+  "03e65b94b6c0466a": "Built-in chain",
   "f4cfb7364b140ea7": "Åtgärda i den här tråden",
   "0a852506a368f97b": "Åtgärda fynden i den här tråden",
   "0bea8e77dd872a03": "Åtgärda fynden i en tråd",
@@ -9892,6 +9925,10 @@
   "643c435693e92025": "Återställ till senast vald",
   "9290d5de050e5302": "Standardmetod för merge av pull requests",
   "3619911bbdb05fc1": "Senast vald",
+  "1ff8a41730763004": "How linked pull requests become a stack. Automatic uses GitHub's native stacks through the gh stack extension where it is installed and the repository has stacks, and otherwise chains each pull request onto the branch below.",
+  "4811913398f9ff7f": "Reset pull request stacks to default",
+  "12f75ba71c19294f": "Återställ till automatiskt",
+  "e0c9afc66ff07a7a": "Pull request stacks",
   "87717de46afcdaed": "Hur nya worktrees i det här projektet fyller i Git-submoduler.",
   "3212b4d0725a27c7": "Hur nya worktrees fyller i Git-submoduler. Projekt och deras t3.json kan åsidosätta det.",
   "74a80f6d7962be21": "Återställ submoduler i worktrees till standard",
@@ -11252,7 +11289,6 @@
     }
   ],
   "a8c2b705bbb43a80": "Inga träffar hittades.",
-  "ee3e8bd8b7918aec": "Sök",
   "858561b97fdd72f2": "Sök i inställningar",
   "fed2d32de2b0c566": "Rensa sökningen i inställningar",
   "833639e235c97484": "Sökresultat i inställningar",
@@ -12710,6 +12746,7 @@
   "7d0ab4cf50686d31": "proaktiv öppna automatiskt diff pull request pr högerpanel agent slutförd",
   "5256dd2ed3a24332": "kommandomeny dollar $ snedstreck /",
   "ade91c8927c48175": "inmatningsfält formaterad text tiptap fet kursiv markdown formaterad wysiwyg",
+  "9dde1e55a996728d": "vim vi neovim modal normal insert visual keys hjkl composer viewer diff",
   "34d74827c2a8b009": "enter retur command ctrl flera rader prompt ny rad inmatningsfält",
   "9d1013084c46ecce": "kö styr om pågående omgång skicka standardbeteende inmatningsfält",
   "e5e7f5e1fb1f2e4c": "subagent sidochatt länkad tråd klick högerpanel sidopanel huvudvy kommando ctrl mittenklick",
@@ -12780,6 +12817,7 @@
   "12abd0fe135419bc": "automatisk pull standardgren aktuell utcheckning fast-forward upstream",
   "a22700a2aa679898": "Standardmetod för merge",
   "c4548ce84893201b": "pull request merge squash rebase senast vald",
+  "4ba10eba7c6a51a0": "stack stacked pull requests gh stack github native builtin chain",
   "f6c5ffe0b40ce8e2": "linear jira ärenden ärendehanterare team api-nyckel anslut koppla projekt issues",
   "a4380762611c94e4": "Versionshantering",
   "2f251b69a6c324f3": "Intervall för Git-fetch",
@@ -13271,7 +13309,6 @@
   "3fdcf67a7784790b": "Återställ priset för {model} till automatiskt",
   "5780db6b91f30079": "Ångra återställning",
   "5fa2a72e1683ccc3": "Ta bort rad",
-  "12f75ba71c19294f": "Återställ till automatiskt",
   "8d1dfbc57b91d58e": "Tomma cachepriser använder indatapriset. Ange 0 för gratis token. En mappad modells användning räknas som den modell den mappas till.",
   "3823a9490a8a4778": "Blandade celler behåller varje miljös pris tills du redigerar dem.",
   "a6b9c952d640c03a": "Inte sparat · {error}",

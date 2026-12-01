@@ -10,6 +10,7 @@ import {
   type ServerSettings,
   type ServerSettingsPatch,
   type ThreadEnvMode,
+  type PullRequestStackBackendSetting,
   type WorktreeSubmodules,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
   type ProjectScopedServerSettingKey,
@@ -64,7 +65,7 @@ const PAGE_PROJECT_KEYS: Record<SettingsPage, readonly ProjectScopedServerSettin
     "sidebarAutoSettleOnMerge",
     "sidebarAutoSettleAfterDays",
   ],
-  "source-control": ["defaultAutoPull", "removeAgentCreditsOnMerge"],
+  "source-control": ["defaultAutoPull", "removeAgentCreditsOnMerge", "pullRequestStackBackend"],
   worktrees: [
     "newWorktreesStartFromOrigin",
     "worktreeSubmodules",
@@ -74,6 +75,32 @@ const PAGE_PROJECT_KEYS: Record<SettingsPage, readonly ProjectScopedServerSettin
   ],
   maintenance: ["continueThreadsAfterServerUpdate"],
 };
+
+const STACK_BACKEND_CHOICES: ReadonlyArray<{
+  readonly mode: PullRequestStackBackendSetting;
+  readonly label: string;
+  readonly description: string;
+}> = [
+  {
+    mode: "auto",
+    label: msg("Automatic", { $context: "pull request stack backend" }),
+    description: msg(
+      "GitHub stacks where the gh stack extension is installed and the repository has them, otherwise a local stack.",
+    ),
+  },
+  {
+    mode: "gh-stack",
+    label: msg("GitHub stacks (gh stack)"),
+    description: msg("Always try GitHub's native stacks first."),
+  },
+  {
+    mode: "builtin",
+    label: msg("Built-in chain"),
+    description: msg(
+      "Chain each pull request onto the branch below and list the stack in each description.",
+    ),
+  },
+];
 
 const SUBMODULE_CHOICES: ReadonlyArray<{
   readonly mode: WorktreeSubmodules | null;
@@ -434,6 +461,30 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     disabled={disabledFor("removeAgentCreditsOnMerge")}
                     onValueChange={(value) => write({ removeAgentCreditsOnMerge: value })}
                   />
+                </SettingsSection>
+                <SettingsSection
+                  title={gt("Pull request stacks")}
+                  footer={managed("pullRequestStackBackend")}
+                  trailing={
+                    pendingWrites === 0 && isMixed("pullRequestStackBackend") ? (
+                      <MixedValuesLabel projectSelected={projectSelected} />
+                    ) : null
+                  }
+                >
+                  {STACK_BACKEND_CHOICES.map((choice, index) => (
+                    <SettingsChoiceRow
+                      key={choice.mode}
+                      label={m(choice.label)}
+                      description={m(choice.description)}
+                      selected={
+                        !isMixed("pullRequestStackBackend") &&
+                        uniform("pullRequestStackBackend") === choice.mode
+                      }
+                      separated={index > 0}
+                      disabled={disabledFor("pullRequestStackBackend")}
+                      onPress={() => write({ pullRequestStackBackend: choice.mode })}
+                    />
+                  ))}
                 </SettingsSection>
                 <SettingsSection title={gt("Default branch")}>
                   <SettingsSwitchRow
