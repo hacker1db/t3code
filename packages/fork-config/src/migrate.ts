@@ -5,6 +5,7 @@ import * as NodePath from "node:path";
 import {
   ClientSettingsSchema,
   DEFAULT_CLIENT_SETTINGS,
+  EnvironmentThemeFile,
   KeybindingRule,
   type KeybindingRule as KeybindingRuleType,
 } from "@t3tools/contracts";
@@ -41,6 +42,8 @@ const decodeLenientJson = Schema.decodeUnknownExit(fromLenientJson(Schema.Unknow
 const decodeClientSettings = Schema.decodeUnknownExit(ClientSettingsSchema);
 const encodeClientSettings = Schema.encodeUnknownSync(ClientSettingsSchema);
 const decodeKeybindingRule = Schema.decodeUnknownExit(KeybindingRule);
+const decodeThemeFile = Schema.decodeUnknownExit(EnvironmentThemeFile);
+const encodeThemeFile = Schema.encodeUnknownSync(EnvironmentThemeFile);
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -191,8 +194,16 @@ function readThemes(directory: string, read: string[], notes: string[]) {
   for (const name of names) {
     const raw = readJson(NodePath.join(directory, name), read, notes);
     if (!isPlainObject(raw)) continue;
-    const { id, ...theme } = raw;
+    const { id } = raw;
     const themeId = (typeof id === "string" ? id : name.slice(0, -".json".length)).toLowerCase();
+    const exit = decodeThemeFile(raw);
+    if (Exit.isFailure(exit)) {
+      notes.push(`skipped themes/${name}: it does not decode as a theme`);
+      continue;
+    }
+    const theme = encodeThemeFile(exit.value) as Record<string, unknown>;
+    const dropped = Object.keys(raw).filter((key) => key !== "id" && !(key in theme));
+    if (dropped.length > 0) notes.push(`themes/${name}: dropped ${dropped.join(", ")}`);
     themes[themeId] = theme;
   }
   return themes;

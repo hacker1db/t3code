@@ -263,6 +263,24 @@ export class LuaConfigController {
     return [...directories].filter((directory) => NodeFS.existsSync(directory));
   }
 
+  private fingerprint(): string {
+    const files = [
+      this.options.location.entryFile,
+      ...(this.state.snapshot?.files ?? []),
+      this.state.overridesFile,
+    ];
+    return files
+      .map((file) => {
+        try {
+          const stat = NodeFS.statSync(file);
+          return `${file}:${stat.mtimeMs}:${stat.size}`;
+        } catch {
+          return `${file}:-`;
+        }
+      })
+      .join("|");
+  }
+
   private watchedNames(): Set<string> {
     const names = new Set<string>([NodePath.basename(this.options.location.configDir)]);
     for (const file of [
@@ -314,9 +332,12 @@ export class LuaConfigController {
       if (timer !== undefined) clearTimeout(timer);
       timer = setTimeout(() => {
         timer = undefined;
+        const before = this.fingerprint();
         void this.reload().then((state) => {
           rewatch();
           onReload?.(state);
+          // Watchers coalesce bursts; a save that landed during the reload gets its own.
+          if (!closed && this.fingerprint() !== before) schedule();
         });
       }, debounceMs);
     };

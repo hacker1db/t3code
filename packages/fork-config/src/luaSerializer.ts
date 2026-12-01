@@ -73,6 +73,10 @@ export function toLua(value: unknown, indent = ""): string {
       .filter((key) => value[key] !== undefined)
       .toSorted();
     if (keys.length === 0) return "{}";
+    const fields = keys.map((key) => `${luaKey(key)} = ${toLua(value[key], inner)}`);
+    const inline = `{ ${fields.join(", ")} }`;
+    const flat = keys.every((key) => typeof value[key] !== "object" || value[key] === null);
+    if (flat && keys.length <= 4 && inline.length + indent.length <= 100) return inline;
     return `{\n${keys
       .map((key) => `${inner}${luaKey(key)} = ${toLua(value[key], inner)},`)
       .join("\n")}\n${indent}}`;

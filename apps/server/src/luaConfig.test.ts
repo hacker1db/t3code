@@ -129,7 +129,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         assert.deepInclude(locked, { operation: "write-managed-setting", managedBy: "init.lua" });
         const provider = yield* Effect.flip(
           service.updateProviderInstance({
-            operation: "delete",
+            operation: "remove",
             instanceId: ProviderInstanceId.make("lua_codex"),
           }),
         );
