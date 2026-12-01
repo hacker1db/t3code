@@ -233,10 +233,9 @@ scripts/fork-disable-upstream-workflows.sh
 ```
 
 It keeps `fork-release.yml`, `fork-sync-upstream.yml`, and `release-desktop.yml`
-(which `fork-release.yml` calls). The only upstream workflow file the fork
-edits is `release-desktop.yml`, which gained three optional inputs
-(`fork_channel`, `timeout_minutes`, `signing_environment`) that default to
-upstream's behavior.
+(which `fork-release.yml` calls). The fork uses GitHub-hosted runners for CI and the mobile fingerprint check.
+`release-desktop.yml` also supports `fork_channel`, `timeout_minutes`, and
+`signing_environment` inputs, which default to upstream behavior.
 
 ### 4. Lock down the repository
 
