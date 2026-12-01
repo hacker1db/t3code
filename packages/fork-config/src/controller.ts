@@ -27,6 +27,7 @@ import { type LuaEvaluator, wasmoonEvaluator } from "./runtime.ts";
 import type { LuaConfigDiagnostic } from "./schemaBridge.ts";
 
 export const RELOAD_DEBOUNCE_MS = 100;
+export const RELOAD_POLL_MS = 2000;
 
 export interface LuaConfigState {
   /** `absent`: no init.lua, every caller behaves as without Lua. `error`: see diagnostics. */
@@ -52,6 +53,8 @@ export interface LuaConfigControllerOptions {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly evaluator?: LuaEvaluator | undefined;
   readonly debounceMs?: number | undefined;
+  /** How often to compare file stamps, for changes a directory watch never reported. */
+  readonly pollMs?: number | undefined;
 }
 
 /**
@@ -342,8 +345,18 @@ export class LuaConfigController {
       }, debounceMs);
     };
     rewatch();
+    // fs.watch can drop events (FSEvents starts late, network and container mounts); a cheap
+    // stat of the few loaded files catches what it missed.
+    let lastSeen = this.fingerprint();
+    const poll = setInterval(() => {
+      const now = this.fingerprint();
+      if (now !== lastSeen && timer === undefined) schedule();
+      lastSeen = now;
+    }, this.options.pollMs ?? RELOAD_POLL_MS);
+    poll.unref?.();
     return () => {
       closed = true;
+      clearInterval(poll);
       if (timer !== undefined) clearTimeout(timer);
       for (const watcher of watchers) watcher.close();
       watchers = [];

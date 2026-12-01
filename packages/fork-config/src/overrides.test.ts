@@ -114,6 +114,7 @@ function setupController(files: Record<string, string>) {
     host: fixture.host,
     env: {},
     debounceMs: 20,
+    pollMs: 50,
   });
   return { fixture, controller };
 }
