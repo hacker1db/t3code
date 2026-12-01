@@ -247,6 +247,16 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
             file: "/c/init.lua",
             line: 4,
           },
+          {
+            severity: "error",
+            path: "providers.codex.environment.0.value",
+            message: `Expected a string, got "${LUA_SECRET}"`,
+          },
+          {
+            severity: "error",
+            path: "client.diffLayout",
+            message: `Expected "stacked" | "split", got "${LUA_SECRET}"`,
+          },
         ],
         pruned: [],
         revision: 1,

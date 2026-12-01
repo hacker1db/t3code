@@ -33,6 +33,20 @@ describe("zerobit config output never prints secrets", () => {
     assert.include(renderPromotion(entries, false), SECRET);
   });
 
+  it("check hides decode errors inside env values and under secret parents", () => {
+    for (const path of [
+      "providers.codex.environment.2.value",
+      "server.sourceControlHosts.github.tokens.x",
+    ]) {
+      const shown = printableDiagnostic({
+        severity: "error",
+        path,
+        message: `Expected a string, got "${SECRET}"`,
+      });
+      assert.notInclude(shown.message, SECRET);
+    }
+  });
+
   it("check hides issue text for secret paths", () => {
     const diagnostic = printableDiagnostic({
       severity: "error",

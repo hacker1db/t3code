@@ -20,6 +20,7 @@ import {
   luaModule,
   planMigration,
   redactSecrets,
+  SECRET_DIAGNOSTIC_MESSAGE,
   resolveConfigLocation,
   toLua,
   writeMigration,
@@ -62,7 +63,7 @@ const toJson = (value: unknown): string => JSON.stringify(value, null, 2);
 /** A diagnostic as printed: the issue text can quote the value, so a secret path hides it. */
 export function printableDiagnostic(diagnostic: LuaConfigDiagnostic): LuaConfigDiagnostic {
   return diagnostic.path !== undefined && isSecretPath(diagnostic.path)
-    ? { ...diagnostic, message: "invalid value (not shown: it looks like a secret)" }
+    ? { ...diagnostic, message: SECRET_DIAGNOSTIC_MESSAGE }
     : diagnostic;
 }
 

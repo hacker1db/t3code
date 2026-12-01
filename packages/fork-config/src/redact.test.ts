@@ -1,6 +1,12 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { isSecretPath, REDACTED, redactSecrets } from "./redact.ts";
+import {
+  clientSafeDiagnosticMessage,
+  isSecretPath,
+  REDACTED,
+  redactSecrets,
+  SECRET_DIAGNOSTIC_MESSAGE,
+} from "./redact.ts";
 
 describe("redactSecrets", () => {
   it("hides strings under secret-looking keys and sensitive environment values", () => {
@@ -37,6 +43,29 @@ describe("redactSecrets", () => {
       tokens: [REDACTED, REDACTED],
       ["x-auth"]: REDACTED,
     });
+  });
+});
+
+describe("clientSafeDiagnosticMessage", () => {
+  it("never echoes a value under a secret parent, an env value or in quotes", () => {
+    const secret = "sk-diag-secret";
+    for (const path of [
+      "providers.x.environment.3.value",
+      "server.sourceControlHosts.github.tokens.github.com",
+      "providers.x.config.apiKey",
+    ]) {
+      assert.isTrue(isSecretPath(path));
+      assert.strictEqual(
+        clientSafeDiagnosticMessage(path, `Expected a string, got "${secret}"`),
+        SECRET_DIAGNOSTIC_MESSAGE,
+      );
+    }
+    const other = clientSafeDiagnosticMessage(
+      "client.diffLayout",
+      `Expected "stacked" | "split", got "${secret}"`,
+    );
+    assert.notInclude(other, secret);
+    assert.include(other, "Expected");
   });
 });
 

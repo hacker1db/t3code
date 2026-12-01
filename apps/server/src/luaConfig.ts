@@ -1,6 +1,6 @@
 import {
   currentHostInfo,
-  isSecretPath,
+  clientSafeDiagnosticMessage,
   LuaConfigController,
   type LuaConfigState,
   resolveConfigLocation,
@@ -106,10 +106,7 @@ export function summarizeForClients(state: LuaConfigState): ServerLuaConfig | un
     // Issue text can quote the offending value, so a secret path's message is replaced.
     diagnostics: state.diagnostics.map((diagnostic) => ({
       severity: diagnostic.severity,
-      message:
-        diagnostic.path !== undefined && isSecretPath(diagnostic.path)
-          ? "invalid value (not shown: it looks like a secret)"
-          : diagnostic.message,
+      message: clientSafeDiagnosticMessage(diagnostic.path, diagnostic.message),
       ...(diagnostic.path === undefined ? {} : { path: diagnostic.path }),
       ...(diagnostic.file === undefined ? {} : { file: diagnostic.file }),
       ...(diagnostic.line === undefined ? {} : { line: diagnostic.line }),

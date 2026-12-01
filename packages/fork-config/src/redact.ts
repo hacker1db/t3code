@@ -11,9 +11,25 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 export const SECRET_ENV_NAME_PATTERN =
   /(?:TOKEN|KEY|SECRET|PASSWORD|PASSWD|AUTH|CREDENTIAL|COOKIE|PRIVATE)/i;
 
-/** Whether the last segment of a dot path (`providers.x.config.apiKey`) names a secret. */
+const ENV_VALUE_PATH = /(?:^|\.)(?:environment|env)\.\d+\.value$/;
+
+/**
+ * Whether a dot path (`providers.x.config.apiKey`) can hold a secret, by the rules redactSecrets
+ * uses: any segment names a secret, or it is the `value` of an environment entry.
+ */
 export const isSecretPath = (path: string) =>
-  SECRET_KEY_PATTERN.test(path.split(".").at(-1) ?? path);
+  ENV_VALUE_PATH.test(path) || path.split(".").some((segment) => SECRET_KEY_PATTERN.test(segment));
+
+export const SECRET_DIAGNOSTIC_MESSAGE = "invalid value (not shown: it may be a secret)";
+
+/**
+ * Diagnostic text that is safe to send to other devices: decoder and Lua messages quote the
+ * offending value, so quoted text is dropped, and a secret path gets a generic message.
+ */
+export function clientSafeDiagnosticMessage(path: string | undefined, message: string): string {
+  if (path !== undefined && isSecretPath(path)) return SECRET_DIAGNOSTIC_MESSAGE;
+  return message.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`/g, "\u2026");
+}
 
 /**
  * Copies `value` with secrets replaced: strings under secret-looking keys, and the `value` of an
