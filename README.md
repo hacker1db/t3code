@@ -1,3 +1,22 @@
+<!-- zerobit:fork-notice:start (fork-owned block; keep it above upstream's README when merging) -->
+
+> [!NOTE]
+> **This is Zerobit Code, hacker1db's personal fork of [T3 Code](https://github.com/pingdotgg/t3code).**
+>
+> Huge thanks to T3 Tools Inc. and all the [T3 Code contributors](https://github.com/pingdotgg/t3code/graphs/contributors).
+> Zerobit Code exists because they built T3 Code and released it under the MIT License.
+> Most of the code here is theirs, and this fork keeps merging their work.
+> If you want T3 Code itself, use the official app at [t3.codes](https://t3.codes) and support the original project.
+>
+> - Zerobit Code is not affiliated with or endorsed by T3 Code or its authors. "T3 Code" and its branding belong to its owners (see [TRADEMARK.md](./TRADEMARK.md)).
+> - Upstream's copyright and license notice is kept in [LICENSE](./LICENSE); [NOTICE](./NOTICE) explains what this fork adds.
+> - Zerobit Code installs beside T3 Code without touching it: its own app, data folder, port (4873) and service. See [docs/zerobit-install.md](./docs/zerobit-install.md).
+> - Fork changes and releases: [docs/fork-release.md](./docs/fork-release.md).
+>
+> Everything below this box is upstream T3 Code's README, unchanged.
+
+<!-- zerobit:fork-notice:end -->
+
 <p align="center">
   <a href="https://t3.codes">
     <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code logo" />
