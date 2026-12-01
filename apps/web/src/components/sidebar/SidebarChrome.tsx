@@ -1,4 +1,11 @@
-import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChartNoAxesColumnIcon,
+  KanbanSquareIcon,
+  ListChecks,
+  SettingsIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
@@ -14,7 +21,11 @@ import {
 } from "../../navigationHistory";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
-import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
+import {
+  useEnvironments,
+  useIssuesSupported,
+  usePullRequestsSupported,
+} from "../../state/environments";
 import { T3Wordmark } from "../T3Wordmark";
 import {
   resolveEnvironmentIdentificationPillLabel,
@@ -35,6 +46,8 @@ import {
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
 import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
+import { readPlanListPreferences } from "../plans/plansSearch.logic";
+import { configuredProjectBoards } from "../projectBoard/projectBoards.logic";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
@@ -236,6 +249,14 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   });
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
+  const { environments } = useEnvironments();
+  const hasProjectBoards =
+    configuredProjectBoards(
+      environments.map(({ environmentId, serverConfig }) => ({
+        environmentId,
+        settings: serverConfig?.settings ?? null,
+      })),
+    ).length > 0;
   const closeMobileSidebar = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -251,6 +272,14 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const handleIssuesClick = () => {
     closeMobileSidebar();
     void navigate({ to: "/issues", search: readIssueListPreferences() });
+  };
+  const handlePlansClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/plans", search: readPlanListPreferences() });
+  };
+  const handleProjectsClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/project-boards", search: {} });
   };
   const handleSettingsClick = () => {
     closeMobileSidebar();
@@ -270,7 +299,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   };
 
   return (
-    <SidebarMenu className="flex-row items-center">
+    <SidebarMenu className="flex-row flex-wrap items-center">
       {isOnUtilityPage ? (
         <SidebarMenuItem className="min-w-0 flex-1">
           <SidebarMenuButton onClick={handleBackClick}>
@@ -299,6 +328,18 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               icon={<IssueGlyph.issue />}
               label={gt("Issues", { $context: "sidebar link to the list of issues" })}
               onClick={handleIssuesClick}
+            />
+          ) : null}
+          <SidebarUtilityItem
+            icon={<ListChecks />}
+            label={gt("Plans")}
+            onClick={handlePlansClick}
+          />
+          {hasProjectBoards ? (
+            <SidebarUtilityItem
+              icon={<KanbanSquareIcon />}
+              label={gt("Projects")}
+              onClick={handleProjectsClick}
             />
           ) : null}
           <SidebarUtilityItem

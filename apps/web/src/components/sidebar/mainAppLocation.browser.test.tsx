@@ -80,12 +80,12 @@ describe("main app return location", () => {
     };
 
     const closingUsage = await returnLocation("/usage", "Close modal");
-    const sidebarBack = await returnLocation("/pull-requests", "Back to app");
+    expect(closingUsage).toBe(THREAD_PATH);
 
-    expect({ closingUsage, sidebarBack }).toEqual({
-      closingUsage: THREAD_PATH,
-      sidebarBack: THREAD_PATH,
-    });
+    for (const path of ["/pull-requests", "/plans", "/project-boards"]) {
+      const sidebarBack = await returnLocation(path, "Back to app");
+      expect(sidebarBack).toBe(THREAD_PATH);
+    }
   });
 
   it("leaves no stop on Settings for history back after it closes", async () => {
