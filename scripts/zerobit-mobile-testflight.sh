@@ -124,6 +124,7 @@ echo "Zerobit Code $fork_version -> CFBundleShortVersionString $marketing_versio
 
 # app.config.ts reads these during prebuild, and again when the Release build bundles the JS.
 export ZEROBIT_MOBILE=1
+export EXPO_PUBLIC_ZEROBIT_MOBILE=1
 export APP_VARIANT=production
 export APPLE_TEAM_ID
 export T3CODE_MOBILE_VERSION="$marketing_version"

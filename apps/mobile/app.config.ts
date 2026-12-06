@@ -16,6 +16,7 @@ const isIosPersonalTeamBuild = repoEnv.T3CODE_IOS_PERSONAL_TEAM === "1";
 // Zerobit Code (the hacker1db fork): its own iOS identity, signed with APPLE_TEAM_ID, with no T3
 // cloud services. See docs/fork-release.md ("Mobile app"). Upstream builds never set either.
 const isForkBuild = repoEnv.ZEROBIT_MOBILE === "1" || repoEnv.T3CODE_FORK_MOBILE === "1";
+if (isForkBuild) process.env.EXPO_PUBLIC_ZEROBIT_MOBILE = "1";
 // Product name in permission prompts and widget descriptions; upstream builds keep their own.
 const productName = isForkBuild ? PRODUCT_NAME : "T3 Code";
 const runtimeVersionPolicy =
