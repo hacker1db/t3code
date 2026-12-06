@@ -1,3 +1,4 @@
+import { BRAND_DARK_ONLY } from "@t3tools/brand";
 import type { ClientSettings } from "@t3tools/contracts";
 import { getTranslationsSnapshot, GTProvider } from "gt-react";
 import { StrictMode } from "react";
@@ -544,12 +545,12 @@ it("closes an open theme variant radial picker on Escape before closing Settings
     { ...parseThemeFile(theme("Catppuccin Mocha")), collection },
     { ...parseThemeFile(theme("Catppuccin Frappe", "#f97316")), collection },
   ];
-  const renderSettings = (key: string) => (
+  const renderSettings = (key: string, themes = customThemes) => (
     <SharedTooltipProvider>
       <AppRouteModal key={key} label="Settings">
         <ThemeLibrary
           appearanceMode="dark"
-          customThemes={customThemes}
+          customThemes={themes}
           initialAppearance="dark"
           isImportOpen={false}
           onImportOpenChange={() => {}}
@@ -592,11 +593,17 @@ it("closes an open theme variant radial picker on Escape before closing Settings
   await userEvent.keyboard("{Escape}");
   await expect.element(settings).not.toBeInTheDocument();
 
-  await screen.rerender(renderSettings("single"));
+  await screen.rerender(
+    renderSettings("single", BRAND_DARK_ONLY ? customThemes.slice(0, 2) : customThemes),
+  );
   await expect.element(settings).toHaveFocus();
 
-  const lightVariant = page.getByRole("button", { name: "Use light variant, currently Latte" });
-  (lightVariant.element() as HTMLElement).focus();
+  const singleVariant = page.getByRole("button", {
+    name: BRAND_DARK_ONLY
+      ? "Use dark variant, currently Mocha"
+      : "Use light variant, currently Latte",
+  });
+  (singleVariant.element() as HTMLElement).focus();
   await userEvent.keyboard("{Escape}");
   await expect.element(settings).not.toBeInTheDocument();
 });

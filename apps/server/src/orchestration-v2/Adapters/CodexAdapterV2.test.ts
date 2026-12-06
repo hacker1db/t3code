@@ -11646,8 +11646,19 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         );
         yield* Deferred.await(retrying);
         yield* TestClock.adjust("2 seconds");
-        if (parentStatus === "interrupted") assert.isEmpty(harness.terminalEvents());
-        else {
+        if (parentStatus === "interrupted") {
+          // Interrupted roots defer turn.terminal while a native child is active; wait for the
+          // retried turn to settle so the replay driver reaches the child's 60s delay first.
+          yield* harness.until(() =>
+            harness.events.some(
+              (event) =>
+                event.type === "provider_turn.updated" &&
+                event.providerTurn.nativeTurnRef?.nativeId === retriedTurnId &&
+                event.providerTurn.status === "interrupted",
+            ),
+          );
+          assert.isEmpty(harness.terminalEvents());
+        } else {
           yield* harness.awaitTerminal(1);
           const terminal = harness.terminalEvents()[0];
           if (terminal?.status === "failed") assert.isTrue(terminal.childTurnsContinue);

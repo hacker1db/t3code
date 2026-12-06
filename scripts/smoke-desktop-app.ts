@@ -14,6 +14,7 @@ import { chromium, type Browser } from "playwright-core";
 // A snapshot from an older build on purpose: the packaged server must migrate it forward, as it
 // does for every upgrading user. It holds one project and two threads, nothing else.
 const FIXTURE_DB = NodePath.join(import.meta.dirname, "fixtures/desktop-launch/statev2.sqlite");
+const PROJECT_TITLE = "Launch Check";
 const THREAD_TITLE = "Release launch check";
 const THREAD_MESSAGE = "The release opens and shows this thread.";
 const STEP_TIMEOUT_MS = 60_000;
@@ -103,7 +104,17 @@ try {
   try {
     step = `finding "${THREAD_TITLE}" in the sidebar`;
     const thread = page.locator("li[data-thread-item]", { hasText: THREAD_TITLE });
-    await thread.waitFor({ timeout: STEP_TIMEOUT_MS });
+    // Focus-folder mode (on by default in Zerobit Code) starts project folders collapsed.
+    const collapsedProject = page
+      .locator('li[data-testid="sidebar-project-folder"]', { hasText: PROJECT_TITLE })
+      .locator('button[aria-expanded="false"]');
+    await thread.or(collapsedProject).first().waitFor({ timeout: STEP_TIMEOUT_MS });
+    if (await collapsedProject.isVisible()) {
+      step = `expanding "${PROJECT_TITLE}" in the sidebar`;
+      await collapsedProject.click();
+      step = `finding "${THREAD_TITLE}" in the sidebar`;
+      await thread.waitFor({ timeout: STEP_TIMEOUT_MS });
+    }
     step = "opening the thread";
     await thread.click();
     await page.getByText(THREAD_MESSAGE).waitFor({ timeout: STEP_TIMEOUT_MS });

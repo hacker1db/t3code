@@ -82,7 +82,8 @@ import { I18nProvider } from "~/i18n/I18nProvider";
 import { initializeI18n } from "~/i18n/initializeI18n";
 import { startI18n, whenLocaleReady } from "~/i18n/runtime";
 import { ensureLocalApi } from "~/localApi";
-import { refreshTheme, setAppearanceMode } from "~/hooks/useTheme";
+import { BRAND_DARK_ONLY } from "@t3tools/brand";
+import { refreshTheme, setAppearanceMode, setTheme } from "~/hooks/useTheme";
 import { THEME_APPEARANCE_MODE_STORAGE_KEY } from "~/themePalette";
 import { AttachmentFilePreview } from "./AttachmentFilePreview";
 import LargeTextViewer from "./LargeTextViewer";
@@ -1901,9 +1902,15 @@ it.each(["archive", "sqlite"] as const)(
 );
 
 it("loads a font attachment through the lazy preview", async () => {
+  const previousTheme = window.localStorage.getItem("t3code:theme");
   const previousAppearanceMode = window.localStorage.getItem(THEME_APPEARANCE_MODE_STORAGE_KEY);
   using _theme = {
     [Symbol.dispose]() {
+      if (previousTheme === null) {
+        window.localStorage.removeItem("t3code:theme");
+      } else {
+        window.localStorage.setItem("t3code:theme", previousTheme);
+      }
       if (previousAppearanceMode === null) {
         window.localStorage.removeItem(THEME_APPEARANCE_MODE_STORAGE_KEY);
       } else {
@@ -1912,7 +1919,11 @@ it("loads a font attachment through the lazy preview", async () => {
       refreshTheme();
     },
   };
-  setAppearanceMode("light");
+  if (BRAND_DARK_ONLY) {
+    setTheme("dark");
+  } else {
+    setAppearanceMode("light");
+  }
   const { loadBundledFontBytes, resolveBundledFamilyFace } = await import("@betteroffice/fonts");
   const bytes = await loadBundledFontBytes(resolveBundledFamilyFace("Carlito", false, false)!);
   const file = new Blob([bytes], { type: "font/ttf" });
@@ -1938,14 +1949,18 @@ it("loads a font attachment through the lazy preview", async () => {
     getComputedStyle(document.documentElement).getPropertyValue("--background");
   const frameBackground = () =>
     screen.container.querySelector("iframe")?.srcdoc.match(/background:([^;}]+)/)?.[1];
-  const lightBackground = rootBackground();
-  expect(frameBackground()).toBe(lightBackground);
+  const initialBackground = rootBackground();
+  expect(frameBackground()).toBe(initialBackground);
   await act(() => {
-    setAppearanceMode("dark");
+    if (BRAND_DARK_ONLY) {
+      setTheme("dark-night");
+    } else {
+      setAppearanceMode("dark");
+    }
   });
-  const darkBackground = rootBackground();
-  expect(darkBackground).not.toBe(lightBackground);
-  await vi.waitFor(() => expect(frameBackground()).toBe(darkBackground));
+  const nextBackground = rootBackground();
+  expect(nextBackground).not.toBe(initialBackground);
+  await vi.waitFor(() => expect(frameBackground()).toBe(nextBackground));
   expect(screen.container.querySelector('[role="alert"]')).toBeNull();
 });
 
