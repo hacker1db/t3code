@@ -22,6 +22,7 @@ import * as PairingGrantStore from "./PairingGrantStore.ts";
 import * as ServerSecretStore from "./ServerSecretStore.ts";
 import * as SessionStore from "./SessionStore.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import { DESKTOP_RENDERER_ORIGINS } from "../httpCors.ts";
 import { PRODUCT_NAME } from "@t3tools/brand";
 
 const TEST_SERVER_PORT = 13_773;
@@ -985,9 +986,14 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           origin: "https://box.tail1234.ts.net",
           "x-forwarded-host": "box.tail1234.ts.net",
         });
-        yield* upgrade({ origin: "t3code://app" });
+        for (const origin of DESKTOP_RENDERER_ORIGINS) {
+          yield* upgrade({ origin });
+        }
         yield* upgrade({ origin: "http://localhost:5733" });
         yield* upgrade({});
+
+        const stockOrigin = yield* Effect.flip(upgrade({ origin: "t3code://app" }));
+        expect(stockOrigin._tag).toBe("ServerAuthInvalidCredentialError");
 
         const otherPort = yield* Effect.flip(upgrade({ origin: "http://192.168.1.50:8080" }));
         expect(otherPort._tag).toBe("ServerAuthInvalidCredentialError");

@@ -1014,6 +1014,22 @@ it.effect("clones a personal fork through git-bare-clone and returns the actual 
       "-m",
       "fixture",
     ]);
+    const stub = path.join(root, "git-bare-clone");
+    yield* fs.writeFileString(
+      stub,
+      [
+        "#!/bin/sh",
+        "set -eu",
+        'url="$1"',
+        'name="$(basename "${url%/}" .git)"',
+        'mkdir -p "$name"',
+        'git clone --bare "$url" "$name/.bare"',
+        'printf "gitdir: ./.bare\\n" > "$name/.git"',
+        'git -C "$name" worktree add main main',
+        "",
+      ].join("\n"),
+    );
+    yield* fs.chmod(stub, 0o755);
     yield* Effect.gen(function* () {
       const service = yield* SourceControlRepositoryService.SourceControlRepositoryService;
       const result = yield* service.cloneRepository({
@@ -1028,6 +1044,7 @@ it.effect("clones a personal fork through git-bare-clone and returns the actual 
       Effect.provideService(HostProcess.Environment, {
         ...process.env,
         T3CODE_PERSONAL_REPO_TOOLS: "1",
+        T3CODE_GIT_BARE_CLONE: stub,
       }),
     );
   }).pipe(

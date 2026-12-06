@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { STATE_DIRECTORY_NAME } from "@t3tools/brand";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { sameMachineProof } from "@t3tools/shared/sameMachineKey";
 import * as FileSystem from "effect/FileSystem";
@@ -69,7 +70,7 @@ describe("local environment IPC", () => {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const home = yield* fs.makeTempDirectoryScoped();
-      const keyDirectory = path.join(home, ".local", "state", "t3code");
+      const keyDirectory = path.join(home, ".local", "state", STATE_DIRECTORY_NAME);
       const keyPath = path.join(keyDirectory, "same-machine.key");
       const inHome = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
         effect.pipe(
@@ -116,7 +117,7 @@ describe("local environment IPC", () => {
           Effect.provideService(HostProcess.Environment, {}),
         );
       // The same key as the test above, since a process reads its key once.
-      const keyDirectory = path.join(home, ".local", "state", "t3code");
+      const keyDirectory = path.join(home, ".local", "state", STATE_DIRECTORY_NAME);
       const key = new Uint8Array(32).fill(7);
       yield* fs.makeDirectory(keyDirectory, { recursive: true });
       yield* fs.writeFile(path.join(keyDirectory, "same-machine.key"), key);

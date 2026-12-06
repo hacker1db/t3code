@@ -1,3 +1,4 @@
+import { brandChannelIdentity, DEVELOPMENT_IDENTITY } from "@t3tools/brand";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
@@ -1599,9 +1600,9 @@ describe("DesktopWindow", () => {
           return yield* Effect.die("will-navigate listener was not registered");
         }
         for (const [url, expectedPrevented] of [
-          ["t3code-dev://app/threads?id=1#latest", false],
-          ["t3code-dev://other/", true],
-          ["t3code://app/", true],
+          [`${DEVELOPMENT_IDENTITY.urlScheme}://app/threads?id=1#latest`, false],
+          [`${DEVELOPMENT_IDENTITY.urlScheme}://other/`, true],
+          [`${brandChannelIdentity().urlScheme}://app/`, true],
         ] as const) {
           const preventDefault = vi.fn();
           willNavigate({ preventDefault }, url);

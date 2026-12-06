@@ -30,6 +30,7 @@ import {
   t3ToolResultIndicatesFailure,
   type T3ToolSummaryCall,
 } from "@t3tools/client-runtime/t3ToolSummary";
+import { PRODUCT_SHORT_NAME } from "@t3tools/brand";
 import { mFallback, msg } from "gt-i18n";
 import { t3ToolSentence } from "./t3ToolSentences.ts";
 import type { MFunctionType } from "gt-i18n/types";
@@ -239,8 +240,12 @@ function resolveT3McpToolPresentation(
             status: statusKey,
             changeRequest: shortLabel,
             number: String(pullRequestNumber),
+            productShortName: PRODUCT_SHORT_NAME,
           })
-        : resolve(sentence.detail, { status: statusKey });
+        : resolve(sentence.detail, {
+            status: statusKey,
+            productShortName: PRODUCT_SHORT_NAME,
+          });
   return {
     displayName,
     icon: definition.icon,

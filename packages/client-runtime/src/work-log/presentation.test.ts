@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 import { ThreadId, TurnItemId, type OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -386,5 +387,22 @@ describe("summarizeToolGroup approvals", () => {
 
   it("still summarizes a group that only holds an approval", () => {
     expect(summarizeToolGroup([approval]).summary).toBe("Used 1 tool");
+  });
+});
+
+describe("resolveWorkEntryToolPresentation T3 MCP sentences", () => {
+  it("interpolates productShortName into thread tool sentences", () => {
+    const entry: WorkLogPresentationEntry = {
+      id: "tool-1",
+      createdAt: "2026-11-27T00:00:00.000Z",
+      label: "T3-code.create_threads",
+      tone: "tool",
+      itemType: "dynamic_tool",
+      toolLifecycleStatus: "inProgress",
+      toolTitle: "t3-code: create_threads",
+    };
+    const presentation = resolveWorkEntryToolPresentation(entry);
+    expect(presentation?.displayName).toBe(`Creating ${PRODUCT_SHORT_NAME} threads`);
+    expect(presentation?.displayName).not.toContain("{productShortName}");
   });
 });

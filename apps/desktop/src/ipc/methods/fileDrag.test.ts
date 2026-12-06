@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { STATE_DIRECTORY_NAME } from "@t3tools/brand";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { sameMachineProof } from "@t3tools/shared/sameMachineKey";
 import * as Effect from "effect/Effect";
@@ -88,7 +89,7 @@ it.effect(
           )) as SameMachineChallenge;
           if (challenge === null) return yield* Effect.die(new Error("no same-machine challenge"));
           const key = yield* fs.readFile(
-            path.join(home, ".local", "state", "t3code", "same-machine.key"),
+            path.join(home, ".local", "state", STATE_DIRECTORY_NAME, "same-machine.key"),
           );
           return yield* verifySameMachineProof.handler({
             challengeId: challenge.challengeId,

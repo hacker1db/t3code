@@ -1,6 +1,15 @@
+import { PRODUCT_NAME, UPSTREAM_PRODUCT_NAME } from "@t3tools/brand";
 import type { ProviderDriverKind, ProviderReplayTranscript } from "@t3tools/contracts";
 
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
+
+const RUNTIME_INFO_BLOCK = /<runtime_info>[\s\S]*?<\/runtime_info>/;
+
+function rebrandRecordedRuntimeInfo(text: string): string {
+  return text.replace(RUNTIME_INFO_BLOCK, (block) =>
+    block.replaceAll(UPSTREAM_PRODUCT_NAME, PRODUCT_NAME),
+  );
+}
 
 export function materializeReplayTranscriptRuntimeInstructions(
   transcript: ProviderReplayTranscript,
@@ -316,7 +325,24 @@ export function materializeReplayTranscriptRuntimeInstructions(
           compact: false,
           compactionsAtSend: compactionCounts.get(promptSessionId) ?? 0,
         };
-        if (!resend) return entry;
+        if (!resend) {
+          if (recordedNotes !== undefined) {
+            const rebranded = rebrandRecordedRuntimeInfo(recordedNotes);
+            if (rebranded !== recordedNotes) {
+              return {
+                ...entry,
+                frame: {
+                  ...frame,
+                  params: {
+                    ...frame.params,
+                    prompt: [...prompt.slice(0, -1), { type: "text", text: rebranded }],
+                  },
+                },
+              };
+            }
+          }
+          return entry;
+        }
         return {
           ...entry,
           frame: {

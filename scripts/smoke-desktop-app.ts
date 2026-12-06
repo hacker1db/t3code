@@ -8,6 +8,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeUtil from "node:util";
+import { brandEnvName } from "@t3tools/brand";
 import { chromium, type Browser } from "playwright-core";
 
 // A snapshot from an older build on purpose: the packaged server must migrate it forward, as it
@@ -84,9 +85,9 @@ try {
         ...process.env,
         XDG_CONFIG_HOME: NodePath.join(home, ".config"),
         XDG_DATA_HOME: NodePath.join(home, ".local/share"),
-        T3CODE_HOME: t3Home,
-        T3CODE_TELEMETRY_ENABLED: "false",
-        T3CODE_DISABLE_AUTO_UPDATE: "true",
+        [brandEnvName("T3CODE_HOME")]: t3Home,
+        [brandEnvName("T3CODE_TELEMETRY_ENABLED")]: "false",
+        [brandEnvName("T3CODE_DISABLE_AUTO_UPDATE")]: "true",
       },
     },
   );
