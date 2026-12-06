@@ -1,4 +1,9 @@
-import { brandChannelIdentity, DEVELOPMENT_IDENTITY } from "@t3tools/brand";
+import {
+  BRAND_DARK_ONLY,
+  brandChannelIdentity,
+  DEFAULT_DARK_WINDOW_BACKGROUND,
+  DEVELOPMENT_IDENTITY,
+} from "@t3tools/brand";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
@@ -1371,9 +1376,10 @@ describe("DesktopWindow", () => {
         yield* desktopWindow.syncAppearance;
       }).pipe(Effect.provide(layer));
 
-      assert.deepEqual(vi.mocked(framed.window.setBackgroundColor).mock.calls, [["#ffffff"]]);
+      const expectedBg = BRAND_DARK_ONLY ? DEFAULT_DARK_WINDOW_BACKGROUND : "#ffffff";
+      assert.deepEqual(vi.mocked(framed.window.setBackgroundColor).mock.calls, [[expectedBg]]);
       assert.lengthOf(vi.mocked(framed.window.setTitleBarOverlay).mock.calls, 0);
-      assert.deepEqual(vi.mocked(overlay.window.setBackgroundColor).mock.calls, [["#ffffff"]]);
+      assert.deepEqual(vi.mocked(overlay.window.setBackgroundColor).mock.calls, [[expectedBg]]);
       assert.lengthOf(vi.mocked(overlay.window.setTitleBarOverlay).mock.calls, 1);
     }),
   );

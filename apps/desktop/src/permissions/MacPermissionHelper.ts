@@ -12,7 +12,7 @@ import {
 } from "./MacSettingsWindow.ts";
 
 import { MAC_PERMISSION_SETUP_TITLES, type MacPermission } from "./MacPermission.ts";
-import { PRODUCT_NAME } from "@t3tools/brand";
+import { BRAND_DARK_ONLY, PRODUCT_NAME } from "@t3tools/brand";
 
 const permissionGranted = (permission: MacPermission) => {
   if (permission === "screen-recording")
@@ -47,8 +47,12 @@ function helperHtml(permission: MacPermission, icon: string) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
 <title>${title}</title><style>
-:root { color-scheme: light dark; --base: #fff; --row: #e7e7e7; --text: #292929; --line: #e3e3e3; }
-@media (prefers-color-scheme: dark) { :root { --base: #242424; --row: #383838; --text: #f5f5f5; --line: #484848; } }
+${
+  BRAND_DARK_ONLY
+    ? `:root { color-scheme: dark; --base: #242424; --row: #383838; --text: #f5f5f5; --line: #484848; }`
+    : `:root { color-scheme: light dark; --base: #fff; --row: #e7e7e7; --text: #292929; --line: #e3e3e3; }
+@media (prefers-color-scheme: dark) { :root { --base: #242424; --row: #383838; --text: #f5f5f5; --line: #484848; } }`
+}
 * { box-sizing: border-box; }
 html { background: transparent; }
 body { margin: 0; background: transparent; color: var(--text); font: 15px/22px -apple-system, BlinkMacSystemFont, sans-serif; user-select: none; }

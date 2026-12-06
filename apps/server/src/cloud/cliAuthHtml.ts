@@ -1,4 +1,4 @@
-import { PRODUCT_NAME } from "@t3tools/brand";
+import { BRAND_DARK_ONLY, PRODUCT_NAME } from "@t3tools/brand";
 export type LoopbackAuthorizationStage = "dev" | "nightly" | "latest";
 
 declare const __T3CODE_BUILD_CHANNEL__: "nightly" | "latest" | undefined;
@@ -23,14 +23,14 @@ export function renderLoopbackAuthorizationCompleteHtml(
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="${BRAND_DARK_ONLY ? "dark" : "light dark"}" />
     <title>T3 Connect authorization complete</title>
     <style>
       :root {
-        color-scheme: light dark;
+        color-scheme: ${BRAND_DARK_ONLY ? "dark" : "light dark"};
         font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        background: #f6f7f9;
-        color: #17191f;
+        background: ${BRAND_DARK_ONLY ? "#101115" : "#f6f7f9"};
+        color: ${BRAND_DARK_ONLY ? "#f1f3f7" : "#17191f"};
       }
       * { box-sizing: border-box; }
       body {
@@ -40,15 +40,15 @@ export function renderLoopbackAuthorizationCompleteHtml(
         place-items: center;
         padding: 32px 16px;
         background:
-          radial-gradient(48rem 22rem at 50% -8rem, rgba(47, 119, 235, 0.15), transparent),
-          #f6f7f9;
+          radial-gradient(48rem 22rem at 50% -8rem, rgba(${BRAND_DARK_ONLY ? "55, 102, 210, 0.2" : "47, 119, 235, 0.15"}), transparent),
+          ${BRAND_DARK_ONLY ? "#101115" : "#f6f7f9"};
       }
       main {
         width: min(100%, 576px);
         overflow: hidden;
-        border: 1px solid rgba(23, 25, 31, 0.1);
+        border: 1px solid rgba(${BRAND_DARK_ONLY ? "255, 255, 255" : "23, 25, 31"}, 0.1);
         border-radius: 20px;
-        background: rgba(255, 255, 255, 0.94);
+        background: ${BRAND_DARK_ONLY ? "rgba(25, 27, 33, 0.96)" : "rgba(255, 255, 255, 0.94)"};
         box-shadow: 0 24px 64px rgba(16, 24, 40, 0.16);
       }
       .stage {
@@ -121,20 +121,24 @@ export function renderLoopbackAuthorizationCompleteHtml(
       .content { padding: 30px 32px 34px; }
       .eyebrow {
         margin: 0 0 8px;
-        color: #2866cc;
+        color: ${BRAND_DARK_ONLY ? "#77a8ff" : "#2866cc"};
         font-size: 10px;
         font-weight: 700;
         letter-spacing: 0.18em;
         text-transform: uppercase;
       }
       h1 { margin: 0; font-size: clamp(26px, 5vw, 34px); line-height: 1.12; letter-spacing: -0.035em; }
-      .description { margin: 12px 0 0; color: #646975; font-size: 15px; line-height: 1.6; }
-      @media (prefers-color-scheme: dark) {
+      .description { margin: 12px 0 0; color: ${BRAND_DARK_ONLY ? "#a8adb8" : "#646975"}; font-size: 15px; line-height: 1.6; }
+      ${
+        BRAND_DARK_ONLY
+          ? ""
+          : `@media (prefers-color-scheme: dark) {
         :root { background: #101115; color: #f1f3f7; }
         body { background: radial-gradient(48rem 22rem at 50% -8rem, rgba(55, 102, 210, 0.2), transparent), #101115; }
         main { border-color: rgba(255, 255, 255, 0.1); background: rgba(25, 27, 33, 0.96); }
         .eyebrow { color: #77a8ff; }
         .description { color: #a8adb8; }
+      }`
       }
     </style>
   </head>

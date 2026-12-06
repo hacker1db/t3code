@@ -1,4 +1,5 @@
-import { BUILT_IN_THEMES } from "@t3tools/shared/themePalettes";
+import { BRAND_DARK_ONLY } from "@t3tools/brand";
+import { WEB_BUILT_IN_THEMES } from "@t3tools/shared/themePalettes";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { MonitorIcon, MoonIcon, PaletteIcon, SunIcon } from "lucide-react";
 
@@ -21,11 +22,15 @@ import {
 } from "./settings/ThemePreviewCircles";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 
-export const APPEARANCE_OPTIONS = [
+const ALL_APPEARANCE_OPTIONS = [
   { mode: "system", label: msg("System"), icon: MonitorIcon },
   { mode: "light", label: msg("Light"), icon: SunIcon },
   { mode: "dark", label: msg("Dark"), icon: MoonIcon },
 ] as const;
+
+export const APPEARANCE_OPTIONS = BRAND_DARK_ONLY
+  ? ([ALL_APPEARANCE_OPTIONS[2]] as const)
+  : ALL_APPEARANCE_OPTIONS;
 
 export function notifyThemeSaveFailure(): void {
   toastManager.add(
@@ -45,7 +50,7 @@ function useThemeCards() {
   const seen = new Set<string>();
   return [
     ...STANDARD_THEME_CARDS.map((card) => ({ ...card, id: null })),
-    ...[...BUILT_IN_THEMES, ...customThemes, ...environmentThemes]
+    ...[...WEB_BUILT_IN_THEMES, ...customThemes, ...environmentThemes]
       .filter((definition) => {
         if (seen.has(definition.id)) return false;
         seen.add(definition.id);
@@ -86,7 +91,7 @@ export function useCommandPaletteThemeItems() {
           value: id === null ? "theme:standard" : `theme:palette:${id}`,
           title: label,
           description:
-            previews.length === 1
+            !BRAND_DARK_ONLY && previews.length === 1
               ? previews[0]!.mode === "light"
                 ? gt("For light mode")
                 : gt("For dark mode")
@@ -113,8 +118,9 @@ export function useCommandPaletteThemeItems() {
             </span>
           ),
           run: async () => {
-            const saved =
-              previews.length === 1 && id !== null
+            const saved = BRAND_DARK_ONLY
+              ? setTheme(id ?? "dark")
+              : previews.length === 1 && id !== null
                 ? setThemeHalf(previews[0]!.mode, id)
                 : setTheme(id ?? appearanceMode);
             if (!saved) notifyThemeSaveFailure();

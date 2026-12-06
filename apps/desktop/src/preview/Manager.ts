@@ -1,7 +1,9 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- FileSystem.copyFile cannot request an exclusive copy.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeZlib from "node:zlib";
+import { BRAND_DARK_ONLY } from "@t3tools/brand";
 import {
+  DEFAULT_PREVIEW_APPEARANCE,
   DesktopPreviewAnnotationVoiceEventSchema,
   DesktopPreviewRecordingInputSchema,
   DESKTOP_PREVIEW_RECORDING_CAPTURE_TRIGGER,
@@ -147,25 +149,45 @@ const PICTURE_IN_PICTURE_ASPECT_RATIO_EPSILON = 0.002;
 const MAX_ARTIFACT_SITE_SLUG_LENGTH = 80;
 const requestRecordingCaptureExpression = (tabId: string): string =>
   `globalThis[${JSON.stringify(DESKTOP_PREVIEW_RECORDING_CAPTURE_TRIGGER)}]?.(${JSON.stringify(tabId)}) === true`;
-const DEFAULT_ANNOTATION_THEME: DesktopPreviewAnnotationTheme = {
-  colorScheme: "light",
-  radius: "0.625rem",
-  background: "white",
-  foreground: "oklch(0.269 0 0)",
-  popover: "white",
-  popoverForeground: "oklch(0.269 0 0)",
-  primary: "oklch(0.488 0.217 264)",
-  primaryForeground: "white",
-  muted: "rgb(0 0 0 / 4%)",
-  mutedForeground: "oklch(0.556 0 0)",
-  accent: "rgb(0 0 0 / 4%)",
-  accentForeground: "oklch(0.269 0 0)",
-  border: "rgb(0 0 0 / 8%)",
-  input: "rgb(0 0 0 / 10%)",
-  ring: "oklch(0.488 0.217 264)",
-  fontSans: "system-ui, sans-serif",
-  fontMono: "ui-monospace, monospace",
-};
+const DEFAULT_ANNOTATION_THEME: DesktopPreviewAnnotationTheme = BRAND_DARK_ONLY
+  ? {
+      colorScheme: "dark",
+      radius: "0.625rem",
+      background: "#0b0b11",
+      foreground: "oklch(0.95 0 0)",
+      popover: "#0b0b11",
+      popoverForeground: "oklch(0.95 0 0)",
+      primary: "oklch(0.571 0.21 264)",
+      primaryForeground: "white",
+      muted: "rgb(255 255 255 / 6%)",
+      mutedForeground: "oklch(0.65 0 0)",
+      accent: "rgb(255 255 255 / 6%)",
+      accentForeground: "oklch(0.95 0 0)",
+      border: "rgb(255 255 255 / 12%)",
+      input: "rgb(255 255 255 / 14%)",
+      ring: "oklch(0.571 0.21 264)",
+      fontSans: "system-ui, sans-serif",
+      fontMono: "ui-monospace, monospace",
+    }
+  : {
+      colorScheme: "light",
+      radius: "0.625rem",
+      background: "white",
+      foreground: "oklch(0.269 0 0)",
+      popover: "white",
+      popoverForeground: "oklch(0.269 0 0)",
+      primary: "oklch(0.488 0.217 264)",
+      primaryForeground: "white",
+      muted: "rgb(0 0 0 / 4%)",
+      mutedForeground: "oklch(0.556 0 0)",
+      accent: "rgb(0 0 0 / 4%)",
+      accentForeground: "oklch(0.269 0 0)",
+      border: "rgb(0 0 0 / 8%)",
+      input: "rgb(0 0 0 / 10%)",
+      ring: "oklch(0.488 0.217 264)",
+      fontSans: "system-ui, sans-serif",
+      fontMono: "ui-monospace, monospace",
+    };
 
 const buildPreviewPictureInPictureDataUrl = (): string => {
   const html = `<!doctype html>
@@ -1780,7 +1802,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           canGoForward: false,
           zoomFactor: normalizeZoomFactor(defaults?.zoomFactor),
           pictureInPicture: false,
-          colorScheme: defaults?.colorScheme ?? "system",
+          colorScheme: defaults?.colorScheme ?? DEFAULT_PREVIEW_APPEARANCE,
           ...(defaults?.serverTab === undefined ? {} : { serverTab: defaults.serverTab }),
           audioMuted: false,
           audible: false,
@@ -1859,7 +1881,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       canGoForward: false,
       zoomFactor: DEFAULT_ZOOM_FACTOR,
       pictureInPicture: false,
-      colorScheme: "system",
+      colorScheme: DEFAULT_PREVIEW_APPEARANCE,
       audioMuted: false,
       audible: false,
       controller: "none",
@@ -2172,7 +2194,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
         canGoForward: current?.canGoForward ?? false,
         zoomFactor: current?.zoomFactor ?? DEFAULT_ZOOM_FACTOR,
         pictureInPicture: current?.pictureInPicture ?? false,
-        colorScheme: current?.colorScheme ?? "system",
+        colorScheme: current?.colorScheme ?? DEFAULT_PREVIEW_APPEARANCE,
         // Keep audibility until Chromium replaces the document; clearing it here can lose the final transition.
         audioMuted: current?.audioMuted ?? false,
         audible: current?.audible ?? false,

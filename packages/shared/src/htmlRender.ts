@@ -5,7 +5,7 @@ import {
   type ThemeColors,
 } from "./themePalettes.ts";
 import { EVENT_CODE_SHORTCUT_KEYS } from "./keybindings.ts";
-import { PRODUCT_SHORT_NAME } from "@t3tools/brand";
+import { BRAND_DARK_ONLY, PRODUCT_SHORT_NAME } from "@t3tools/brand";
 
 export const HTML_RENDER_TOOL_NAME = "html_render";
 export const HTML_RENDER_MIN_HEIGHT = 80;
@@ -447,7 +447,9 @@ function hasViewportMeta(markup: string): boolean {
 function bootstrapMarkup(markup: string): string {
   const dark = htmlRenderTheme(T3_CODE_DARK_THEME_COLORS, "dark");
   const light = htmlRenderTheme(T3_CODE_LIGHT_THEME_COLORS, "light");
-  const defaultCss = `${rootRule(dark)}@media (prefers-color-scheme: light){${rootRule(light)}}${BASE_CSS}`;
+  const defaultCss = BRAND_DARK_ONLY
+    ? `${rootRule(dark)}${BASE_CSS}`
+    : `${rootRule(dark)}@media (prefers-color-scheme: light){${rootRule(light)}}${BASE_CSS}`;
   return [
     /<meta\s[^<>]*charset/i.test(markup.slice(0, 4096)) ? "" : '<meta charset="utf-8">',
     hasViewportMeta(markup)

@@ -1,3 +1,5 @@
+import { BRAND_DARK_ONLY } from "@t3tools/brand";
+import { WEB_BUILT_IN_THEMES } from "@t3tools/shared/themePalettes";
 import {
   CheckIcon,
   CopyIcon,
@@ -11,7 +13,7 @@ import {
 } from "lucide-react";
 import { useState, type ReactElement } from "react";
 import { useEnvironmentThemeDefinitions } from "../../hooks/useEnvironmentTheme";
-import { readThemeHalvesRaw } from "../../hooks/useTheme";
+import { DEFAULT_THEME_PREFERENCE, readThemeHalvesRaw } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
 import {
   getThemeDefinition,
@@ -22,11 +24,6 @@ import {
   type ThemeAppearance,
   type ThemeDefinition,
   type ThemeHalves,
-  T3_CHAT_THEME,
-  EMBER_THEME,
-  GROVE_THEME,
-  IRIS_THEME,
-  OCEAN_THEME,
 } from "../../themePalette";
 import {
   AlertDialog,
@@ -55,13 +52,7 @@ import {
 import { ThemeWireframe } from "./ThemeWireframe";
 import { T, useGT } from "gt-react";
 
-const MAINTAINER_THEMES: ReadonlyArray<ThemeDefinition> = [
-  T3_CHAT_THEME,
-  GROVE_THEME,
-  OCEAN_THEME,
-  EMBER_THEME,
-  IRIS_THEME,
-];
+const MAINTAINER_THEMES: ReadonlyArray<ThemeDefinition> = WEB_BUILT_IN_THEMES;
 
 function collectionVariantLabels(themes: ReadonlyArray<ThemeDefinition>): ReadonlyArray<string> {
   if (themes.length === 0) return [];
@@ -127,7 +118,9 @@ function ThemeLibraryCard({
   const gt = useGT();
   const cardModes = theme.previews.map((preview) => preview.mode);
   const [radialModeOpen, setRadialModeOpen] = useState<ThemeAppearance | null>(null);
-  const radialModeGroups = (["light", "dark"] as const).map((mode) => {
+  const radialModeGroups = (
+    BRAND_DARK_ONLY ? (["dark"] as const) : (["light", "dark"] as const)
+  ).map((mode) => {
     const options =
       variantNavigation?.options.flatMap((option) => {
         const preview = option.preview;
@@ -181,7 +174,7 @@ function ThemeLibraryCard({
               >
                 {radialModeGroups.map(({ mode, options, selected }) => {
                   if (!selected) return null;
-                  const rootOffsetX = mode === "light" ? -52 : 52;
+                  const rootOffsetX = BRAND_DARK_ONLY ? 0 : mode === "light" ? -52 : 52;
                   const isOpen = radialModeOpen === mode;
                   const isActive = selected.option.activeModes.includes(mode);
                   const modeLabel = mode === "light" ? gt("Light") : gt("Dark");
@@ -459,13 +452,15 @@ function ThemeLibraryCard({
         </div>
       }
       label={
-        variantNavigation
-          ? gt("Use the first variants for light and dark")
-          : cardModes.length > 1
-            ? gt("Use for both light and dark")
-            : cardModes[0] === "light"
-              ? gt("Use for light mode only")
-              : gt("Use for dark mode only")
+        BRAND_DARK_ONLY
+          ? gt("Use {label} theme", { label: variantNavigation?.collectionLabel ?? theme.label })
+          : variantNavigation
+            ? gt("Use the first variants for light and dark")
+            : cardModes.length > 1
+              ? gt("Use for both light and dark")
+              : cardModes[0] === "light"
+                ? gt("Use for light mode only")
+                : gt("Use for dark mode only")
       }
     />
   );
@@ -507,6 +502,12 @@ function CustomThemeCollectionCard({
   const selectCollectionDefaults = () => {
     if (themes.length === 1) {
       onUse(theme);
+      return;
+    }
+    if (BRAND_DARK_ONLY) {
+      if (defaultDarkTheme) onUseMode(defaultDarkTheme, "dark");
+      else onUse(theme);
+      setVariantIndex(0);
       return;
     }
     if (defaultLightTheme) onUseMode(defaultLightTheme, "light");
@@ -635,7 +636,16 @@ export function ThemeLibrary({
     // Read raw halves before persistTheme clears them; themeHalves omits published themes not yet streamed
     // in.
     const storedHalves = readThemeHalvesRaw();
-    if (removesBase && !persistTheme(appearanceMode === "system" ? "system" : appearanceMode)) {
+    if (
+      removesBase &&
+      !persistTheme(
+        BRAND_DARK_ONLY
+          ? DEFAULT_THEME_PREFERENCE
+          : appearanceMode === "system"
+            ? "system"
+            : appearanceMode,
+      )
+    ) {
       return;
     }
     for (const appearance of ["light", "dark"] as const) {
@@ -698,13 +708,17 @@ export function ThemeLibrary({
   };
 
   const handlePairPick = (cardId: string | null) => (mode: ThemeMode) => {
+    if (BRAND_DARK_ONLY) {
+      persistTheme(cardId ?? "dark");
+      return;
+    }
     if (mode === "system") return;
     assignHalf(mode, cardId);
   };
 
   const pickedModesFor = (cardId: string | null): ThemeMode[] => {
     const rings: ThemeMode[] = [];
-    if (lightOwner === cardId) rings.push("light");
+    if (!BRAND_DARK_ONLY && lightOwner === cardId) rings.push("light");
     if (darkOwner === cardId) rings.push("dark");
     return rings;
   };
@@ -798,7 +812,11 @@ export function ThemeLibrary({
               initialAppearance,
             })
           }
-          onUse={() => persistTheme(appearanceMode === "system" ? "system" : appearanceMode)}
+          onUse={() =>
+            persistTheme(
+              BRAND_DARK_ONLY ? "dark" : appearanceMode === "system" ? "system" : appearanceMode,
+            )
+          }
           onUseMode={handlePairPick(null)}
           theme={standardTheme}
         />
@@ -889,11 +907,20 @@ export function ThemeLibrary({
 
   return (
     <div className="space-y-3">
-      <h3 className="flex min-h-7 items-center px-3 text-base font-semibold text-foreground sm:px-4">
-        {setting("color-scheme").title}
-      </h3>
-      {renderModeTiles()}
-      <div className="flex min-h-8 flex-wrap items-center justify-between gap-3 px-3 pt-5 sm:px-4">
+      {BRAND_DARK_ONLY ? null : (
+        <>
+          <h3 className="flex min-h-7 items-center px-3 text-base font-semibold text-foreground sm:px-4">
+            {setting("color-scheme").title}
+          </h3>
+          {renderModeTiles()}
+        </>
+      )}
+      <div
+        className={cn(
+          "flex min-h-8 flex-wrap items-center justify-between gap-3 px-3 sm:px-4",
+          !BRAND_DARK_ONLY && "pt-5",
+        )}
+      >
         <h3 className="text-base font-semibold text-foreground">{setting("theme").title}</h3>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button

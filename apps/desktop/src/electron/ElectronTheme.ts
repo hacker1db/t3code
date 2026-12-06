@@ -1,3 +1,4 @@
+import { BRAND_DARK_ONLY } from "@t3tools/brand";
 import { DesktopThemeSchema, type DesktopTheme } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
@@ -38,15 +39,21 @@ type WatchSystemColorScheme = (onChange: (scheme: LinuxColorScheme) => void) => 
 export const makeWith = Effect.fn("ElectronTheme.make")(function* (
   watchSystemColorScheme: WatchSystemColorScheme | undefined,
 ) {
-  let source: DesktopTheme = Electron.nativeTheme.themeSource;
+  let source: DesktopTheme = BRAND_DARK_ONLY ? "dark" : Electron.nativeTheme.themeSource;
   let systemScheme: LinuxColorScheme = null;
   // On Linux, Electron reads the desktop color scheme once and then ignores the settings
   // portal (electron/electron#48736), so "system" is resolved from the portal directly.
   const apply = () => {
-    Electron.nativeTheme.themeSource = source === "system" ? (systemScheme ?? source) : source;
+    Electron.nativeTheme.themeSource = BRAND_DARK_ONLY
+      ? "dark"
+      : source === "system"
+        ? (systemScheme ?? source)
+        : source;
   };
 
-  if (watchSystemColorScheme) {
+  if (BRAND_DARK_ONLY) {
+    apply();
+  } else if (watchSystemColorScheme) {
     yield* Effect.acquireRelease(
       Effect.sync(() => {
         try {
@@ -63,11 +70,13 @@ export const makeWith = Effect.fn("ElectronTheme.make")(function* (
   }
 
   return ElectronTheme.of({
-    shouldUseDarkColors: Effect.sync(() => Electron.nativeTheme.shouldUseDarkColors),
+    shouldUseDarkColors: BRAND_DARK_ONLY
+      ? Effect.succeed(true)
+      : Effect.sync(() => Electron.nativeTheme.shouldUseDarkColors),
     setSource: Effect.fn("ElectronTheme.setSource")(function (theme) {
       return Effect.try({
         try: () => {
-          source = theme;
+          source = BRAND_DARK_ONLY ? "dark" : theme;
           apply();
         },
         catch: (cause) => new ElectronThemeSetSourceError({ source: theme, cause }),

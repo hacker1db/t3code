@@ -1,3 +1,5 @@
+import { BRAND_DARK_ONLY } from "@t3tools/brand";
+
 const escapeHtml = (value: string) =>
   value.replace(
     /[&<>"']/gu,
@@ -5,7 +7,15 @@ const escapeHtml = (value: string) =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!,
   );
 
-const STYLES = `
+const STYLES = BRAND_DARK_ONLY
+  ? `
+  :root { color-scheme: dark; font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 32px 16px; background: #0f1115; color: #e6e8ee; }
+  main { width: min(100%, 440px); }
+  h1 { margin: 0 0 8px; font-size: 20px; }
+  p { margin: 0 0 12px; line-height: 1.5; color: #a0a6b4; }
+`
+  : `
   :root { color-scheme: light dark; font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 32px 16px; background: #f6f7f9; color: #17191f; }
   main { width: min(100%, 440px); }
@@ -22,7 +32,7 @@ const shell = (title: string, body: string) => `<!doctype html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="${BRAND_DARK_ONLY ? "dark" : "light dark"}" />
     <title>${escapeHtml(title)}</title>
     <style>${STYLES}</style>
   </head>

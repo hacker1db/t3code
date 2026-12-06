@@ -13,7 +13,7 @@ import {
   type ThemeDefinition,
 } from "../../themePalette";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { PRODUCT_NAME } from "@t3tools/brand";
+import { BRAND_DARK_ONLY, PRODUCT_NAME } from "@t3tools/brand";
 
 const THEME_PREVIEW_ROLES = [
   "sidebar",
@@ -61,10 +61,12 @@ export const STANDARD_THEME_CARDS: ReadonlyArray<ThemeCardDefinition> = [
   {
     id: "default",
     label: PRODUCT_NAME,
-    previews: (["light", "dark"] as const).map((mode) => ({
-      mode,
-      colors: STANDARD_THEME_PREVIEW_COLORS[mode],
-    })),
+    previews: (BRAND_DARK_ONLY ? (["dark"] as const) : (["light", "dark"] as const)).map(
+      (mode) => ({
+        mode,
+        colors: STANDARD_THEME_PREVIEW_COLORS[mode],
+      }),
+    ),
   },
 ];
 
@@ -76,10 +78,12 @@ export function previewColorsOf(
 }
 
 export function getThemeCardDefinition(theme: ThemeDefinition): ThemeCardDefinition {
+  const allModes = getThemeModes(theme);
+  const modes = BRAND_DARK_ONLY && allModes.includes("dark") ? (["dark"] as const) : allModes;
   return {
     id: theme.id,
     label: theme.label,
-    previews: getThemeModes(theme).map((mode) => {
+    previews: modes.map((mode) => {
       const colors = getThemeColorsForMode(theme, mode) ?? theme.colors;
       return {
         mode,
@@ -210,7 +214,13 @@ export function ThemePreviewCircles({
                 ) : null}
               </button>
             }
-            label={mode === "light" ? gt("Use for light mode only") : gt("Use for dark mode only")}
+            label={
+              BRAND_DARK_ONLY
+                ? gt("Use {label} theme", { label })
+                : mode === "light"
+                  ? gt("Use for light mode only")
+                  : gt("Use for dark mode only")
+            }
           />
         );
       })}

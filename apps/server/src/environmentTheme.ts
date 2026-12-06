@@ -3,6 +3,7 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
+import { BRAND_DARK_ONLY } from "@t3tools/brand";
 import {
   type DefaultAppearancePreference,
   EnvironmentTheme,
@@ -15,6 +16,7 @@ import {
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import { themeCssLoadsRemoteFiles } from "@t3tools/shared/themeCss";
 import {
+  BRAND_BUILT_IN_THEME_IDS,
   MOBILE_DEFAULT_THEME_ID,
   MOBILE_THEME_IDS,
   UNPUBLISHABLE_THEME_IDS,
@@ -517,7 +519,8 @@ const make = Effect.gen(function* () {
   )(function* (input) {
     const themeId = "themeId" in input ? input.themeId : undefined;
     const theme = "theme" in input ? input.theme : undefined;
-    const { appearance } = input;
+    const appearance =
+      input.appearance === undefined ? undefined : BRAND_DARK_ONLY ? "dark" : input.appearance;
     if (themeId !== undefined && !isEnvironmentThemeId(themeId)) {
       return yield* new EnvironmentThemeRefusedError({ themeId, problem: INVALID_ID });
     }
@@ -542,7 +545,11 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         if (themeId === undefined) return yield* select;
         if (theme === undefined) {
-          const known = [...MOBILE_THEME_IDS, ...(yield* refresh).themes.map(({ id }) => id)];
+          const known = [
+            ...BRAND_BUILT_IN_THEME_IDS,
+            ...MOBILE_THEME_IDS,
+            ...(yield* refresh).themes.map(({ id }) => id),
+          ];
           if (!known.includes(themeId)) {
             return yield* new EnvironmentThemeRefusedError({
               themeId,

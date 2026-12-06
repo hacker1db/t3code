@@ -2,7 +2,7 @@
 import * as Schema from "effect/Schema";
 import * as NodeHttp from "node:http";
 import { codexAuthorizationRequest, codexCallbackUrl } from "@t3tools/shared/codexAuthHandoff";
-import { PRODUCT_NAME } from "@t3tools/brand";
+import { BRAND_DARK_ONLY, DEFAULT_DARK_WINDOW_BACKGROUND, PRODUCT_NAME } from "@t3tools/brand";
 
 export class CodexAuthCallbackError extends Schema.TaggedError<CodexAuthCallbackError>()(
   "CodexAuthCallbackError",
@@ -59,7 +59,7 @@ export async function receiveCodexAuthCallback(
         response
           .writeHead(200, { "content-type": "text/html; charset=utf-8" })
           .end(
-            `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>${PRODUCT_NAME}</title><style>body{font-family:system-ui;display:grid;place-items:center;min-height:90vh;margin:0}main{max-width:360px;padding:32px}h1{font-size:24px}p{line-height:1.6;opacity:.7}</style></head><body><main><h1>Return to ${PRODUCT_NAME}</h1><p>Your sign-in response has been received. ${PRODUCT_NAME} is finishing the connection. You can close this tab.</p></main></body></html>`,
+            `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="${BRAND_DARK_ONLY ? "dark" : "light dark"}"><title>${PRODUCT_NAME}</title><style>${BRAND_DARK_ONLY ? `:root{color-scheme:dark;background:${DEFAULT_DARK_WINDOW_BACKGROUND};color:#f5f5f5}` : ""}body{font-family:system-ui;display:grid;place-items:center;min-height:90vh;margin:0}main{max-width:360px;padding:32px}h1{font-size:24px}p{line-height:1.6;opacity:.7}</style></head><body><main><h1>Return to ${PRODUCT_NAME}</h1><p>Your sign-in response has been received. ${PRODUCT_NAME} is finishing the connection. You can close this tab.</p></main></body></html>`,
           );
       }
       callback.resolve(url);

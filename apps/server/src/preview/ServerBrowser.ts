@@ -7,6 +7,7 @@ import {
   BUILT_IN_BROWSER_PROFILES,
   DEFAULT_BROWSER_PROFILE_ID,
   DEFAULT_BROWSER_RECORDING_FRAME_RATE,
+  DEFAULT_PREVIEW_APPEARANCE,
   FILL_PREVIEW_VIEWPORT,
   findBrowserProfile,
   INCOGNITO_BROWSER_PROFILE_ID,
@@ -1132,7 +1133,7 @@ const make = Effect.gen(function* () {
   };
 
   const applyRendering = async (tab: ServerTab, snapshot: PreviewSessionSnapshot) => {
-    const colorScheme = snapshot.colorScheme ?? "system";
+    const colorScheme = snapshot.colorScheme ?? DEFAULT_PREVIEW_APPEARANCE;
     if (colorScheme !== tab.colorScheme) {
       tab.colorScheme = colorScheme;
       await tab.page.emulateMedia({ colorScheme: colorScheme === "system" ? null : colorScheme });

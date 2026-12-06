@@ -1,5 +1,6 @@
 import {
   DEFAULT_CLIENT_SETTINGS,
+  DEFAULT_PREVIEW_APPEARANCE,
   type PreviewSessionSnapshot,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
@@ -84,7 +85,7 @@ describe("openPreviewSession", () => {
         viewport: source.viewport,
         runtime: "server",
         zoomFactor: 1,
-        colorScheme: "system",
+        colorScheme: DEFAULT_PREVIEW_APPEARANCE,
       },
     });
     const state = useRightPanelStore.getState();

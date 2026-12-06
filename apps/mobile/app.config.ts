@@ -314,7 +314,7 @@ const config: ExpoConfig = {
   },
   orientation: "portrait",
   icon: variant.assets.appIcon,
-  userInterfaceStyle: "automatic",
+  userInterfaceStyle: isForkBuild ? "dark" : "automatic",
   // The fork has no EAS project to publish updates to; TestFlight builds carry their own bundle.
   updates: isForkBuild
     ? { enabled: false }

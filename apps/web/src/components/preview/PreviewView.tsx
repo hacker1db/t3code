@@ -12,6 +12,7 @@ import {
 import {
   AuthOrchestrationOperateScope,
   DEFAULT_BROWSER_PROFILE_ID,
+  DEFAULT_PREVIEW_APPEARANCE,
   INCOGNITO_BROWSER_PROFILE_ID,
   FILL_PREVIEW_VIEWPORT,
   type PreviewAnnotationPayload,
@@ -1097,8 +1098,8 @@ export function PreviewView({
               }
               colorScheme={
                 serverOwnsRendering
-                  ? (snapshot?.colorScheme ?? "system")
-                  : (desktopOverlay?.colorScheme ?? "system")
+                  ? (snapshot?.colorScheme ?? DEFAULT_PREVIEW_APPEARANCE)
+                  : (desktopOverlay?.colorScheme ?? DEFAULT_PREVIEW_APPEARANCE)
               }
               deviceToolbarVisible={viewport._tag !== "fill"}
               onToggleDeviceToolbar={handleToggleDeviceToolbar}

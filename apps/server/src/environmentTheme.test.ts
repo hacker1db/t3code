@@ -1,3 +1,4 @@
+import { BRAND_DARK_ONLY, DEFAULT_BRAND_THEME } from "@t3tools/brand";
 import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentThemeFile,
@@ -625,6 +626,9 @@ describe("environment theme", () => {
         yield* themes.apply({ themeId: "grove" });
         yield* themes.apply({ themeId: "grove", appearance: "dark" });
         yield* themes.apply({ appearance: "light" });
+        if (DEFAULT_BRAND_THEME) {
+          yield* themes.apply({ themeId: DEFAULT_BRAND_THEME });
+        }
 
         assert.deepEqual(
           (yield* themes.current).map((theme) => theme.id),
@@ -635,7 +639,8 @@ describe("environment theme", () => {
           { theme: "agent-look" },
           { theme: "grove" },
           { theme: "grove", appearance: "dark" },
-          { appearance: "light" },
+          { appearance: BRAND_DARK_ONLY ? "dark" : "light" },
+          ...(DEFAULT_BRAND_THEME ? [{ theme: DEFAULT_BRAND_THEME }] : []),
         ]);
       }),
       { selected },

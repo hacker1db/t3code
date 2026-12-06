@@ -1,6 +1,7 @@
+import { BRAND_DARK_ONLY, DEFAULT_BRAND_THEME } from "@t3tools/brand";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { converter } from "culori/fn";
-import { BUILT_IN_THEMES } from "@t3tools/shared/themePalettes";
+import { WEB_BUILT_IN_THEMES } from "@t3tools/shared/themePalettes";
 
 import { CONTEXT_CHIP_ACCENTS, contextChipColorVariable } from "./lib/contextChipAccents";
 import { appAtomRegistry } from "./rpc/atomRegistry";
@@ -25,6 +26,7 @@ import {
   resolveDesktopTheme,
   resolveThemeAppearance,
   serializeThemeFile,
+  DARK_NIGHT_THEME,
   T3_CHAT_THEME,
   GROVE_THEME,
   updateCustomTheme,
@@ -87,7 +89,10 @@ describe("theme files", () => {
     const palettes = [
       getStandardThemeColors("light"),
       getStandardThemeColors("dark"),
-      ...BUILT_IN_THEMES.flatMap((theme) => [theme.colors, ...Object.values(theme.variants ?? {})]),
+      ...WEB_BUILT_IN_THEMES.flatMap((theme) => [
+        theme.colors,
+        ...Object.values(theme.variants ?? {}),
+      ]),
     ];
     for (const colors of palettes) {
       expect(
@@ -302,7 +307,7 @@ describe("theme files", () => {
     });
     expect(getThemeModes(T3_CHAT_THEME)).toEqual(["light", "dark"]);
     expect(resolveThemeAppearance(T3_CHAT_THEME.id, true, true)).toBe("dark");
-    expect(resolveDesktopTheme(T3_CHAT_THEME.id, true)).toBe("system");
+    expect(resolveDesktopTheme(T3_CHAT_THEME.id, true)).toBe(BRAND_DARK_ONLY ? "dark" : "system");
     expect(resolveThemeAppearance(T3_CHAT_THEME.id, false, false, "dark")).toBe("dark");
     expect(resolveDesktopTheme(T3_CHAT_THEME.id, false, "dark")).toBe("dark");
     expect(JSON.parse(serializeThemeFile(theme)).variants.dark).toMatchObject({
@@ -624,7 +629,7 @@ describe("context chip colors", () => {
   const palettes = [
     getStandardThemeColors("light"),
     getStandardThemeColors("dark"),
-    ...BUILT_IN_THEMES.flatMap((theme) =>
+    ...WEB_BUILT_IN_THEMES.flatMap((theme) =>
       getThemeModes(theme).map((mode) => getThemeColorsForMode(theme, mode)!),
     ),
   ];
@@ -671,7 +676,9 @@ describe("context chip colors", () => {
     });
     invalidateCustomThemes();
     try {
-      for (const appearance of ["light", "dark"] as const) {
+      for (const appearance of BRAND_DARK_ONLY
+        ? (["dark"] as const)
+        : (["light", "dark"] as const)) {
         applyThemePalette("system", appearance);
         for (const kind of Object.keys(CONTEXT_CHIP_ACCENTS) as Array<
           keyof typeof CONTEXT_CHIP_ACCENTS
@@ -751,11 +758,13 @@ describe("stored theme preferences", () => {
     });
     invalidateCustomThemes();
     try {
-      expect(resolveThemeAppearance("paper", true, true)).toBe("light");
+      expect(resolveThemeAppearance("paper", true, true)).toBe(BRAND_DARK_ONLY ? "dark" : "light");
       const halves = { dark: GROVE_THEME.id };
       expect(resolveThemeAppearance("paper", true, true, undefined, halves)).toBe("dark");
       expect(resolveThemeAppearance("paper", false, false, "dark", halves)).toBe("dark");
-      expect(resolveDesktopTheme("paper", true, undefined, halves)).toBe("system");
+      expect(resolveDesktopTheme("paper", true, undefined, halves)).toBe(
+        BRAND_DARK_ONLY ? "dark" : "system",
+      );
 
       expect(getThemeDefinition("constructor")).toEqual(publishedTheme);
       expect(canonicalThemePreference("constructor")).toBe("constructor");
@@ -806,5 +815,35 @@ describe("stored theme preferences", () => {
 
     vi.unstubAllGlobals();
     invalidateCustomThemes();
+  });
+
+  it("bundles dark-night as the brand default and forces dark appearance for light/system inputs", () => {
+    expect(DEFAULT_BRAND_THEME).toBe("dark-night");
+    expect(getThemeDefinition("dark-night")).toEqual(DARK_NIGHT_THEME);
+    expect(resolveThemeAppearance("light", false, false, "light")).toBe("dark");
+    expect(resolveThemeAppearance("system", false, true, "system")).toBe("dark");
+    expect(resolveThemeAppearance(T3_CHAT_THEME.id, false, false, "light")).toBe("dark");
+    expect(resolveDesktopTheme("light", false, "light")).toBe("dark");
+    expect(resolveDesktopTheme("system", true, "system")).toBe("dark");
+
+    const properties = new Map<string, string>();
+    vi.stubGlobal("window", { localStorage: { getItem: () => null } });
+    vi.stubGlobal("document", {
+      documentElement: {
+        dataset: {} as Record<string, string>,
+        style: {
+          setProperty: (name: string, value: string) => properties.set(name, value),
+          removeProperty: (name: string) => properties.delete(name),
+        },
+      },
+    });
+    try {
+      applyThemePalette(T3_CHAT_THEME.id, "light");
+      expect(properties.get("--app-theme-canvas")).toBe(
+        getThemeColorsForMode(T3_CHAT_THEME, "dark")!.canvas,
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

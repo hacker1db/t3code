@@ -1,3 +1,4 @@
+import { BRAND_DARK_ONLY, DEFAULT_BRAND_THEME } from "@t3tools/brand";
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
@@ -12,6 +13,7 @@ import {
   ClientSettingsPatch,
   ClientServerSettingsPatch,
   ClaudeSettings,
+  DEFAULT_CLIENT_SETTINGS,
   DEFAULT_SERVER_SETTINGS,
   globalIdleCompaction,
   idleCompactionPatch,
@@ -53,6 +55,33 @@ it("drops theme defaults from a client's settings patch", () => {
       defaultAppearanceSetAt: "2026-11-13T00:00:00.000Z",
     }),
   ).toEqual({ newWorktreesStartFromOrigin: false });
+});
+
+describe("brand theme and dark-only settings", () => {
+  it("defaults server defaultTheme to the brand default theme", () => {
+    expect(DEFAULT_SERVER_SETTINGS.defaultTheme).toBe(DEFAULT_BRAND_THEME);
+    expect(decodeServerSettings({}).defaultTheme).toBe("dark-night");
+  });
+
+  it("decodes light and system appearances to dark when dark-only is active", () => {
+    expect(BRAND_DARK_ONLY).toBe(true);
+    expect(DEFAULT_SERVER_SETTINGS.defaultAppearance).toBe("dark");
+    expect(DEFAULT_CLIENT_SETTINGS.browserDefaultAppearance).toBe("dark");
+    for (const stored of ["", "light", "system", "dark"] as const) {
+      expect(decodeServerSettings({ defaultAppearance: stored }).defaultAppearance).toBe("dark");
+      expect(decodeServerSettingsPatch({ defaultAppearance: stored }).defaultAppearance).toBe(
+        "dark",
+      );
+    }
+    for (const stored of ["light", "system", "dark"] as const) {
+      expect(
+        decodeClientSettings({ browserDefaultAppearance: stored }).browserDefaultAppearance,
+      ).toBe("dark");
+      expect(
+        decodeClientSettingsPatch({ browserDefaultAppearance: stored }).browserDefaultAppearance,
+      ).toBe("dark");
+    }
+  });
 });
 
 describe("storage cleanup settings", () => {

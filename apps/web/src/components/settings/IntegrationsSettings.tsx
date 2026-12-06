@@ -121,7 +121,7 @@ import { useSettingsScope } from "./SettingsScopeContext";
 import { BrowserImportWizard, type WizardTarget } from "./BrowserImportWizard";
 import type { ImportOutcome } from "./browserImportWizard.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { PRODUCT_NAME } from "@t3tools/brand";
+import { BRAND_DARK_ONLY, PRODUCT_NAME } from "@t3tools/brand";
 
 const FILL_VALUE = "fill";
 const RESPONSIVE_VALUE = "responsive";
@@ -1719,13 +1719,13 @@ export function BrowserSettingsPanel() {
           targetIds={[
             searchableSetting("browser-default-viewport").id,
             searchableSetting("browser-default-zoom").id,
-            searchableSetting("browser-default-appearance").id,
+            ...(BRAND_DARK_ONLY ? [] : [searchableSetting("browser-default-appearance").id]),
           ]}
         >
           <SettingsUnavailableGroup message={desktopOnlyMessage}>
             <BrowserViewportSetting disabled={desktopOnly} />
             <BrowserZoomSetting disabled={desktopOnly} />
-            <BrowserAppearanceSetting disabled={desktopOnly} />
+            {BRAND_DARK_ONLY ? null : <BrowserAppearanceSetting disabled={desktopOnly} />}
           </SettingsUnavailableGroup>
         </AdvancedSettings>
       </SettingsSection>

@@ -10,7 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Duration from "effect/Duration";
 import * as Schema from "effect/Schema";
-import { DEFAULT_COMPOSER_VIM_MODE } from "@t3tools/brand";
+import { BRAND_DARK_ONLY, DEFAULT_BRAND_THEME, DEFAULT_COMPOSER_VIM_MODE } from "@t3tools/brand";
 import * as Struct from "effect/Struct";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import {
@@ -308,6 +308,30 @@ export type DefaultThemePreference = typeof DefaultThemePreference.Type;
 export const DefaultAppearancePreference = Schema.Literals(["", "light", "dark", "system"]);
 export type DefaultAppearancePreference = typeof DefaultAppearancePreference.Type;
 
+const DefaultAppearanceSetting = BRAND_DARK_ONLY
+  ? DefaultAppearancePreference.pipe(
+      Schema.decodeTo(
+        DefaultAppearancePreference,
+        SchemaTransformation.transform({
+          decode: (): DefaultAppearancePreference => "dark",
+          encode: (value) => value,
+        }),
+      ),
+    )
+  : DefaultAppearancePreference;
+
+const BrowserDefaultAppearanceSetting = BRAND_DARK_ONLY
+  ? PreviewAppearancePreference.pipe(
+      Schema.decodeTo(
+        PreviewAppearancePreference,
+        SchemaTransformation.transform({
+          decode: (): PreviewAppearancePreference => "dark",
+          encode: (value) => value,
+        }),
+      ),
+    )
+  : PreviewAppearancePreference;
+
 export const DEFAULT_BROWSER_VIEWPORT: PreviewViewportSetting = FILL_PREVIEW_VIEWPORT;
 export const DEFAULT_BROWSER_AUTO_SHOW_FLOATING_PREVIEW = true;
 export {
@@ -444,7 +468,7 @@ export const ClientSettingsSchema = Schema.Struct({
   browserDefaultZoomFactor: PreviewZoomFactor.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_PREVIEW_ZOOM_FACTOR)),
   ),
-  browserDefaultAppearance: PreviewAppearancePreference.pipe(
+  browserDefaultAppearance: BrowserDefaultAppearanceSetting.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_PREVIEW_APPEARANCE)),
   ),
   browserRecordingFrameRate: BrowserRecordingFrameRate.pipe(
@@ -1614,13 +1638,17 @@ export const ServerSettings = Schema.Struct({
   backgroundActivityProfile: BackgroundActivityProfile.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_BACKGROUND_ACTIVITY_PROFILE)),
   ),
-  defaultTheme: DefaultThemePreference.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  defaultTheme: DefaultThemePreference.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_BRAND_THEME)),
+  ),
   /** Distinguishes repeated sets of the same theme so clients apply each one. */
   defaultThemeSetAt: Schema.String.check(Schema.isMaxLength(64)).pipe(
     Schema.withDecodingDefault(Effect.succeed("")),
   ),
-  defaultAppearance: DefaultAppearancePreference.pipe(
-    Schema.withDecodingDefault(Effect.succeed("" as const)),
+  defaultAppearance: DefaultAppearanceSetting.pipe(
+    Schema.withDecodingDefault(
+      Effect.succeed((BRAND_DARK_ONLY ? "dark" : "") as DefaultAppearancePreference),
+    ),
   ),
   defaultAppearanceSetAt: Schema.String.check(Schema.isMaxLength(64)).pipe(
     Schema.withDecodingDefault(Effect.succeed("")),
@@ -2053,7 +2081,7 @@ export const ServerSettingsPatch = Schema.Struct({
   backgroundActivityProfile: Schema.optionalKey(BackgroundActivityProfile),
   defaultTheme: Schema.optionalKey(DefaultThemePreference),
   defaultThemeSetAt: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
-  defaultAppearance: Schema.optionalKey(DefaultAppearancePreference),
+  defaultAppearance: Schema.optionalKey(DefaultAppearanceSetting),
   defaultAppearanceSetAt: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
   environmentIcon: Schema.optionalKey(Schema.NullOr(EnvironmentMachineKind)),
   defaultThreadEnvMode: Schema.optionalKey(Schema.NullOr(ThreadEnvMode)),
@@ -2198,7 +2226,7 @@ export const ClientSettingsPatch = Schema.Struct({
   panelAnimationDurationMs: Schema.optionalKey(PanelAnimationDurationMs),
   browserDefaultViewport: Schema.optionalKey(PreviewViewportSetting),
   browserDefaultZoomFactor: Schema.optionalKey(PreviewZoomFactor),
-  browserDefaultAppearance: Schema.optionalKey(PreviewAppearancePreference),
+  browserDefaultAppearance: Schema.optionalKey(BrowserDefaultAppearanceSetting),
   browserRecordingFrameRate: Schema.optionalKey(BrowserRecordingFrameRate),
   browserRecordingShowKeyPresses: Schema.optionalKey(Schema.Boolean),
   browserRecordingShowMousePresses: Schema.optionalKey(Schema.Boolean),

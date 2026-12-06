@@ -7,6 +7,7 @@ import {
   useCommandPaletteStore,
 } from "../commandPaletteStore";
 import { overlayModeForCommand } from "../components/CommandPalette.logic";
+import { BRAND_DARK_ONLY } from "@t3tools/brand";
 import { APPEARANCE_OPTIONS, notifyThemeSaveFailure } from "../components/CommandPaletteThemeItems";
 import { toggleThemeEditorForTheme } from "../components/settings/themeEditorStore";
 import { readPlanListPreferences } from "../components/plans/plansSearch.logic";
@@ -68,6 +69,7 @@ export function installCommandPaletteCommands(
   const disposeCommands = registerCommands(
     {
       "appearance.cycle": (event) => {
+        if (BRAND_DARK_ONLY) return;
         consume(event);
         if (event.repeat) return;
         const { appearanceMode } = getThemeSnapshot();

@@ -12,6 +12,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
 
+import { BRAND_DARK_ONLY, DEFAULT_DARK_WINDOW_BACKGROUND } from "@t3tools/brand";
 import {
   type DatabaseMigrationProgress,
   type DesktopSnapShotEvent,
@@ -172,6 +173,7 @@ function getIconOption(
 }
 
 function getInitialWindowBackgroundColor(shouldUseDarkColors: boolean): string {
+  if (BRAND_DARK_ONLY) return DEFAULT_DARK_WINDOW_BACKGROUND;
   return shouldUseDarkColors ? "#000000" : "#ffffff";
 }
 
@@ -274,10 +276,11 @@ function buildConnectingSplashDataUrl(
   shouldUseDarkColors: boolean,
   progress: DatabaseMigrationProgress | null,
 ): string {
-  const background = getInitialWindowBackgroundColor(shouldUseDarkColors);
-  const label = shouldUseDarkColors ? "#9ca3af" : "#6b7280";
-  const accent = shouldUseDarkColors ? "#f8fafc" : "#1f2937";
-  const track = shouldUseDarkColors ? "rgba(248,250,252,0.18)" : "rgba(31,41,55,0.18)";
+  const dark = BRAND_DARK_ONLY || shouldUseDarkColors;
+  const background = getInitialWindowBackgroundColor(dark);
+  const label = dark ? "#9ca3af" : "#6b7280";
+  const accent = dark ? "#f8fafc" : "#1f2937";
+  const track = dark ? "rgba(248,250,252,0.18)" : "rgba(31,41,55,0.18)";
   const message = progress
     ? `Upgrading database (${progress.current} of ${progress.total})`
     : "Connecting to WSL…";
@@ -352,7 +355,10 @@ function getWindowTitleBarOptions(
     titleBarOverlay: {
       color: TITLEBAR_COLOR,
       height: TITLEBAR_HEIGHT,
-      symbolColor: shouldUseDarkColors ? TITLEBAR_DARK_SYMBOL_COLOR : TITLEBAR_LIGHT_SYMBOL_COLOR,
+      symbolColor:
+        BRAND_DARK_ONLY || shouldUseDarkColors
+          ? TITLEBAR_DARK_SYMBOL_COLOR
+          : TITLEBAR_LIGHT_SYMBOL_COLOR,
     },
   };
 }

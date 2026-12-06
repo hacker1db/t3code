@@ -16,7 +16,7 @@ import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
-import { PRODUCT_NAME } from "@t3tools/brand";
+import { BRAND_DARK_ONLY, PRODUCT_NAME } from "@t3tools/brand";
 
 export type SettingsPath =
   | "/settings/projects"
@@ -77,6 +77,7 @@ export interface SettingsSearchItem {
   readonly textGeneratorsOnly?: boolean;
   readonly secondary?: boolean;
   readonly requiresThreadAutoSettlement?: boolean;
+  readonly multiAppearanceOnly?: boolean;
 }
 
 export interface SettingsSearchAvailability {
@@ -208,6 +209,7 @@ const KEYBINDING_SEARCH_ITEMS = STATIC_KEYBINDING_COMMANDS.toSorted((left, right
     to: "/settings/keybindings" as const,
     searchTerms: [command, ...defaultKeys],
     secondary: true,
+    ...(command === "appearance.cycle" ? { multiAppearanceOnly: true } : {}),
     ...(defaultKeys.length === 0 ? { targetId: "keybindings" } : {}),
   };
 });
@@ -373,6 +375,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/appearance",
     searchTerms: [msg("appearance light dark system mode")],
     targetId: "appearance",
+    multiAppearanceOnly: true,
   },
   {
     id: "theme",
@@ -1260,6 +1263,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Default browser appearance"),
     to: "/settings/browser",
     searchTerms: [msg("preview color scheme light dark system os")],
+    multiAppearanceOnly: true,
   },
   {
     id: "browser-recording-frame-rate",
@@ -1792,6 +1796,7 @@ export function settingsForThisPlatform(
   const platform = typeof navigator === "undefined" ? "" : navigator.platform;
   return items.filter(
     (item) =>
+      (!item.multiAppearanceOnly || !BRAND_DARK_ONLY) &&
       (isElectron || item.desktopOnly !== true) &&
       (!item.releaseChannelOnly || isElectron || HOSTED_APP_CHANNEL !== null) &&
       (!item.macOnly || isMacPlatform(platform)) &&

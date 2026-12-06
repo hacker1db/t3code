@@ -1,3 +1,4 @@
+import { BRAND_DARK_ONLY } from "@t3tools/brand";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   MousePointer2Icon,
@@ -352,7 +353,9 @@ export function ThemeEditorPanel({
   const gt = useGT();
   const isEditing = editingTheme !== null;
   const [name, setName] = useState("");
-  const [activeAppearance, setActiveAppearance] = useState<ThemeAppearance>(initialAppearance);
+  const [activeAppearance, setActiveAppearance] = useState<ThemeAppearance>(
+    BRAND_DARK_ONLY ? "dark" : initialAppearance,
+  );
   const [isAdvanced, setIsAdvanced] = useState(false);
   const [colorsByAppearance, setColorsByAppearance] = useState<ThemeEditorColorsByAppearance>(() =>
     getThemeEditorColorsByAppearance(),
@@ -395,11 +398,13 @@ export function ThemeEditorPanel({
     if (open) {
       const sourceTheme = editingTheme ?? seedTheme ?? null;
       const nextColors = getThemeEditorColorsByAppearance();
-      const nextAppearance = sourceTheme
-        ? getThemeColorsForMode(sourceTheme, initialAppearance)
-          ? initialAppearance
-          : sourceTheme.appearance
-        : initialAppearance;
+      const nextAppearance: ThemeAppearance = BRAND_DARK_ONLY
+        ? "dark"
+        : sourceTheme
+          ? getThemeColorsForMode(sourceTheme, initialAppearance)
+            ? initialAppearance
+            : sourceTheme.appearance
+          : initialAppearance;
       if (sourceTheme) {
         nextColors[sourceTheme.appearance] = { ...sourceTheme.colors };
         for (const appearance of ["light", "dark"] as const) {
@@ -957,30 +962,33 @@ export function ThemeEditorPanel({
     return <SharedTooltipTrigger render={button} label={lockReason} />;
   };
 
-  const renderAppearanceButtons = () => (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-3">
-      <span className="text-sm font-medium">
-        <T>Appearance</T>
-      </span>
-      <ToggleGroup
-        aria-label={gt("Theme appearance")}
-        variant="segmented"
-        value={[activeAppearance]}
-        onValueChange={(next) => {
-          const appearance = next[0];
-          if (
-            (appearance === "light" || appearance === "dark") &&
-            appearanceLockReason(appearance) === null
-          ) {
-            setActiveAppearance(appearance);
-          }
-        }}
-      >
-        {renderAppearanceButton("light")}
-        {renderAppearanceButton("dark")}
-      </ToggleGroup>
-    </div>
-  );
+  const renderAppearanceButtons = () => {
+    if (BRAND_DARK_ONLY) return null;
+    return (
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-3">
+        <span className="text-sm font-medium">
+          <T>Appearance</T>
+        </span>
+        <ToggleGroup
+          aria-label={gt("Theme appearance")}
+          variant="segmented"
+          value={[activeAppearance]}
+          onValueChange={(next) => {
+            const appearance = next[0];
+            if (
+              (appearance === "light" || appearance === "dark") &&
+              appearanceLockReason(appearance) === null
+            ) {
+              setActiveAppearance(appearance);
+            }
+          }}
+        >
+          {renderAppearanceButton("light")}
+          {renderAppearanceButton("dark")}
+        </ToggleGroup>
+      </div>
+    );
+  };
 
   const renderColorsHeader = () => (
     <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-start gap-3">

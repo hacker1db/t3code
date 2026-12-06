@@ -1,3 +1,4 @@
+import { BRAND_DARK_ONLY } from "@t3tools/brand";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { localEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { themeServerSettingsAtom } from "../state/server";
@@ -82,13 +83,15 @@ function adoptDefaultTheme(): void {
   if (!setTheme(defaultTheme)) return;
   const half = singleAppearanceOf(definition);
   // Only record adoption after both writes succeed, so an appearance failure remains retryable.
-  if (half !== null && themeSetsOwnMode(settings) && !setAppearanceMode(half)) return;
+  if (!BRAND_DARK_ONLY && half !== null && themeSetsOwnMode(settings) && !setAppearanceMode(half)) {
+    return;
+  }
   writeAppliedGeneration(storageKey, generation);
 }
 
 /** Like the theme, the environment's mode applies once per set, then local choices win. */
 function adoptDefaultAppearance(): void {
-  if (typeof window === "undefined") return;
+  if (BRAND_DARK_ONLY || typeof window === "undefined") return;
   const environmentId = appAtomRegistry.get(localEnvironmentIdAtom);
   const { defaultAppearance, defaultAppearanceSetAt } =
     appAtomRegistry.get(themeServerSettingsAtom);

@@ -20,7 +20,7 @@ import type { BackendStartupFailure } from "../backend/DesktopBackendManager.ts"
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopObservability from "./DesktopObservability.ts";
 import * as DesktopState from "./DesktopState.ts";
-import { PRODUCT_NAME } from "@t3tools/brand";
+import { BRAND_DARK_ONLY, DEFAULT_DARK_WINDOW_BACKGROUND, PRODUCT_NAME } from "@t3tools/brand";
 
 // The fork's own releases; upstream's would install a build that does not follow the fork.
 const RELEASES_URL = CLI_RELEASES_PAGE_URL;
@@ -160,8 +160,12 @@ function buildStartupRecoveryHtml(input: {
   const output = input.failure.output.trim();
   const title = escapeHtml(m(msg("{productName} could not start", { productName: PRODUCT_NAME })));
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${title}</title><style>
-:root{color-scheme:light dark;--bg:#fff;--fg:#111;--muted:#666;--line:#ddd;--code:#f4f4f4}
-@media (prefers-color-scheme:dark){:root{--bg:#000;--fg:#fff;--muted:#999;--line:#333;--code:#111}}
+${
+  BRAND_DARK_ONLY
+    ? `:root{color-scheme:dark;--bg:${DEFAULT_DARK_WINDOW_BACKGROUND};--fg:#fff;--muted:#999;--line:#333;--code:#111}`
+    : `:root{color-scheme:light dark;--bg:#fff;--fg:#111;--muted:#666;--line:#ddd;--code:#f4f4f4}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--fg:#fff;--muted:#999;--line:#333;--code:#111}}`
+}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg)}
 body{font:13px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;padding:28px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px}
 h1{font-size:18px;margin:0}p{margin:0}.muted{color:var(--muted)}
@@ -313,7 +317,11 @@ export const listen: Effect.Effect<
           show: false,
           title: m(msg("{productName} could not start", { productName: PRODUCT_NAME })),
           autoHideMenuBar: true,
-          backgroundColor: shouldUseDarkColors ? "#000000" : "#ffffff",
+          backgroundColor: BRAND_DARK_ONLY
+            ? DEFAULT_DARK_WINDOW_BACKGROUND
+            : shouldUseDarkColors
+              ? "#000000"
+              : "#ffffff",
           webPreferences: {
             contextIsolation: true,
             nodeIntegration: false,

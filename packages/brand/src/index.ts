@@ -190,6 +190,12 @@ export const BRAND_ASSET_DIRECTORY = "assets/zerobit";
 
 /** Vim keys in the composer and file viewers start on in Zerobit Code; stock T3 Code has no vim mode. */
 export const DEFAULT_COMPOSER_VIM_MODE = true;
+/** Zerobit Code is dark-only; stock T3 Code offers system, light and dark appearances. */
+export const BRAND_DARK_ONLY = true;
+/** Built-in default theme for Zerobit Code (`""` in stock T3 Code, which uses the standard palette). */
+export const DEFAULT_BRAND_THEME = "dark-night";
+/** Pre-load window and boot splash background hex matching `dark-night`'s chrome. */
+export const DEFAULT_DARK_WINDOW_BACKGROUND = "#0b0b11";
 
 /** Linux window class of packaged builds; Electron derives it from the desktop entry name. */
 export const LINUX_WM_CLASS = "dev.hacker1db.ZerobitCode";
