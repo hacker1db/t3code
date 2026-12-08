@@ -58,6 +58,7 @@ import { makePrepareTerminalLaunch } from "../workspace/restoreMissingWorktree.t
 import { layerNoTaskFolders } from "../orchestration-v2/ProviderTurnStartService.testkit.ts";
 import { withWorkspaceLease } from "../workspace/workspaceLease.ts";
 import { terminalOutputStream } from "./OutputProtocol.ts";
+import { applyBrandEnvironment } from "@t3tools/brand";
 import * as PtyAdapter from "@t3tools/shared/PtyAdapter";
 import packageJson from "../../package.json" with { type: "json" };
 
@@ -3005,6 +3006,8 @@ it.layer(
           PORT: "5173",
           T3CODE_PORT: "3773",
           T3CODE_THREAD_ID: "server-thread",
+          ZEROBIT_ENV_ISOLATED: "1",
+          ZEROBIT_THREAD_ID: "server-thread",
           VITE_DEV_SERVER_URL: "http://localhost:5173",
           TEST_TERMINAL_KEEP: "keep-me",
           TMUX: "/tmp/tmux-1000/default,1234,0",
@@ -3017,7 +3020,12 @@ it.layer(
       yield* manager.open(
         openInput({
           terminalId: "explicit",
-          env: { TMUX_PANE: "%9", T3CODE_THREAD_ID: "client-thread" },
+          env: {
+            TMUX_PANE: "%9",
+            T3CODE_THREAD_ID: "client-thread",
+            ZEROBIT_ENV_ISOLATED: "1",
+            ZEROBIT_THREAD_ID: "client-thread",
+          },
         }),
       );
       const spawnInput = ptyAdapter.spawnInputs[0];
@@ -3028,6 +3036,18 @@ it.layer(
       expect(spawnInput.env.T3CODE_PORT).toBeUndefined();
       expect(spawnInput.env.T3CODE_THREAD_ID).toBe("thread-1");
       expect(ptyAdapter.spawnInputs[1]?.env.T3CODE_THREAD_ID).toBe("thread-1");
+      for (const input of ptyAdapter.spawnInputs.slice(0, 2)) {
+        expect(input.env.ZEROBIT_ENV_ISOLATED).toBeUndefined();
+        expect(input.env.ZEROBIT_THREAD_ID).toBe("thread-1");
+        const cliEnv: Record<string, string | undefined> = {
+          ...input.env,
+          T3CODE_HOME: "/stock/.t3",
+          ZEROBIT_HOME: "/zerobit/home",
+        };
+        applyBrandEnvironment(cliEnv);
+        expect(cliEnv.T3CODE_HOME).toBe("/zerobit/home");
+        expect(cliEnv.T3CODE_THREAD_ID).toBe("thread-1");
+      }
       expect(spawnInput.env.VITE_DEV_SERVER_URL).toBeUndefined();
       expect(spawnInput.env.TEST_TERMINAL_KEEP).toBe("keep-me");
       expect(spawnInput.env.TMUX).toBeUndefined();
