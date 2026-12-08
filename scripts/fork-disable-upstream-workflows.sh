@@ -30,6 +30,7 @@ command -v gh >/dev/null 2>&1 || {
 
 gh workflow list --repo "$repo" --all --json path,state --jq '.[] | "\(.path) \(.state)"' |
   while read -r path state; do
+    [[ "$path" == .github/workflows/* ]] || continue
     name="$(basename "$path")"
     for kept in "${keep[@]}"; do
       [[ "$name" == "$kept" ]] && continue 2
