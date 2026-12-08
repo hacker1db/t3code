@@ -192,7 +192,7 @@ jobs:
       clerk_cli_oauth_client_id: ""
       relay_url: ""
       label: macOS arm64
-      runner: macos-15
+      runner: macos-26
       platform: mac
       target: dmg
       arch: arm64
@@ -230,7 +230,7 @@ jobs:
       relay_url: ""
       label: macOS x64
       # Upstream also builds x64 on Apple silicon, through Rosetta.
-      runner: macos-15
+      runner: macos-26
       platform: mac
       target: dmg
       arch: x64
