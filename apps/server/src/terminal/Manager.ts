@@ -4,6 +4,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeChildProcess from "node:child_process";
 
 import { withWorkspaceLease } from "../workspace/workspaceLease.ts";
+import { BRAND_ENV_ISOLATED_MARKER, brandEnvName } from "@t3tools/brand";
 import {
   DEFAULT_TERMINAL_ID,
   DEFAULT_MAX_TERMINAL_BUFFER_BYTES,
@@ -1726,6 +1727,9 @@ function shouldExcludeTerminalEnvKey(key: string): boolean {
   if (normalizedKey.startsWith("VITE_")) {
     return true;
   }
+  if (normalizedKey === BRAND_ENV_ISOLATED_MARKER) {
+    return true;
+  }
   return TERMINAL_ENV_BLOCKLIST.has(normalizedKey);
 }
 
@@ -1763,7 +1767,11 @@ function createTerminalSpawnEnv(
       );
     }
   }
+  // A shell's startup files can export stock T3 Code's T3CODE_* values. Without the marker, a
+  // Zerobit CLI started in this terminal drops them and reads its thread from the brand name.
+  delete spawnEnv[BRAND_ENV_ISOLATED_MARKER];
   spawnEnv[PortScanner.AGENT_THREAD_ENV] = threadId;
+  spawnEnv[brandEnvName(PortScanner.AGENT_THREAD_ENV)] = threadId;
   if (!spawnEnv.COLORTERM && runtimeEnv?.COLORTERM === undefined) {
     spawnEnv.COLORTERM = "truecolor";
   }
