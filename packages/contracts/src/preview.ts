@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { NonNegativeInt, PositiveInt, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { BROWSER_PROFILE_MAX_COUNT, BrowserProfile, BrowserProfileId } from "./browserProfile.ts";
+import { BRAND_DARK_ONLY, PRODUCT_NAME } from "@t3tools/brand";
 
 export const PREVIEW_URL_MAX_LENGTH = 2_048;
 export const CONFIGURED_LOCAL_SERVER_URLS_MAX_ITEMS = 32;
@@ -113,7 +114,9 @@ export const DEFAULT_PREVIEW_ZOOM_FACTOR: PreviewZoomFactor = 1.0;
 export const PreviewAppearancePreference = Schema.Literals(["system", "light", "dark"]);
 export type PreviewAppearancePreference = typeof PreviewAppearancePreference.Type;
 
-export const DEFAULT_PREVIEW_APPEARANCE: PreviewAppearancePreference = "system";
+export const DEFAULT_PREVIEW_APPEARANCE: PreviewAppearancePreference = BRAND_DARK_ONLY
+  ? "dark"
+  : "system";
 
 const PreviewFileDownload = Schema.Struct({ id: Schema.String, fileName: Schema.String });
 
@@ -339,7 +342,7 @@ export class PreviewStopLocalServerError extends Schema.TaggedError<PreviewStopL
       case "not-found":
         return "This server is no longer running.";
       case "shared-group":
-        return "This server shares a process group with T3 Code, an agent, or a terminal shell, so it can't be stopped on its own.";
+        return `This server shares a process group with ${PRODUCT_NAME}, an agent, or a terminal shell, so it can't be stopped on its own.`;
       case "unsupported":
         return "Stopping servers is not supported on this environment's platform.";
       case "signal-failed":

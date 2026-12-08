@@ -1,5 +1,6 @@
 import * as NodeAssert from "node:assert/strict";
 
+import { PRODUCT_NAME } from "@t3tools/brand";
 import { T3_CODE_DEVICE_TOOL_INSTRUCTIONS } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { describe, it } from "vite-plus/test";
 
@@ -75,7 +76,7 @@ describe("Codex device context", () => {
 
     NodeAssert.ok(tools(true).includes(T3_CODE_DEVICE_TOOL_INSTRUCTIONS));
     NodeAssert.ok(!tools(true).includes("ToolSearch"));
-    NodeAssert.ok(!tools(false).includes("## T3 Code devices"));
+    NodeAssert.ok(!tools(false).includes(`## ${PRODUCT_NAME} devices`));
   });
 });
 

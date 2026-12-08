@@ -1,5 +1,7 @@
+import { CLI_NAME } from "@t3tools/brand";
+import { CLI_INSTALL_SCRIPT_URL, CLI_RELEASES_PAGE_URL } from "@t3tools/shared/cliRelease";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { pathSetupCommand } from "@t3tools/shared/shell";
+import { pathSetupCommand, resolveCommandPath } from "@t3tools/shared/shell";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -53,11 +55,11 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
   const runtime = yield* standaloneRuntime;
   const windows = platform === "win32";
   if (Option.isNone(runtime)) {
-    const script = windows
-      ? "irm https://t3.codes/install.ps1 | iex"
-      : "curl -fsSL https://t3.codes/install.sh | sh";
+    // The fork ships no Windows build; upstream's install.ps1 would install upstream's.
     return yield* new CliInstallError({
-      reason: `Only the standalone t3 can install itself. Use \`${script}\`, or Settings in the desktop app.`,
+      reason: windows
+        ? `Only the standalone ${CLI_NAME} can install itself. The fork publishes no Windows build; see ${CLI_RELEASES_PAGE_URL}.`
+        : `Only the standalone ${CLI_NAME} can install itself. Use \`curl -fsSL ${CLI_INSTALL_SCRIPT_URL} | sh\`, or Settings in the desktop app.`,
     });
   }
   const { executable, versionsDir, runtimeDir } = runtime.value;
@@ -71,7 +73,7 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
   const binDir = path.resolve(
     environment.T3CODE_INSTALL_BIN_DIR?.trim() || path.join(home, ".local", "bin"),
   );
-  const name = windows ? "t3.cmd" : "t3";
+  const name = windows ? `${CLI_NAME}.cmd` : CLI_NAME;
   const link = path.join(binDir, name);
   const failed = (reason: string) => (cause: unknown) => new CliInstallError({ reason, cause });
 
@@ -108,7 +110,7 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
     )
   ) {
     return yield* new CliInstallError({
-      reason: `Another t3 is already at ${link}. Remove it, then run this again.`,
+      reason: `Another ${CLI_NAME} is already at ${link}. Remove it, then run this again.`,
     });
   }
 
@@ -146,28 +148,37 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
   const normalize = (value: string) =>
     windows ? path.resolve(value).toLowerCase() : path.resolve(value);
   const same = (entry: string) => entry !== "" && normalize(entry) === normalize(binDir);
-  const entries = (environment.PATH ?? environment.Path ?? "").split(windows ? ";" : ":");
-  const onPath = entries.some(same);
+  const rawPath = environment.PATH ?? environment.Path ?? "";
+  const entries = rawPath === "" ? [] : rawPath.split(windows ? ";" : ":");
+  let cwd = yield* Effect.catchDefect(HostProcess.WorkingDirectory, () => Effect.undefined);
   // A t3 earlier on PATH runs instead, and an added folder goes last. Runner caches (npx's own
   // .bin) are not installs.
   const firstOther = Effect.gen(function* () {
     for (const entry of entries) {
-      if (same(entry)) return undefined;
-      if (!path.isAbsolute(entry) || detectCliRunner(`${entry}/`) !== null) continue;
-      for (const name of windows ? ["t3.cmd", "t3.exe"] : ["t3"]) {
-        const candidate = path.join(entry, name);
-        if (yield* fs.exists(candidate).pipe(Effect.orElseSucceed(() => false))) return candidate;
+      const absolute = path.isAbsolute(entry);
+      if ((windows || absolute) && same(entry)) return null;
+      const dir = absolute ? entry : windows || !cwd ? undefined : path.resolve(cwd, entry);
+      if (dir === undefined || detectCliRunner(`${dir}/`) !== null) continue;
+      for (const name of windows ? [`${CLI_NAME}.cmd`, `${CLI_NAME}.exe`] : [CLI_NAME]) {
+        const candidate = path.join(dir, name);
+        if (!(yield* resolveCommandPath(candidate, { env: environment }))) continue;
+        if (windows) return candidate;
+        const resolved = yield* fs.realPath(candidate).pipe(Effect.orElseSucceed(() => candidate));
+        if (normalize(resolved) !== normalize(recorded)) return candidate;
+        if (absolute) return null;
+        cwd = undefined; // Ours already won in cwd; later relative entries lose.
       }
     }
     return undefined;
   });
-  const shadowedBy = yield* firstOther;
+  // null: this launcher runs first; a path: another t3 does; undefined: no t3 on PATH.
+  const found = yield* firstOther;
   return {
     link,
-    onPath: onPath && shadowedBy === undefined,
-    shadowedBy,
+    onPath: found === null,
+    shadowedBy: found ?? undefined,
     pathCommand:
-      onPath || shadowedBy !== undefined
+      found !== undefined
         ? undefined
         : windows
           ? // PowerShell; it covers this window only, since changing the saved PATH would flatten
@@ -190,30 +201,32 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
 const reportInstalled = Effect.fn("cli.install.report")(function* (
   installed: Effect.Success<ReturnType<typeof installCli>>,
 ) {
-  yield* Console.log(`Installed t3 ${packageJson.version} at ${installed.link}.`);
+  yield* Console.log(`Installed ${CLI_NAME} ${packageJson.version} at ${installed.link}.`);
   if (installed.shadowedBy !== undefined) {
     return yield* Console.log(
-      `Another t3 at ${installed.shadowedBy} runs first, so run ${installed.link} to use this one.`,
+      `Another ${CLI_NAME} at ${installed.shadowedBy} runs first, so run ${installed.link} to use this one.`,
     );
   }
-  if (installed.onPath) return yield* Console.log("Run `t3` to get started.");
+  if (installed.onPath) return yield* Console.log(`Run \`${CLI_NAME}\` to get started.`);
   if (installed.pathCommand === undefined) {
-    return yield* Console.log(`Add ${installed.binDir} to your PATH, then run \`t3\`.`);
+    return yield* Console.log(`Add ${installed.binDir} to your PATH, then run \`${CLI_NAME}\`.`);
   }
   if ((yield* HostProcess.Platform) === "win32") {
     yield* Console.log(
       `${installed.binDir} is not on your PATH yet. In this PowerShell window, run:`,
     );
     yield* Console.log(`  ${installed.pathCommand}`);
-    return yield* Console.log("Then run `t3`. For new windows, add the folder to your PATH.");
+    return yield* Console.log(
+      `Then run \`${CLI_NAME}\`. For new windows, add the folder to your PATH.`,
+    );
   }
   yield* Console.log(`${installed.binDir} is not on your PATH yet. Add it with:`);
   yield* Console.log(`  ${installed.pathCommand}`);
-  yield* Console.log("Then open a new terminal and run `t3`.");
+  yield* Console.log(`Then open a new terminal and run \`${CLI_NAME}\`.`);
 });
 
 export const installCommand = Command.make("install").pipe(
-  Command.withDescription("Install this version as the `t3` command."),
+  Command.withDescription(`Install this version as the \`${CLI_NAME}\` command.`),
   Command.withHandler(() => installCli().pipe(Effect.flatMap(reportInstalled))),
 );
 
@@ -317,13 +330,13 @@ export const offerCliInstall = Effect.fn("cli.install.offer")(function* <E, R, E
   // Any t3 already installed means no prompt: ours (even when off PATH) or another on PATH.
   // Runners put their own cache's node_modules/.bin on PATH, so skip those.
   const windows = platform === "win32";
-  const names = windows ? ["t3.cmd", "t3.exe"] : ["t3"];
+  const names = windows ? [`${CLI_NAME}.cmd`, `${CLI_NAME}.exe`] : [CLI_NAME];
   const launchers = yield* fs
     .readFileString(path.join(runtimeDir, "launchers"))
     .pipe(Effect.orElseSucceed(() => ""));
   const candidates = [
-    ...launchers.split(/\r?\n/).filter(Boolean),
-    path.join(path.dirname(runtimeDir), "bin", windows ? "t3.cmd" : "t3"),
+    ...launchers.split(/\r?\n/).filter((launcher) => path.isAbsolute(launcher)),
+    path.join(path.dirname(runtimeDir), "bin", windows ? `${CLI_NAME}.cmd` : CLI_NAME),
     ...(environment.PATH ?? environment.Path ?? "")
       .split(windows ? ";" : ":")
       .filter(
@@ -332,7 +345,7 @@ export const offerCliInstall = Effect.fn("cli.install.offer")(function* <E, R, E
       .flatMap((directory) => names.map((name) => path.join(directory, name))),
   ];
   for (const candidate of candidates) {
-    if (yield* fs.exists(candidate).pipe(Effect.orElseSucceed(() => false))) return true;
+    if (yield* resolveCommandPath(candidate, { env: environment })) return true;
   }
 
   const declinedFile = path.join(runtimeDir, "install-prompt-declined");
@@ -346,7 +359,7 @@ export const offerCliInstall = Effect.fn("cli.install.offer")(function* <E, R, E
   const answer = yield* input.confirm.pipe(Effect.timeoutOption(PROMPT_TIMEOUT));
   if (Option.isNone(answer)) {
     yield* saveDecline;
-    yield* Console.log(`\nNo answer, so t3 was not installed. ${installHint}\n`);
+    yield* Console.log(`\nNo answer, so ${CLI_NAME} was not installed. ${installHint}\n`);
     return true;
   }
   if (answer.value === undefined) return false;
@@ -367,7 +380,7 @@ export const offerCliInstall = Effect.fn("cli.install.offer")(function* <E, R, E
 
 export const confirmCliInstall = Prompt.run(
   Prompt.Confirm({
-    message: "Install the t3 command? Then you can run `t3` directly.",
+    message: `Install the ${CLI_NAME} command? Then you can run \`${CLI_NAME}\` directly.`,
     initial: true,
   }),
 ).pipe(Effect.catchTags({ QuitError: () => Effect.void }));

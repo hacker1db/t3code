@@ -1,8 +1,18 @@
 import type { AnyRouter } from "@tanstack/react-router";
+import { msg } from "gt-react";
 import { dismissContextMenu } from "../contextMenuFallback";
+import { m } from "../i18n/messages";
 import { useRightPanelStore } from "../rightPanelStore";
+import {
+  type PaneCandidate,
+  type PaneDirection,
+  type PaneRect,
+  resolveDirectionalPaneTarget,
+} from "../vim/paneNavigation";
+import { announce, cancelAnnouncement } from "./announce";
 
 const AREA_SELECTOR = "[data-workspace-area]";
+const PANE_SELECTOR = "[data-workspace-area], [data-vim-pane]";
 const FOCUS_BOUNDARY_SELECTOR =
   '[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open], [data-slot$="-popup"]:not([data-slot="tooltip-popup"]):not([role="tooltip"])';
 const FOCUSABLE_SELECTOR =
@@ -22,6 +32,91 @@ export interface WorkspaceFocusTarget {
   area: string;
   selector?: string;
   restore?: boolean;
+  /** Names the destination with a brief label once focus lands, as an F6 move does. */
+  cue?: boolean;
+  /** Focus already inside the area stays where it is, such as a terminal another path focused. */
+  keepFocusWithin?: boolean;
+}
+
+/** In-app menu action that opens a collapsed main sidebar, for the palette's Go To. */
+export const REVEAL_SIDEBAR_ACTION = "workspace.revealSidebar";
+
+/** Full-screen pages that stand in for the conversation as a route's main content. */
+const PAGE_AREAS = new Set(["pull-requests", "issues", "plans", "project-boards"]);
+
+const AREA_CUE_LABELS: Record<string, string> = {
+  sidebar: msg("Sidebar"),
+  conversation: msg("Timeline"),
+  composer: msg("Composer"),
+  details: msg("Thread details"),
+  panel: msg("Workspace panel"),
+  terminal: msg("Terminal"),
+  home: msg("Home"),
+  "settings-nav": msg("Settings sections"),
+  settings: msg("Settings"),
+  "pull-requests": msg("Pull requests"),
+  issues: msg("Issues"),
+  plans: msg("Plans"),
+  "project-boards": msg("Project boards"),
+};
+
+/** How long the destination label stays after a keyboard focus move, before it fades. */
+const FOCUS_CUE_VISIBLE_MS = 1000;
+const FOCUS_CUE_FADE_MS = 200;
+const FOCUS_CUE_ANNOUNCEMENT = "workspace-focus-cue";
+
+function areaCueLabel(area: HTMLElement): string | null {
+  const named = area.dataset.workspaceCueLabel;
+  if (named) return named;
+  const known = area.dataset.workspaceArea ? AREA_CUE_LABELS[area.dataset.workspaceArea] : null;
+  return known ? m(known) : area.getAttribute("aria-label");
+}
+
+function composedContains(container: Element, target: Node | null): boolean {
+  for (let current: Node | null = target; current;) {
+    if (current === container) return true;
+    current =
+      current.parentNode instanceof ShadowRoot ? current.parentNode.host : current.parentNode;
+  }
+  return false;
+}
+
+function toPaneRect(rect: DOMRect): PaneRect {
+  return {
+    left: rect.left,
+    top: rect.top,
+    right: rect.right,
+    bottom: rect.bottom,
+    width: rect.width,
+    height: rect.height,
+  };
+}
+
+function measurePaneRect(pane: HTMLElement): PaneRect {
+  if (pane.dataset.workspaceArea === "composer") {
+    const stack = pane.querySelector<HTMLElement>('[data-chat-composer-stack="true"]');
+    if (stack && isWorkspaceElementVisible(stack)) return toPaneRect(stack.getBoundingClientRect());
+  }
+  return toPaneRect(pane.getBoundingClientRect());
+}
+
+function paneCandidatesFor(panes: ReadonlyArray<HTMLElement>): PaneCandidate<HTMLElement>[] {
+  const measured = panes.map((pane) => ({ id: pane, rect: measurePaneRect(pane) }));
+  const composers = measured.filter(({ id }) => id.dataset.workspaceArea === "composer");
+  return measured.map(({ id, rect }) => {
+    if (id.dataset.workspaceArea !== "conversation") return { id, rect };
+    // The composer overlays the bottom of the conversation area; clip conversation above it
+    // so vertical geometry reflects their visible stacking order.
+    let bottom = rect.bottom;
+    for (const { rect: composer } of composers) {
+      const horizontalOverlap =
+        Math.min(rect.right, composer.right) - Math.max(rect.left, composer.left);
+      if (horizontalOverlap > 0 && composer.top > rect.top + 20 && composer.top < bottom) {
+        bottom = composer.top;
+      }
+    }
+    return { id, rect: { ...rect, bottom, height: Math.max(0, bottom - rect.top) } };
+  });
 }
 
 function workspaceArea(element: Element): HTMLElement | null {
@@ -101,12 +196,30 @@ export function createWorkspaceFocusController(doc: Document) {
   let lastArea: string | undefined;
   // An area that took focus itself from the keyboard, or the non-tabbable default (the
   // conversation's scroller) standing in for it. Chromium's :focus-visible also matches a
-  // clicked area after any later key press, so the ring and window return read this mark.
+  // clicked area after any later key press, so keyboard scrolling and window return read
+  // this mark. It draws nothing; a keyboard move names its destination with a brief cue.
   let keyboardArea: HTMLElement | undefined;
+  let vimFocusedPane: HTMLElement | undefined;
+  let vimFocusedRing: HTMLElement | undefined;
   let previousTarget: EventTarget | null = null;
   const unmarkKeyboardArea = () => {
     keyboardArea?.removeAttribute("data-workspace-keyboard-focus");
     keyboardArea = undefined;
+  };
+  const clearVimPaneFocus = () => {
+    vimFocusedRing?.removeAttribute("data-vim-pane-focused");
+    vimFocusedRing = undefined;
+    vimFocusedPane = undefined;
+  };
+  const markVimPaneFocus = (pane: HTMLElement) => {
+    clearVimPaneFocus();
+    const ringTarget =
+      pane.dataset.workspaceArea === "composer"
+        ? (pane.querySelector<HTMLElement>('[data-chat-composer-stack="true"]') ?? pane)
+        : pane;
+    ringTarget.setAttribute("data-vim-pane-focused", "true");
+    vimFocusedPane = pane;
+    vimFocusedRing = ringTarget;
   };
   const standsInFor = (element: HTMLElement, area: HTMLElement) =>
     element === area ||
@@ -116,8 +229,58 @@ export function createWorkspaceFocusController(doc: Document) {
     keyboardArea = target;
     target.setAttribute("data-workspace-keyboard-focus", "");
   };
+  // A short label near the destination of a keyboard focus move, in place of a lasting ring.
+  let cue: { element: HTMLElement; area: HTMLElement; timers: number[] } | undefined;
+  const clearCue = () => {
+    if (!cue) return;
+    for (const timer of cue.timers) clearTimeout(timer);
+    cue.element.remove();
+    cue = undefined;
+  };
+  const dismissCue = () => {
+    if (cue) cancelAnnouncement(FOCUS_CUE_ANNOUNCEMENT);
+    clearCue();
+  };
+  const showCue = (area: HTMLElement) => {
+    clearCue();
+    const label = areaCueLabel(area);
+    const view = doc.defaultView;
+    if (!label || !view) return;
+    const element = doc.createElement("div");
+    element.className = "workspace-focus-cue";
+    element.dataset.workspaceFocusCue = area.dataset.workspaceArea;
+    // The live announcement speaks the label, so the visual copy stays out of the tree.
+    element.setAttribute("aria-hidden", "true");
+    element.textContent = label;
+    doc.body.append(element);
+    const rect = area.getBoundingClientRect();
+    const margin = 8;
+    const left = rect.left + rect.width / 2 - element.offsetWidth / 2;
+    const top = rect.top + Math.min(12, Math.max(0, rect.height - element.offsetHeight) / 2);
+    element.style.left = `${Math.max(margin, Math.min(left, view.innerWidth - element.offsetWidth - margin))}px`;
+    element.style.top = `${Math.max(margin, Math.min(top, view.innerHeight - element.offsetHeight - margin))}px`;
+    const current: NonNullable<typeof cue> = { element, area, timers: [] };
+    current.timers.push(
+      view.setTimeout(() => {
+        element.dataset.ending = "";
+        current.timers.push(view.setTimeout(clearCue, FOCUS_CUE_FADE_MS));
+      }, FOCUS_CUE_VISIBLE_MS),
+    );
+    cue = current;
+    announce(label, FOCUS_CUE_ANNOUNCEMENT);
+  };
   const remember = (event: FocusEvent) => {
     if (event.target !== keyboardArea) unmarkKeyboardArea();
+    if (
+      vimFocusedPane &&
+      event.target instanceof Node &&
+      !composedContains(vimFocusedPane, event.target)
+    ) {
+      clearVimPaneFocus();
+    }
+    // Focus leaving the named area makes its label stale.
+    if (cue && event.target instanceof Element && workspaceArea(event.target) !== cue.area)
+      clearCue();
     // Window activation refocuses the same element; only focus arriving from elsewhere counts.
     const arrived = event.target !== previousTarget;
     previousTarget = event.target;
@@ -208,7 +371,18 @@ export function createWorkspaceFocusController(doc: Document) {
     }
     return false;
   };
-  const focus = (name: string, restore = true, selector?: string) => {
+  /** Focuses the named area and returns it, or null while it cannot take focus yet. */
+  const focusNamed = (
+    name: string,
+    restore = true,
+    selector?: string,
+    keepFocusWithin = false,
+  ): HTMLElement | null => {
+    // Another focus path (the terminal's) may already have reached an area of this name.
+    const active = doc.activeElement;
+    const activeArea = active ? workspaceArea(active) : null;
+    if (keepFocusWithin && activeArea?.dataset.workspaceArea === name && active !== activeArea)
+      return activeArea;
     const areas = Array.from(doc.querySelectorAll<HTMLElement>(AREA_SELECTOR)).filter(
       isWorkspaceElementVisible,
     );
@@ -217,25 +391,27 @@ export function createWorkspaceFocusController(doc: Document) {
         ? (areas.find((element) => element.dataset.workspaceArea === "composer") ??
           areas.find(
             (element) =>
-              element.dataset.workspaceArea === "pull-requests" || element.matches("main"),
+              PAGE_AREAS.has(element.dataset.workspaceArea ?? "") || element.matches("main"),
           ) ??
           areas.find((element) => element.dataset.workspaceArea === "conversation") ??
           areas.find((element) => element.dataset.workspaceArea === "panel"))
         : areas.find((element) => element.dataset.workspaceArea === name);
-    if (!area) return false;
+    if (!area) return null;
     const surface = area.querySelector("[data-right-panel-surface-content]");
     // A lazy surface's Suspense fallback is empty. Wait for its content instead
     // of claiming focus on the tab strip before the useful controls mount.
-    if (surface && !surface.hasChildNodes()) return false;
-    if (!selector && surface?.contains(doc.activeElement)) return true;
+    if (surface && !surface.hasChildNodes()) return null;
+    if (!selector && surface?.contains(doc.activeElement)) return area;
     if (selector) {
       const target = area.querySelector<HTMLElement>(selector);
-      if (!target || !isWorkspaceElementVisible(target)) return false;
+      if (!target || !isWorkspaceElementVisible(target)) return null;
       target.focus({ preventScroll: true });
-      return doc.activeElement === target;
+      return doc.activeElement === target ? area : null;
     }
-    return focusArea(area, restore);
+    return focusArea(area, restore) ? area : null;
   };
+  const focus = (name: string, restore = true, selector?: string) =>
+    focusNamed(name, restore, selector) !== null;
   const move = (direction: 1 | -1, fromArea?: string, closingPalette = false) => {
     // HTML context menus close on blur, unlike modal dialogs and Base UI popups.
     dismissContextMenu(false);
@@ -270,7 +446,12 @@ export function createWorkspaceFocusController(doc: Document) {
     if (areas.length === 0) return false;
     const activeArea = doc.activeElement?.closest<HTMLElement>(AREA_SELECTOR);
     const currentId = fromArea ?? activeArea?.dataset.workspaceArea ?? lastArea;
-    const current = areas.findIndex((area) => area.dataset.workspaceArea === currentId);
+    // A side chat nests areas with the main chat's names, so prefer the focused element.
+    const activeIndex = fromArea || !activeArea ? -1 : areas.indexOf(activeArea);
+    const current =
+      activeIndex === -1
+        ? areas.findIndex((area) => area.dataset.workspaceArea === currentId)
+        : activeIndex;
     const index =
       current === -1
         ? direction === 1
@@ -278,7 +459,99 @@ export function createWorkspaceFocusController(doc: Document) {
           : areas.length - 1
         : (current + direction + areas.length) % areas.length;
     const area = areas[index]!;
-    return focusArea(area, true, false);
+    if (!focusArea(area, true, false)) return false;
+    showCue(area);
+    return true;
+  };
+
+  const focusDirectionalPane = (pane: HTMLElement): boolean => {
+    const usable = (element: HTMLElement) =>
+      isWorkspaceElementVisible(element) && !element.matches(":disabled");
+    const isFileViewerPane =
+      pane.dataset.vimPane === "file-viewer" ||
+      (pane.dataset.workspaceArea === "panel" &&
+        pane.querySelector("[data-vim-viewer]") !== null &&
+        Array.from(
+          pane.querySelectorAll<HTMLElement>(
+            "[data-file-content-focus], .file-preview-virtualizer, diffs-container",
+          ),
+        ).some(isWorkspaceElementVisible));
+    if (isFileViewerPane) {
+      // Land in VIEW mode rather than jumping into contentEditable via data-file-content-focus.
+      pane.focus({ preventScroll: true });
+      return doc.activeElement === pane || composedContains(pane, doc.activeElement);
+    }
+    if (pane.dataset.vimPane === "file-explorer") {
+      const targets = [
+        pane.querySelector<HTMLElement>('[role="treeitem"][aria-selected="true"]'),
+        pane.querySelector<HTMLElement>('[role="treeitem"]'),
+        pane.querySelector<HTMLElement>('[role="tree"]'),
+        Array.from(pane.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).find(
+          (element) => element.tabIndex >= 0 && usable(element),
+        ),
+        pane,
+      ];
+      for (const target of targets) {
+        if (!target || !usable(target)) continue;
+        target.focus({ preventScroll: true });
+        if (doc.activeElement === target || composedContains(pane, doc.activeElement)) return true;
+      }
+      return false;
+    }
+    return focusArea(pane, true, false);
+  };
+
+  const moveDirection = (direction: PaneDirection, fromArea?: string): boolean => {
+    dismissContextMenu(false);
+    const activePopup = doc.activeElement?.closest<HTMLElement>('[role="menu"], [role="listbox"]');
+    const appModal = Array.from(doc.querySelectorAll<HTMLElement>("[data-app-modal]")).find(
+      isWorkspaceElementVisible,
+    );
+    const activeSheet = doc.activeElement?.closest<HTMLElement>('[data-slot="sheet-popup"]');
+    const boundaries = Array.from(
+      doc.querySelectorAll<HTMLElement>(FOCUS_BOUNDARY_SELECTOR),
+    ).filter((boundary) => boundary !== appModal && boundary !== activeSheet);
+    if (activePopup && !activePopup.closest(AREA_SELECTOR)) boundaries.push(activePopup);
+    if (
+      boundaries.some(
+        (boundary) =>
+          (boundary.matches('[aria-modal="true"]') || boundary.contains(doc.activeElement)) &&
+          isWorkspaceElementVisible(boundary),
+      )
+    )
+      return false;
+
+    const scopeRoot = activeSheet ?? appModal ?? doc;
+    const visiblePanes = Array.from(scopeRoot.querySelectorAll<HTMLElement>(PANE_SELECTOR)).filter(
+      isWorkspaceElementVisible,
+    );
+    // Prefer leaf panes (e.g. file-viewer + file-explorer, or side chat conversation + composer)
+    // over a wrapper panel that contains them.
+    const leafPanes = visiblePanes.filter(
+      (pane) => !visiblePanes.some((other) => other !== pane && pane.contains(other)),
+    );
+    if (leafPanes.length === 0) return false;
+
+    let currentPane: HTMLElement | null = null;
+    if (fromArea) {
+      currentPane =
+        leafPanes.find(
+          (pane) => pane.dataset.workspaceArea === fromArea || pane.dataset.vimPane === fromArea,
+        ) ?? null;
+    } else if (doc.activeElement) {
+      currentPane = leafPanes.find((pane) => composedContains(pane, doc.activeElement)) ?? null;
+    }
+    if (!currentPane && lastArea) {
+      currentPane = leafPanes.find((pane) => pane.dataset.workspaceArea === lastArea) ?? null;
+    }
+
+    const candidates = paneCandidatesFor(leafPanes);
+    const target = resolveDirectionalPaneTarget(candidates, currentPane, direction);
+    if (!target) return false;
+    if (!focusDirectionalPane(target)) return false;
+    markVimPaneFocus(target);
+    showCue(target);
+    return true;
   };
 
   // Focus that drops to the body because its element was hidden, made inert, disabled, or removed
@@ -293,6 +566,8 @@ export function createWorkspaceFocusController(doc: Document) {
       if (
         doc.activeElement !== doc.body ||
         !doc.hasFocus() ||
+        // Scrolling swaps these out; focusing elsewhere would pull a screen reader's cursor along.
+        lost.closest("[inert][data-workspace-scroll-swap]") ||
         (isWorkspaceElementVisible(lost) && !lost.matches(":disabled"))
       )
         return;
@@ -327,7 +602,12 @@ export function createWorkspaceFocusController(doc: Document) {
   const schedule = () => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
-      if (pending && focus(pending.area, pending.restore, pending.selector)) cancelRequest();
+      if (!pending) return;
+      const target = pending;
+      const area = focusNamed(target.area, target.restore, target.selector, target.keepFocusWithin);
+      if (!area) return;
+      cancelRequest();
+      if (target.cue) showCue(area);
     });
   };
   const request = (target: WorkspaceFocusTarget) => {
@@ -349,27 +629,42 @@ export function createWorkspaceFocusController(doc: Document) {
   const onUserInput = () => {
     if (cancelOnInput) cancelRequest();
   };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape") dismissCue();
+    onUserInput();
+  };
   const onPointerDown = () => {
     unmarkKeyboardArea();
+    clearVimPaneFocus();
+    dismissCue();
     onUserInput();
   };
   doc.addEventListener("pointerdown", onPointerDown, true);
-  doc.addEventListener("keydown", onUserInput, true);
+  doc.addEventListener("keydown", onKeyDown, true);
 
   return {
     move: (direction: 1 | -1, fromArea?: string, closingPalette = false) => {
       cancelRequest();
+      clearVimPaneFocus();
       return move(direction, fromArea, closingPalette);
+    },
+    moveDirection: (direction: PaneDirection, fromArea?: string) => {
+      cancelRequest();
+      return moveDirection(direction, fromArea);
     },
     focus,
     request,
+    /** Whether a request for this area is still waiting for it to mount. */
+    isRequested: (area: string) => pending?.area === area,
     dispose: () => {
       cancelRequest();
       unmarkKeyboardArea();
+      clearVimPaneFocus();
+      clearCue();
       doc.removeEventListener("focusin", remember);
       doc.removeEventListener("focusout", recover);
       doc.removeEventListener("pointerdown", onPointerDown, true);
-      doc.removeEventListener("keydown", onUserInput, true);
+      doc.removeEventListener("keydown", onKeyDown, true);
     },
   };
 }
@@ -396,7 +691,12 @@ export function startWorkspaceFocus(router: AnyRouter): () => void {
     }
   });
   const stopRoute = router.subscribe("onResolved", ({ fromLocation, toLocation }) => {
-    if (toLocation.pathname === "/pull-requests" && fromLocation?.pathname !== "/pull-requests")
+    if (
+      toLocation.pathname === "/pull-requests" &&
+      fromLocation?.pathname !== "/pull-requests" &&
+      // A Go To request for the page already waits for it, and names it when it lands.
+      !active.isRequested("pull-requests")
+    )
       requestWorkspaceFocus({ area: "pull-requests" });
   });
   return () => {
@@ -412,6 +712,11 @@ export function moveWorkspaceFocus(direction: 1 | -1, fromArea?: string): boolea
   return controller?.move(direction, fromArea) ?? false;
 }
 
+/** Moves focus directionally to the adjacent visible pane using on-screen geometry. */
+export function moveWorkspaceFocusDirection(direction: PaneDirection, fromArea?: string): boolean {
+  return controller?.moveDirection(direction, fromArea) ?? false;
+}
+
 /** Explicit user actions request focus after React has committed the destination. */
 export function requestWorkspaceFocus(target: WorkspaceFocusTarget) {
   focusRequestVersion++;
@@ -424,16 +729,24 @@ export function requestWorkspaceContentFocus() {
   requestWorkspaceFocus({ area: "content" });
 }
 
-let pendingPaletteDirection: 1 | -1 | undefined;
-export function queueWorkspaceFocusFromPalette(direction: 1 | -1) {
-  pendingPaletteDirection = direction;
+/**
+ * Where focus goes once the palette closes: an F6 move, a named destination, or a focus path of
+ * its own (the terminal's). It replaces the palette's return to the control that opened it.
+ */
+export type PaletteFocusDestination = 1 | -1 | WorkspaceFocusTarget | (() => void);
+
+let pendingPaletteDestination: PaletteFocusDestination | undefined;
+export function queueWorkspaceFocusFromPalette(destination: PaletteFocusDestination) {
+  pendingPaletteDestination = destination;
 }
 
 /** Runs at the palette's normal focus restoration milestone, after its focus trap closes. */
 export function restoreWorkspaceFocusFromPalette(): boolean {
-  if (pendingPaletteDirection === undefined) return false;
-  const direction = pendingPaletteDirection;
-  pendingPaletteDirection = undefined;
-  window.requestAnimationFrame(() => controller?.move(direction, undefined, true));
+  if (pendingPaletteDestination === undefined) return false;
+  const destination = pendingPaletteDestination;
+  pendingPaletteDestination = undefined;
+  if (typeof destination === "function") destination();
+  else if (typeof destination === "object") requestWorkspaceFocus(destination);
+  else window.requestAnimationFrame(() => controller?.move(destination, undefined, true));
   return true;
 }

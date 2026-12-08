@@ -7,11 +7,9 @@ import {
   type ProviderInstanceId,
 } from "@t3tools/contracts";
 import { codexCallbackUrl } from "@t3tools/shared/codexAuthHandoff";
-import { hashTelemetryId } from "@t3tools/shared/telemetryId";
 import * as Clock from "effect/Clock";
 import * as Cause from "effect/Cause";
 import * as AnalyticsService from "../telemetry/AnalyticsService.ts";
-import { openAiUserId } from "../telemetry/Identify.ts";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Signature from "effect/crypto/Signature";
@@ -34,6 +32,7 @@ import { withChatGptSessionLock } from "./CodexChatGptSessionLock.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import { PRODUCT_NAME } from "@t3tools/brand";
 
 const isSetupError = Schema.is(ProviderSetupError);
 const RESOURCE = "https://api.openai.com/v1";
@@ -286,18 +285,6 @@ export const makeCodexChatGptAuth = Effect.fn("makeCodexChatGptAuth")(function* 
         saved.sessions.find((session) => session.clientId === saved.activeClientId),
       ),
     ),
-    // The OpenAI account is the person, so it marks who owns this install.
-    Effect.tap((credentials) => {
-      const userId = Option.flatMap(credentials, (saved) =>
-        Option.flatMap(Option.fromUndefinedOr(saved.idToken), openAiUserId),
-      );
-      return Option.isSome(userId) && Option.isSome(analytics)
-        ? analytics.value.recordOwners(
-            [{ source: "openai", ownerId: hashTelemetryId(userId.value) }],
-            "server",
-          )
-        : Effect.void;
-    }),
   );
   const writeSessions = (saved: typeof Sessions.Type) =>
     encodeSessions(saved).pipe(
@@ -613,7 +600,7 @@ export const makeCodexChatGptAuth = Effect.fn("makeCodexChatGptAuth")(function* 
               ? { prompt: "consent" }
               : {}),
           }
-        : { agent_name_hint: "T3 Code" }),
+        : { agent_name_hint: PRODUCT_NAME }),
       ext_agent_host_id: hostId,
       response_type: "code",
       redirect_uri: redirectUri,

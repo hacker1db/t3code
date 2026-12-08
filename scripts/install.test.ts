@@ -26,11 +26,11 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer home
     const home = NodePath.join(root, homeName);
     const version = "1.2.3";
     const target = NodePath.join(home, "runtime/versions", version);
-    const launcher = NodePath.join(root, "bin/t3");
+    const launcher = NodePath.join(root, "bin/zerobit");
     try {
       await NodeFSP.mkdir(target, { recursive: true });
       await NodeFSP.writeFile(NodePath.join(target, ".install-complete"), `${version}\n`);
-      await NodeFSP.writeFile(NodePath.join(target, "t3"), "#!/bin/sh\necho 't3 v1.2.3'\n", {
+      await NodeFSP.writeFile(NodePath.join(target, "t3"), "#!/bin/sh\necho 'zerobit v1.2.3'\n", {
         mode: 0o755,
       });
       const install = () =>
@@ -39,10 +39,10 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer home
           env: {
             ...process.env,
             HOME: root,
-            T3CODE_HOME: homeName,
-            T3CODE_VERSION: version,
-            T3CODE_INSTALL_BIN_DIR: NodePath.dirname(launcher),
-            T3CODE_RELEASE_BASE_URL: "http://127.0.0.1:1",
+            ZEROBIT_HOME: homeName,
+            ZEROBIT_VERSION: version,
+            ZEROBIT_INSTALL_BIN_DIR: NodePath.dirname(launcher),
+            ZEROBIT_RELEASE_BASE_URL: "http://127.0.0.1:1",
           },
           encoding: "utf8",
         });
@@ -51,7 +51,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer home
       expect(first.status, first.stdout + first.stderr).toBe(0);
       const { status, stdout, stderr } = install();
       expect(status, stdout + stderr).toBe(0);
-      expect(stderr).toContain(`Installed T3 Code ${version}`);
+      expect(stderr).toContain(`Installed Zerobit Code ${version}`);
       expect(await NodeFSP.readFile(launcher, "utf8")).toBe(
         launcherScript(NodePath.join(target, "t3")),
       );
@@ -60,7 +60,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer home
           cwd: NodeOS.tmpdir(),
           encoding: "utf8",
         }).trim(),
-      ).toBe("t3 v1.2.3");
+      ).toBe("zerobit v1.2.3");
     } finally {
       await NodeFSP.rm(temporaryRoot, { recursive: true, force: true });
     }
@@ -72,18 +72,17 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
   it.each([
     // regression: #32897
     ["stable", "1.2.3", 1],
-    ["preview", "1.2.4-preview.20261019.50", 0],
-  ])("finds %s %s behind nightlies and %i HTTP 504s", async (channel, version, failures) => {
+  ])("finds %s %s behind nightlies and %i HTTP 504s", async (_channel, version, failures) => {
     const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-install-index-"));
     const target = NodePath.join(root, "home/runtime/versions", version);
     const server = NodeHttp.createServer((request, response) => {
       if (failures-- > 0) return response.writeHead(504).end();
       const url = new URL(request.url ?? "/", "http://fixture");
       const body =
-        url.pathname === "/pingdotgg/t3code/releases/latest" &&
+        url.pathname === "/hacker1db/t3code/releases/latest" &&
         request.headers.accept === "application/json"
           ? { tag_name: "v1.2.3" }
-          : url.pathname === "/repos/pingdotgg/t3code/releases"
+          : url.pathname === "/repos/hacker1db/t3code/releases"
             ? { "1": nightlies, "2": [{ tag_name: `v${version}` }, { tag_name: "v1.2.3" }] }[
                 url.searchParams.get("page") ?? ""
               ]
@@ -111,12 +110,11 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
           const child = NodeChildProcess.spawn("sh", [installer], {
             env: {
               ...process.env,
-              T3CODE_VERSION: "",
-              T3CODE_CHANNEL: channel,
-              T3CODE_HOME: NodePath.join(root, "home"),
-              T3CODE_INSTALL_BIN_DIR: NodePath.join(root, "bin"),
+              ZEROBIT_VERSION: "",
+              ZEROBIT_HOME: NodePath.join(root, "home"),
+              ZEROBIT_INSTALL_BIN_DIR: NodePath.join(root, "bin"),
               // A wrong version must fail here instead of downloading a real release.
-              T3CODE_RELEASE_BASE_URL: origin,
+              ZEROBIT_RELEASE_BASE_URL: origin,
             },
             stdio: ["ignore", "pipe", "pipe"],
           });
@@ -128,7 +126,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
         },
       );
       expect(code, output).toBe(0);
-      expect(output).toContain(`Installed T3 Code ${version}`);
+      expect(output).toContain(`Installed Zerobit Code ${version}`);
     } finally {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -162,11 +160,10 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
               {
                 env: {
                   ...process.env,
-                  T3CODE_CHANNEL: "",
-                  T3CODE_VERSION: "1.2.3",
-                  T3CODE_HOME: NodePath.join(root, "home"),
-                  T3CODE_INSTALL_BIN_DIR: NodePath.join(root, "bin"),
-                  T3CODE_RELEASE_BASE_URL: `http://127.0.0.1:${address.port}`,
+                  ZEROBIT_VERSION: "1.2.3",
+                  ZEROBIT_HOME: NodePath.join(root, "home"),
+                  ZEROBIT_INSTALL_BIN_DIR: NodePath.join(root, "bin"),
+                  ZEROBIT_RELEASE_BASE_URL: `http://127.0.0.1:${address.port}`,
                 },
                 stdio: ["ignore", "pipe", "pipe"],
               },
@@ -179,7 +176,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
           },
         );
         expect(code, output).not.toBe(0);
-        expect(output).toMatch(new RegExp(`t3 install: .*${archive.replaceAll(".", "\\.")}`));
+        expect(output).toMatch(new RegExp(`zerobit install: .*${archive.replaceAll(".", "\\.")}`));
       } finally {
         server.closeAllConnections();
         await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -210,7 +207,11 @@ async function installOver(input: {
     ...(input.cwd === undefined ? {} : { cwd: input.cwd }),
     env: {
       ...process.env,
-      T3CODE_CHANNEL: "",
+      ZEROBIT_VERSION: "1.2.3",
+      ZEROBIT_HOME: input.home,
+      ZEROBIT_INSTALL_BIN_DIR: input.binDir,
+      ZEROBIT_RELEASE_BASE_URL: "http://127.0.0.1:9",
+      // install.ps1 is upstream's and still reads the T3CODE_* names.
       T3CODE_VERSION: "1.2.3",
       T3CODE_HOME: input.home,
       T3CODE_INSTALL_BIN_DIR: input.binDir,
@@ -227,13 +228,13 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh t3 
     try {
       const home = NodePath.join(root, "home");
       const binDir = NodePath.join(root, "bin");
-      const link = NodePath.join(binDir, "t3");
+      const link = NodePath.join(binDir, "zerobit");
       await NodeFSP.mkdir(binDir, { recursive: true });
 
       await NodeFSP.writeFile(link, "#!/bin/sh\necho mine\n");
       const foreign = await installOver({ script: "install.sh", home, binDir });
       expect(foreign.code).not.toBe(0);
-      expect(foreign.output).toContain(`another t3 is already at ${link}`);
+      expect(foreign.output).toContain(`another zerobit is already at ${link}`);
       expect(await NodeFSP.readFile(link, "utf8")).toBe("#!/bin/sh\necho mine\n");
       // Not even from inside the versions folder, where `.` would resolve into it.
       const fromVersions = await installOver({
@@ -299,7 +300,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh t3 
         env: { HOME: root, PATH: `${binDir}/:/usr/bin:/bin` },
       });
       expect(slashed.code, slashed.output).toBe(0);
-      expect(slashed.output).toContain("Run t3 to use T3 Code here");
+      expect(slashed.output).toContain("Run zerobit (or zb) to use Zerobit Code here");
 
       // A relative folder is made absolute, so the PATH command never follows the working directory.
       const relative = await installOver({
@@ -320,7 +321,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh t3 
       expect(await NodeFSP.readFile(link, "utf8")).toBe(edited);
 
       await NodeFSP.rm(link);
-      await NodeFSP.symlink(NodePath.join(home, "bin/t3"), link);
+      await NodeFSP.symlink(NodePath.join(home, "bin/zerobit"), link);
       const overDesktop = await installOver({
         script: "install.sh",
         home: `${home}//`,
@@ -469,7 +470,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chec
           await NodeFSP.mkdir(NodePath.join(root, stem));
           await NodeFSP.writeFile(
             NodePath.join(root, stem, "t3"),
-            "#!/bin/sh\necho 't3 v1.2.3'\n",
+            "#!/bin/sh\necho 'zerobit v1.2.3'\n",
             { mode: 0o755 },
           );
           const archivePath = NodePath.join(root, archiveName);
@@ -495,10 +496,10 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chec
                   env: {
                     ...process.env,
                     PATH: tools,
-                    T3CODE_VERSION: version,
-                    T3CODE_HOME: home,
-                    T3CODE_INSTALL_BIN_DIR: NodePath.join(root, "bin"),
-                    T3CODE_RELEASE_BASE_URL: `http://127.0.0.1:${address.port}`,
+                    ZEROBIT_VERSION: version,
+                    ZEROBIT_HOME: home,
+                    ZEROBIT_INSTALL_BIN_DIR: NodePath.join(root, "bin"),
+                    ZEROBIT_RELEASE_BASE_URL: `http://127.0.0.1:${address.port}`,
                   },
                   stdio: ["ignore", "pipe", "pipe"],
                 },
@@ -517,14 +518,14 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chec
               await NodeFSP.readFile(NodePath.join(versions, version, ".install-complete"), "utf8"),
             ).toBe("1.2.3\n");
             expect(
-              NodeChildProcess.execFileSync(NodePath.join(root, "bin/t3"), ["--version"], {
+              NodeChildProcess.execFileSync(NodePath.join(root, "bin/zerobit"), ["--version"], {
                 encoding: "utf8",
               }).trim(),
-            ).toBe("t3 v1.2.3");
+            ).toBe("zerobit v1.2.3");
           } else {
             expect(code).not.toBe(0);
             expect(output).toContain("checksum mismatch");
-            expect(output).not.toContain("Installed T3 Code");
+            expect(output).not.toContain("Installed Zerobit Code");
             expect(await NodeFSP.readdir(versions)).toEqual([]);
           }
         } finally {
@@ -536,3 +537,204 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chec
     },
   );
 });
+
+// regression: #38234
+describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("concurrent installers", () => {
+  it("publishes one runtime without nesting the other install's staging directory", async () => {
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-install-concurrent-"));
+    const version = "1.2.3";
+    const stem = `t3-${version}-linux-${HostProcess.Architecture.defaultValue()}`;
+    const archiveName = `${stem}.tar.gz`;
+    const target = NodePath.join(root, "home/runtime/versions", version);
+    const waiting = new Map<string, NodeHttp.ServerResponse>();
+    const server = NodeHttp.createServer();
+    try {
+      const tools = NodePath.join(root, "tools");
+      await NodeFSP.mkdir(tools);
+      await NodeFSP.mkdir(NodePath.join(root, stem));
+      await NodeFSP.writeFile(
+        NodePath.join(root, stem, "t3"),
+        "#!/bin/sh\necho 'zerobit v1.2.3'\n",
+        {
+          mode: 0o755,
+        },
+      );
+      const archivePath = NodePath.join(root, archiveName);
+      NodeChildProcess.execFileSync("tar", ["-czf", archivePath, "-C", root, stem]);
+      const archive = await NodeFSP.readFile(archivePath);
+      const digest = NodeCrypto.createHash("sha256").update(archive).digest("hex");
+      server.on("request", (request, response) => {
+        if (request.url?.startsWith("/ready/")) {
+          waiting.set(request.url.slice(7), response);
+          if (waiting.size === 2) waiting.get("first")!.end("go");
+        } else if (request.url === "/published") {
+          waiting.get("second")!.end("go");
+          response.end("ok");
+        } else {
+          response.end(
+            request.url?.endsWith("/SHA256SUMS") ? `${digest}  ${archiveName}\n` : archive,
+          );
+        }
+      });
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("Expected a TCP listener");
+      const origin = `http://127.0.0.1:${address.port}`;
+      const realMv = NodeChildProcess.execFileSync("sh", ["-c", "command -v mv"], {
+        encoding: "utf8",
+      }).trim();
+      // Hold publication until both installers have removed the destination, then let them rename in order.
+      const wrapper = NodePath.join(tools, "mv.mjs");
+      await NodeFSP.writeFile(
+        wrapper,
+        `
+import { execFileSync } from 'node:child_process';
+await fetch(process.env.T3_TEST_ORIGIN + '/ready/' + process.env.T3_TEST_INSTALLER);
+execFileSync(${JSON.stringify(realMv)}, process.argv.slice(2));
+if (process.env.T3_TEST_INSTALLER === 'first') await fetch(process.env.T3_TEST_ORIGIN + '/published');
+`,
+      );
+      await NodeFSP.writeFile(
+        NodePath.join(tools, "mv"),
+        `#!/bin/sh\nexec '${process.execPath}' '${wrapper}' "$@"\n`,
+        { mode: 0o755 },
+      );
+      const install = (id: string) =>
+        new Promise<{ code: number | null; output: string }>((resolve, reject) => {
+          const child = NodeChildProcess.spawn(
+            "sh",
+            [NodePath.join(import.meta.dirname, "install.sh")],
+            {
+              env: {
+                ...process.env,
+                PATH: `${tools}:${process.env.PATH}`,
+                ZEROBIT_VERSION: version,
+                ZEROBIT_HOME: NodePath.join(root, "home"),
+                ZEROBIT_INSTALL_BIN_DIR: NodePath.join(root, "bin", id),
+                ZEROBIT_RELEASE_BASE_URL: origin,
+                T3_TEST_ORIGIN: origin,
+                T3_TEST_INSTALLER: id,
+              },
+              stdio: ["ignore", "pipe", "pipe"],
+            },
+          );
+          let output = "";
+          child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
+          child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
+          child.on("error", reject);
+          child.on("close", (code) => resolve({ code, output }));
+        });
+      const results = await Promise.all([install("first"), install("second")]);
+      for (const result of results) expect(result.code, result.output).toBe(0);
+      expect(
+        (await NodeFSP.readdir(target)).filter((name) => name.startsWith(".staging-")),
+        "concurrent installs must not leave a nested runtime",
+      ).toEqual([]);
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await NodeFSP.rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
+  "install.sh nightly channel",
+  () => {
+    it("installs Zerobit Code Nightly beside stable, under its own home and commands", async () => {
+      const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-install-nightly-"));
+      const nightly = "0.2.0-nightly.20261202.3";
+      const server = NodeHttp.createServer((request, response) => {
+        const url = new URL(request.url ?? "/", "http://fixture");
+        // Newest first, as the releases API lists them: a stable release ahead of the nightlies.
+        const body =
+          url.pathname === "/repos/hacker1db/t3code/releases" &&
+          url.searchParams.get("page") === "1"
+            ? [
+                { tag_name: "v0.1.0" },
+                { tag_name: `v${nightly}` },
+                { tag_name: "v0.2.0-nightly.20261202.2" },
+              ]
+            : [];
+        response.end(JSON.stringify(body, null, 2));
+      });
+      try {
+        const xdg = NodePath.join(root, "data");
+        const binDir = NodePath.join(root, "bin");
+        // Already-unpacked runtimes isolate the channel logic from archive downloads.
+        for (const [home, version] of [
+          [NodePath.join(xdg, "zerobit-code-nightly"), nightly],
+          [NodePath.join(xdg, "zerobit-code"), "0.1.0"],
+        ] as const) {
+          const target = NodePath.join(home, "runtime/versions", version);
+          await NodeFSP.mkdir(target, { recursive: true });
+          await NodeFSP.writeFile(NodePath.join(target, ".install-complete"), `${version}\n`);
+          await NodeFSP.writeFile(
+            NodePath.join(target, "t3"),
+            `#!/bin/sh\necho 'zerobit v${version}'\n`,
+            {
+              mode: 0o755,
+            },
+          );
+        }
+        await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+        const address = server.address();
+        if (!address || typeof address === "string") throw new Error("Expected a TCP listener");
+        const origin = `http://127.0.0.1:${address.port}`;
+        const source = await NodeFSP.readFile(
+          NodePath.resolve(import.meta.dirname, "install.sh"),
+          "utf8",
+        );
+        const installer = NodePath.join(root, "install.sh");
+        await NodeFSP.writeFile(
+          installer,
+          source.replace(/https:\/\/(api\.)?github\.com/g, origin),
+        );
+        const run = (args: string[], env: NodeJS.ProcessEnv = {}) =>
+          new Promise<{ code: number | null; output: string }>((resolve, reject) => {
+            const child = NodeChildProcess.spawn("sh", [installer, ...args], {
+              env: {
+                ...process.env,
+                HOME: root,
+                XDG_DATA_HOME: xdg,
+                ZEROBIT_HOME: "",
+                ZEROBIT_VERSION: "",
+                ZEROBIT_INSTALL_BIN_DIR: binDir,
+                ZEROBIT_RELEASE_BASE_URL: origin,
+                ...env,
+              },
+              stdio: ["ignore", "pipe", "pipe"],
+            });
+            let output = "";
+            child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
+            child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
+            child.on("error", reject);
+            child.on("close", (code) => resolve({ code, output }));
+          });
+
+        const installed = await run(["--channel", "nightly"]);
+        expect(installed.code, installed.output).toBe(0);
+        expect(installed.output).toContain(`Installed Zerobit Code Nightly ${nightly}`);
+        const stable = await run([], { ZEROBIT_VERSION: "0.1.0" });
+        expect(stable.code, stable.output).toBe(0);
+
+        const versionOf = (command: string) =>
+          NodeChildProcess.execFileSync(NodePath.join(binDir, command), ["--version"], {
+            encoding: "utf8",
+          }).trim();
+        expect(versionOf("zerobit-nightly")).toBe(`zerobit v${nightly}`);
+        expect(versionOf("zb-nightly")).toBe(`zerobit v${nightly}`);
+        expect(versionOf("zerobit")).toBe("zerobit v0.1.0");
+        expect(versionOf("zb")).toBe("zerobit v0.1.0");
+
+        const mismatch = await run(["--channel", "stable"], { ZEROBIT_VERSION: nightly });
+        expect(mismatch.code).toBe(2);
+        expect(mismatch.output).toContain("is a nightly version, not stable");
+      } finally {
+        server.closeAllConnections();
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+        await NodeFSP.rm(root, { recursive: true, force: true });
+      }
+    });
+  },
+);

@@ -3,10 +3,12 @@ import {
   buildCommitUrl,
   changeRequestUrlBelow,
   defineSourceControl,
+  hostAccountRoutingSettingsFields,
   hostCredentialSettingsFields,
   isChangeRequestInProjectRepository,
   isChangeRequestOnProjectHost,
   parseChangeRequestPath,
+  parseIssuePath,
   parseCommitPath,
   repositoryUrlFromPagePath,
   projectChangeRequestHost,
@@ -54,7 +56,10 @@ export const APP_SIGN_IN: SourceControlAppSignIn = {
   revokeUrl: "https://github.com/settings/apps/authorizations",
 };
 
-export const settings = makeProviderSettingsSchema(hostCredentialSettingsFields);
+export const settings = makeProviderSettingsSchema({
+  ...hostCredentialSettingsFields,
+  ...hostAccountRoutingSettingsFields,
+});
 export type GitHubSettings = typeof settings.Type;
 
 export const definition = defineSourceControl({
@@ -71,6 +76,7 @@ export const definition = defineSourceControl({
     tokenAccess: "read and write access to pull requests and contents",
     newTokenUrl: (host) => `https://${host}/settings/personal-access-tokens/new`,
     appSignIn: APP_SIGN_IN,
+    accountRouting: true,
   },
   changeRequest: {
     shortLabel: "PR",
@@ -100,6 +106,10 @@ export const definition = defineSourceControl({
   parseCommitUrl: (url, known) =>
     known || isGitHubHost(url.hostname) ? parseCommitPath(url, COMMIT_PATH) : null,
   parseChangeRequestUrl: (url) => parseChangeRequestPath(url, CHANGE_REQUEST_PATH),
+  // `/issues/` is too generic a path to believe from a host that is not GitHub's, unless a known
+  // project's host vouches for it as a GitHub Enterprise Server.
+  parseIssueUrl: (url, known) =>
+    known || isGitHubHost(url.hostname) ? parseIssuePath(url, ISSUE_PATH) : null,
   repositoryUrlFromPage: (url) =>
     isGitHubHost(url.hostname) ? repositoryUrlFromPagePath(url, REPOSITORY_PAGE_PATH) : null,
   // GitHub writes every bare reference through `/issues/`, including pull requests.

@@ -11,6 +11,7 @@ import * as TestClock from "effect/testing/TestClock";
 import packageJson from "../../package.json" with { type: "json" };
 import { posixLauncherScript } from "../cloud/pinnedRuntime.ts";
 import { installCli, isForegroundProcStat, isForegroundPs, offerCliInstall } from "./install.ts";
+import { CLI_NAME } from "@t3tools/brand";
 
 const VERSION = packageJson.version;
 
@@ -44,7 +45,7 @@ const setup = Effect.gen(function* () {
         ...env,
       }),
     );
-  return { root, npmPackage, runtimeDir, executable, link: path.join(binDir, "t3"), provide };
+  return { root, npmPackage, runtimeDir, executable, link: path.join(binDir, "zerobit"), provide };
 });
 
 it.layer(NodeServices.layer)("t3 install", (it) => {
@@ -70,32 +71,60 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
       const onPath = yield* provide(installCli(), { PATH: `/usr/bin:${path.join(root, "bin")}/` });
       assert.isTrue(onPath.onPath);
       // Another t3 earlier on PATH still runs first, so `t3` would not run this one.
+      const binDir = path.join(root, "bin");
       const otherBin = path.join(root, "other-bin");
       yield* fs.makeDirectory(otherBin);
-      yield* fs.writeFileString(path.join(otherBin, "t3"), "");
-      const shadowed = yield* provide(installCli(), {
+      yield* fs.writeFileString(path.join(otherBin, "zerobit"), "", { mode: 0o755 });
+      const installIn = (cwd: string, PATH: string) =>
+        provide(installCli().pipe(Effect.provideService(HostProcess.WorkingDirectory, cwd)), {
+          PATH,
+        });
+      const assertShadowed = (result: Effect.Success<ReturnType<typeof installCli>>) => {
+        assert.isFalse(result.onPath);
+        assert.equal(result.shadowedBy, path.join(otherBin, "zerobit"));
+        assert.isUndefined(result.pathCommand);
+      };
+      assertShadowed(yield* provide(installCli(), { PATH: `${otherBin}:${binDir}` }));
+      // Relative and empty entries resolve against the working directory.
+      assertShadowed(yield* installIn(root, `other-bin:${binDir}`));
+      assertShadowed(yield* installIn(otherBin, `:${binDir}`));
+      // An empty PATH is not the working directory.
+      const offPath = yield* installIn(otherBin, "");
+      assert.isUndefined(offPath.shadowedBy);
+      assert.isDefined(offPath.pathCommand);
+      // A symlink to binDir, or a relative entry to it that wins first, is this install.
+      yield* fs.remove(alias);
+      yield* fs.symlink(binDir, alias);
+      for (const pathEnv of [`${alias}:${otherBin}`, `bin:other-bin:${binDir}`]) {
+        const installedOnPath = yield* installIn(root, pathEnv);
+        assert.isTrue(installedOnPath.onPath);
+        assert.isUndefined(installedOnPath.shadowedBy);
+      }
+      yield* fs.remove(alias);
+      yield* fs.remove(path.join(otherBin, "zerobit"));
+      yield* fs.makeDirectory(path.join(otherBin, "zerobit"));
+      const directory = yield* provide(installCli(), {
         PATH: `${otherBin}:${path.join(root, "bin")}`,
       });
-      assert.isFalse(shadowed.onPath);
-      assert.equal(shadowed.shadowedBy, path.join(otherBin, "t3"));
-      assert.isUndefined(shadowed.pathCommand);
+      assert.isTrue(directory.onPath);
+      assert.isUndefined(directory.shadowedBy);
       const recorded = yield* fs.readFileString(path.join(runtimeDir, "launchers"));
-      assert.equal(recorded, `\n${yield* fs.realPath(path.join(root, "bin"))}/t3\n`);
+      assert.equal(recorded, `\n${yield* fs.realPath(path.join(root, "bin"))}/zerobit\n`);
 
       yield* fs.remove(link);
       yield* fs.writeFileString(link, "#!/bin/sh\n");
       const error = yield* provide(installCli()).pipe(Effect.flip);
-      assert.include(error.message, "Another t3 is already at");
+      assert.include(error.message, `Another ${CLI_NAME} is already at`);
       assert.equal(yield* fs.readFileString(link), "#!/bin/sh\n");
 
       // Only `<version>/t3` is ours, not another program inside a version.
       yield* fs.remove(link);
       yield* fs.symlink(path.join(runtimeDir, "versions/0.0.1/node"), link);
       const sibling = yield* provide(installCli()).pipe(Effect.flip);
-      assert.include(sibling.message, "Another t3 is already at");
+      assert.include(sibling.message, `Another ${CLI_NAME} is already at`);
       // This home's desktop launcher is replaced, as install.sh does.
       yield* fs.remove(link);
-      yield* fs.symlink(path.join(root, ".t3/bin/t3"), link);
+      yield* fs.symlink(path.join(root, ".t3/bin/zerobit"), link);
       yield* provide(installCli());
       assert.equal(yield* fs.readFileString(link), posixLauncherScript(executable));
 
@@ -120,14 +149,14 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
       yield* fs.remove(link);
 
       // Windows writes a t3.cmd: only over its own, and only for paths cmd can run.
-      const shim = path.join(root, "bin", "t3.cmd");
+      const shim = path.join(root, "bin", "zerobit.cmd");
       const windows = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
         provide(effect.pipe(Effect.provideService(HostProcess.Platform, "win32")));
       const desktopShim =
         '@echo off\r\nrem Written by T3 Code\r\n"C:\\T3 Code\\T3 Code.exe" "x" %*\r\n';
       yield* fs.writeFileString(shim, desktopShim);
       const foreignShim = yield* windows(installCli()).pipe(Effect.flip);
-      assert.include(foreignShim.message, "Another t3 is already at");
+      assert.include(foreignShim.message, `Another ${CLI_NAME} is already at`);
       assert.equal(yield* fs.readFileString(shim), desktopShim);
       // A user's wrapper that also runs a managed t3.exe is still theirs.
       const wrapper = `@echo off\r\nset FOO=1\r\n"${path.join(runtimeDir, "versions/0.0.1/t3.exe")}" %*`;
@@ -204,18 +233,33 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
       yield* offer(false, { args: ["status", "--json=true"] });
       const globalBin = path.join(root, "global-bin");
       yield* fs.makeDirectory(globalBin);
-      yield* fs.writeFileString(path.join(globalBin, "t3"), "");
+      yield* fs.writeFileString(path.join(globalBin, "zerobit"), "");
+      yield* fs.chmod(path.join(globalBin, "zerobit"), 0o755);
       yield* offer(false, { env: { PATH: globalBin } });
       assert.equal(asked, 0);
       assert.isFalse(yield* fs.exists(link));
 
-      // A runner's own .bin on PATH is not an installed t3.
+      // A directory or non-executable file named `t3` on PATH is not an installed t3.
+      const dirBin = path.join(root, "dir-bin");
+      yield* fs.makeDirectory(path.join(dirBin, "zerobit"), { recursive: true });
+      const nonExecBin = path.join(root, "non-exec-bin");
+      yield* fs.makeDirectory(nonExecBin);
+      yield* fs.writeFileString(path.join(nonExecBin, "zerobit"), "");
+      assert.isFalse(yield* offer(undefined, { env: { PATH: dirBin } }));
+      assert.equal(asked, 1);
+      assert.isFalse(yield* offer(undefined, { env: { PATH: nonExecBin } }));
+      assert.equal(asked, 2);
+      asked = 0;
+
+      // A runner's own .bin on PATH, even found through a bare launcher record, is not an installed t3.
       const npxBin = path.join(npmPackage, "../.bin");
       const pnpmBin = path.join(root, ".cache/pnpm/dlx/abc/node_modules/.bin");
       for (const bin of [npxBin, pnpmBin]) {
         yield* fs.makeDirectory(bin, { recursive: true });
-        yield* fs.writeFileString(path.join(bin, "t3"), "");
+        yield* fs.writeFileString(path.join(bin, "zerobit"), "");
+        yield* fs.chmod(path.join(bin, "zerobit"), 0o755);
       }
+      yield* fs.writeFileString(path.join(runtimeDir, "launchers"), "t3\n");
       assert.isFalse(yield* offer(undefined, { env: { PATH: `${npxBin}:${pnpmBin}` } }));
       assert.equal(asked, 1);
       assert.isFalse(yield* fs.exists(path.join(runtimeDir, "install-prompt-declined")));
@@ -270,7 +314,7 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
     Effect.sync(() => {
       // The command name can hold spaces and parentheses.
       const stat = (pgrp: number, tpgid: number) =>
-        `4242 (t3 (serve) x) S 100 ${pgrp} 100 34816 ${tpgid} 4194560 0 0`;
+        `4242 (${CLI_NAME} (serve) x) S 100 ${pgrp} 100 34816 ${tpgid} 4194560 0 0`;
       assert.isTrue(isForegroundProcStat(stat(4242, 4242)));
       assert.isFalse(isForegroundProcStat(stat(4242, 4300)));
       assert.isFalse(isForegroundProcStat(stat(4242, -1)));

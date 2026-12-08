@@ -1,7 +1,9 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- FileSystem.copyFile cannot request an exclusive copy.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeZlib from "node:zlib";
+import { BRAND_DARK_ONLY } from "@t3tools/brand";
 import {
+  DEFAULT_PREVIEW_APPEARANCE,
   DesktopPreviewAnnotationVoiceEventSchema,
   DesktopPreviewRecordingInputSchema,
   DESKTOP_PREVIEW_RECORDING_CAPTURE_TRIGGER,
@@ -61,8 +63,10 @@ import * as Stream from "effect/Stream";
 import * as Schedule from "effect/Schedule";
 import * as Scope from "effect/Scope";
 import * as SynchronizedRef from "effect/SynchronizedRef";
+import { msg } from "gt-i18n";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+import { m } from "../i18n/messages.ts";
 import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts";
 import {
   MENU_ACTION_CHANNEL,
@@ -145,25 +149,45 @@ const PICTURE_IN_PICTURE_ASPECT_RATIO_EPSILON = 0.002;
 const MAX_ARTIFACT_SITE_SLUG_LENGTH = 80;
 const requestRecordingCaptureExpression = (tabId: string): string =>
   `globalThis[${JSON.stringify(DESKTOP_PREVIEW_RECORDING_CAPTURE_TRIGGER)}]?.(${JSON.stringify(tabId)}) === true`;
-const DEFAULT_ANNOTATION_THEME: DesktopPreviewAnnotationTheme = {
-  colorScheme: "light",
-  radius: "0.625rem",
-  background: "white",
-  foreground: "oklch(0.269 0 0)",
-  popover: "white",
-  popoverForeground: "oklch(0.269 0 0)",
-  primary: "oklch(0.488 0.217 264)",
-  primaryForeground: "white",
-  muted: "rgb(0 0 0 / 4%)",
-  mutedForeground: "oklch(0.556 0 0)",
-  accent: "rgb(0 0 0 / 4%)",
-  accentForeground: "oklch(0.269 0 0)",
-  border: "rgb(0 0 0 / 8%)",
-  input: "rgb(0 0 0 / 10%)",
-  ring: "oklch(0.488 0.217 264)",
-  fontSans: "system-ui, sans-serif",
-  fontMono: "ui-monospace, monospace",
-};
+const DEFAULT_ANNOTATION_THEME: DesktopPreviewAnnotationTheme = BRAND_DARK_ONLY
+  ? {
+      colorScheme: "dark",
+      radius: "0.625rem",
+      background: "#0b0b11",
+      foreground: "oklch(0.95 0 0)",
+      popover: "#0b0b11",
+      popoverForeground: "oklch(0.95 0 0)",
+      primary: "oklch(0.571 0.21 264)",
+      primaryForeground: "white",
+      muted: "rgb(255 255 255 / 6%)",
+      mutedForeground: "oklch(0.65 0 0)",
+      accent: "rgb(255 255 255 / 6%)",
+      accentForeground: "oklch(0.95 0 0)",
+      border: "rgb(255 255 255 / 12%)",
+      input: "rgb(255 255 255 / 14%)",
+      ring: "oklch(0.571 0.21 264)",
+      fontSans: "system-ui, sans-serif",
+      fontMono: "ui-monospace, monospace",
+    }
+  : {
+      colorScheme: "light",
+      radius: "0.625rem",
+      background: "white",
+      foreground: "oklch(0.269 0 0)",
+      popover: "white",
+      popoverForeground: "oklch(0.269 0 0)",
+      primary: "oklch(0.488 0.217 264)",
+      primaryForeground: "white",
+      muted: "rgb(0 0 0 / 4%)",
+      mutedForeground: "oklch(0.556 0 0)",
+      accent: "rgb(0 0 0 / 4%)",
+      accentForeground: "oklch(0.269 0 0)",
+      border: "rgb(0 0 0 / 8%)",
+      input: "rgb(0 0 0 / 10%)",
+      ring: "oklch(0.488 0.217 264)",
+      fontSans: "system-ui, sans-serif",
+      fontMono: "ui-monospace, monospace",
+    };
 
 const buildPreviewPictureInPictureDataUrl = (): string => {
   const html = `<!doctype html>
@@ -477,7 +501,7 @@ const IN_PLACE_DENIED_PROTOCOLS = new Set([
   "view-source:",
 ]);
 
-/** Popups bypass will-attach-webview hardening and would inherit the picker's contextIsolation:false. */
+/** Popups bypass will-attach-webview hardening, so they are isolated and sandboxed here. */
 const POPUP_WINDOW_OPTIONS = {
   webPreferences: {
     contextIsolation: true,
@@ -1694,9 +1718,17 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
             );
             return { action: "deny" };
           }
+          const { postBody } = details;
           runFork(
             attemptPromise({ operation: "openPreviewWindow", tabId, webContentsId: wc.id }, () =>
-              wc.loadURL(details.url),
+              postBody
+                ? wc.loadURL(details.url, {
+                    postData: postBody.data,
+                    extraHeaders: postBody.boundary
+                      ? `content-type: ${postBody.contentType}; boundary=${postBody.boundary}`
+                      : `content-type: ${postBody.contentType}`,
+                  })
+                : wc.loadURL(details.url),
             ).pipe(Effect.ignore),
           );
           return { action: "deny" };
@@ -1770,7 +1802,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           canGoForward: false,
           zoomFactor: normalizeZoomFactor(defaults?.zoomFactor),
           pictureInPicture: false,
-          colorScheme: defaults?.colorScheme ?? "system",
+          colorScheme: defaults?.colorScheme ?? DEFAULT_PREVIEW_APPEARANCE,
           ...(defaults?.serverTab === undefined ? {} : { serverTab: defaults.serverTab }),
           audioMuted: false,
           audible: false,
@@ -1849,7 +1881,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       canGoForward: false,
       zoomFactor: DEFAULT_ZOOM_FACTOR,
       pictureInPicture: false,
-      colorScheme: "system",
+      colorScheme: DEFAULT_PREVIEW_APPEARANCE,
       audioMuted: false,
       audible: false,
       controller: "none",
@@ -2038,6 +2070,51 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     );
   });
 
+  // Clears a tab's dead guest so callers see "no webview" until the renderer registers a new one.
+  const detachDestroyedWebContents = Effect.fn("PreviewManager.detachDestroyedWebContents")(
+    function* (tabId: string, webContentsId: number) {
+      const expectedAttachment = (yield* Ref.get(attachedRef)).get(webContentsId);
+      yield* withTabLifecycleLock(
+        tabId,
+        Effect.gen(function* () {
+          const currentTab = (yield* SynchronizedRef.get(tabsRef)).get(tabId);
+          const currentAttachment = (yield* Ref.get(attachedRef)).get(webContentsId);
+          const currentWebContents = webContents.fromId(webContentsId);
+          if (
+            currentTab?.webContentsId !== webContentsId ||
+            currentAttachment !== expectedAttachment ||
+            (currentWebContents && !currentWebContents.isDestroyed())
+          ) {
+            return;
+          }
+          yield* Effect.all(
+            [
+              detachControlSession(webContentsId),
+              detachListeners(webContentsId),
+              cancelPickElement(tabId),
+            ],
+            { concurrency: 3, discard: true },
+          );
+          const detached = yield* SynchronizedRef.modify(tabsRef, (tabs) => {
+            const current = tabs.get(tabId);
+            if (current?.webContentsId !== webContentsId) {
+              return [Option.none<PreviewTabState>(), tabs] as const;
+            }
+            const { favicon: _favicon, ...currentWithoutFavicon } = current;
+            const next: PreviewTabState = { ...currentWithoutFavicon, webContentsId: null };
+            return [
+              Option.some(next),
+              replaceMap(tabs, (copy) => {
+                copy.set(tabId, next);
+              }),
+            ] as const;
+          });
+          if (Option.isSome(detached)) yield* emitIfCurrent(tabId, detached.value);
+        }),
+      );
+    },
+  );
+
   // URL tabs can paint before registerWebview; set the background at attach time.
   const prepareWebview = Effect.fn("PreviewManager.prepareWebview")(function* (
     wc: Electron.WebContents,
@@ -2057,7 +2134,13 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     });
     wc.once("destroyed", () => {
       guestLoadFailures.delete(webContentsId);
-      runFork(hideDestroyedGuest(webContentsId));
+      runFork(
+        Effect.gen(function* () {
+          yield* hideDestroyedGuest(webContentsId);
+          const tabId = yield* tabIdForWebContents(webContentsId);
+          if (tabId) yield* detachDestroyedWebContents(tabId, webContentsId);
+        }),
+      );
       runFork(detachControlSession(webContentsId));
     });
     yield* ensureControlSession(wc).pipe(
@@ -2111,7 +2194,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
         canGoForward: current?.canGoForward ?? false,
         zoomFactor: current?.zoomFactor ?? DEFAULT_ZOOM_FACTOR,
         pictureInPicture: current?.pictureInPicture ?? false,
-        colorScheme: current?.colorScheme ?? "system",
+        colorScheme: current?.colorScheme ?? DEFAULT_PREVIEW_APPEARANCE,
         // Keep audibility until Chromium replaces the document; clearing it here can lose the final transition.
         audioMuted: current?.audioMuted ?? false,
         audible: current?.audible ?? false,
@@ -2133,45 +2216,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     const webContentsId = pending.webContentsId;
     const wc = webContents.fromId(webContentsId);
     if (!wc || wc.isDestroyed()) {
-      const expectedAttachment = (yield* Ref.get(attachedRef)).get(webContentsId);
-      yield* withTabLifecycleLock(
-        tabId,
-        Effect.gen(function* () {
-          const currentTab = (yield* SynchronizedRef.get(tabsRef)).get(tabId);
-          const currentAttachment = (yield* Ref.get(attachedRef)).get(webContentsId);
-          const currentWebContents = webContents.fromId(webContentsId);
-          if (
-            currentTab?.webContentsId !== webContentsId ||
-            currentAttachment !== expectedAttachment ||
-            (currentWebContents && !currentWebContents.isDestroyed())
-          ) {
-            return;
-          }
-          yield* Effect.all(
-            [
-              detachControlSession(webContentsId),
-              detachListeners(webContentsId),
-              cancelPickElement(tabId),
-            ],
-            { concurrency: 3, discard: true },
-          );
-          const detached = yield* SynchronizedRef.modify(tabsRef, (tabs) => {
-            const current = tabs.get(tabId);
-            if (current?.webContentsId !== webContentsId) {
-              return [Option.none<PreviewTabState>(), tabs] as const;
-            }
-            const { favicon: _favicon, ...currentWithoutFavicon } = current;
-            const next: PreviewTabState = { ...currentWithoutFavicon, webContentsId: null };
-            return [
-              Option.some(next),
-              replaceMap(tabs, (copy) => {
-                copy.set(tabId, next);
-              }),
-            ] as const;
-          });
-          if (Option.isSome(detached)) yield* emitIfCurrent(tabId, detached.value);
-        }),
-      );
+      yield* detachDestroyedWebContents(tabId, webContentsId);
       return;
     }
     yield* leaveBusyPage(wc);
@@ -2246,6 +2291,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       Effect.catchTags({
         PreviewTabNotFoundError: () => Effect.void,
         PreviewWebContentsNotFoundError: () => Effect.void,
+        PreviewWebviewNotInitializedError: () => Effect.void,
       }),
     );
 
@@ -2563,6 +2609,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           webContents: wc,
           debugger: control.debugger,
           cookiesCleared: () => runPromise(browserSession.cookiesCleared(wc.session)),
+          annotating: () => Ref.getUnsafe(pickSessionsRef).has(tabId),
         });
         // CDP cannot recover a failure that happened before it attached.
         const { navStatus } = afterAttach;
@@ -3157,7 +3204,10 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
               height: PICTURE_IN_PICTURE_INITIAL_HEIGHT,
               minWidth: PICTURE_IN_PICTURE_MIN_WIDTH,
               minHeight: PICTURE_IN_PICTURE_MIN_HEIGHT,
-              title: title.length > 0 ? `Preview · ${title}` : "Browser preview",
+              title:
+                title.length > 0
+                  ? m(msg("Preview · {title}"), { title })
+                  : m(msg("Browser preview")),
               show: false,
               alwaysOnTop: true,
               autoHideMenuBar: true,
@@ -3618,6 +3668,8 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       { discard: true },
     );
   });
+  // A hidden or locked window draws no frames, so a guest it hid stays unpainted until unthrottled.
+  const serverCaptureLeases = new Map<string, { readonly tabId: string; readonly lease: symbol }>();
   const updateServerTabCapturing = Effect.fn("PreviewManager.updateServerTabCapturing")(
     function* (painting: {
       readonly key: { readonly threadId: string; readonly tabId: string };
@@ -3628,6 +3680,25 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           candidate.serverTab?.threadId === painting.key.threadId &&
           candidate.serverTab.tabId === painting.key.tabId,
       );
+      const key = `${painting.key.threadId}\u0000${painting.key.tabId}`;
+      const held = serverCaptureLeases.get(key);
+      if (!painting.active && held) {
+        serverCaptureLeases.delete(key);
+        yield* stopFrameCapture(held.tabId, held.lease);
+      } else if (painting.active && !held && tab) {
+        const lease = Symbol("server-capture");
+        yield* startFrameCapture(tab.tabId, lease).pipe(
+          Effect.andThen(
+            Effect.sync(() => serverCaptureLeases.set(key, { tabId: tab.tabId, lease })),
+          ),
+          Effect.catch((error) =>
+            Effect.logWarning("Failed to unthrottle a server tab for its capture.", {
+              tabId: tab.tabId,
+              error,
+            }),
+          ),
+        );
+      }
       if (tab && tab.capturing !== painting.active) {
         yield* update(tab.tabId, { capturing: painting.active });
       }

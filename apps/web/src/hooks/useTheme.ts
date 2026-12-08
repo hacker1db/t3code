@@ -1,3 +1,4 @@
+import { BRAND_DARK_ONLY, DEFAULT_BRAND_THEME } from "@t3tools/brand";
 import { pipe } from "effect/Function";
 import type { DesktopBridge } from "@t3tools/contracts";
 import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
@@ -38,14 +39,17 @@ type ThemeSnapshot = {
 
 type DesktopThemeBridge = Pick<DesktopBridge, "setTheme">;
 
+export const DEFAULT_THEME_PREFERENCE: Theme =
+  DEFAULT_BRAND_THEME || (BRAND_DARK_ONLY ? "dark" : "system");
+
 const STORAGE_KEY = "t3code:theme";
 const MEDIA_QUERY = "(prefers-color-scheme: dark)";
 const DEFAULT_THEME_SNAPSHOT: ThemeSnapshot = {
-  theme: "system",
-  resolvedTheme: "light",
-  systemDark: false,
-  followSystem: true,
-  appearanceMode: "system",
+  theme: DEFAULT_THEME_PREFERENCE,
+  resolvedTheme: BRAND_DARK_ONLY ? "dark" : "light",
+  systemDark: BRAND_DARK_ONLY,
+  followSystem: !BRAND_DARK_ONLY,
+  appearanceMode: BRAND_DARK_ONLY ? "dark" : "system",
   themeHalves: null,
 };
 
@@ -136,6 +140,7 @@ function emitChange() {
 }
 
 function getSystemDark() {
+  if (BRAND_DARK_ONLY) return true;
   return (
     typeof window !== "undefined" &&
     typeof window.matchMedia === "function" &&
@@ -160,6 +165,7 @@ function isThemePreferenceMode(value: string | null): value is ThemePreferenceMo
 }
 
 export function readAppearanceModePreference(theme: Theme): ThemePreferenceMode {
+  if (BRAND_DARK_ONLY) return "dark";
   if (typeof window !== "undefined") {
     try {
       const raw = window.localStorage.getItem(THEME_APPEARANCE_MODE_STORAGE_KEY);
@@ -197,7 +203,11 @@ export function readThemePreference(): Theme {
     });
   }
   if (raw !== null && isKnownThemePreference(raw)) {
-    return canonicalThemePreference(raw);
+    const canonical = canonicalThemePreference(raw);
+    if (BRAND_DARK_ONLY && (canonical === "light" || canonical === "system")) {
+      return "dark";
+    }
+    return canonical;
   }
   return DEFAULT_THEME_SNAPSHOT.theme;
 }
@@ -468,7 +478,10 @@ function subscribe(listener: () => void): () => void {
   listeners.push(listener);
 
   if (!removeWindowListeners) {
-    const mq = typeof window.matchMedia === "function" ? window.matchMedia(MEDIA_QUERY) : null;
+    const mq =
+      !BRAND_DARK_ONLY && typeof window.matchMedia === "function"
+        ? window.matchMedia(MEDIA_QUERY)
+        : null;
     mq?.addEventListener("change", handleSystemAppearanceChange);
     window.addEventListener("storage", handleStorageChange);
     removeWindowListeners = () => {
@@ -517,6 +530,7 @@ export function useRenderedAppearance() {
 
 export function setTheme(next: Theme): boolean {
   if (typeof window === "undefined") return false;
+  const effectiveNext = BRAND_DARK_ONLY && (next === "light" || next === "system") ? "dark" : next;
   try {
     // Save the current mode first; inferring it from the new theme can switch dark to light.
     pipe(getStored(), readAppearanceModePreference, writeAppearanceModePreference);
@@ -524,7 +538,7 @@ export function setTheme(next: Theme): boolean {
     const previousHalvesRaw = window.localStorage.getItem(THEME_HALVES_STORAGE_KEY);
     window.localStorage.removeItem(THEME_HALVES_STORAGE_KEY);
     try {
-      writeThemePreference(next);
+      writeThemePreference(effectiveNext);
     } catch (cause) {
       if (previousHalvesRaw !== null) {
         try {
@@ -539,26 +553,27 @@ export function setTheme(next: Theme): boolean {
       : new ThemeStorageError({
           operation: "write",
           storageKey: STORAGE_KEY,
-          theme: next,
+          theme: effectiveNext,
           cause,
         });
     console.error(error.message, {
       operation: error.operation,
       storageKey: error.storageKey,
-      theme: next,
+      theme: effectiveNext,
       ...safeErrorLogAttributes(error),
     });
     return false;
   }
-  applyTheme(next, { suppressTransitions: true });
+  applyTheme(effectiveNext, { suppressTransitions: true });
   emitChange();
   return true;
 }
 
 export function setAppearanceMode(nextAppearanceMode: ThemePreferenceMode): boolean {
   if (typeof window === "undefined") return false;
+  const effectiveMode: ThemePreferenceMode = BRAND_DARK_ONLY ? "dark" : nextAppearanceMode;
   try {
-    writeAppearanceModePreference(nextAppearanceMode);
+    writeAppearanceModePreference(effectiveMode);
   } catch (cause) {
     const error = isThemeStorageError(cause)
       ? cause

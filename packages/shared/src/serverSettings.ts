@@ -558,6 +558,19 @@ export function applyServerSettingsPatch(
           ],
         }
       : {}),
+    ...(patch.scratchDirectory !== undefined && patch.scratchDirectory !== current.scratchDirectory
+      ? {
+          previousScratchDirectories: [
+            ...current.previousScratchDirectories.filter(
+              (directory) => directory !== patch.scratchDirectory,
+            ),
+            ...(current.scratchDirectory !== "" &&
+            !current.previousScratchDirectories.includes(current.scratchDirectory)
+              ? [current.scratchDirectory]
+              : []),
+          ],
+        }
+      : {}),
     // Per host, a patched field replaces the saved one: deepMerge would keep a cleared account pin.
     ...(sourceControlHostsPatch !== undefined
       ? {

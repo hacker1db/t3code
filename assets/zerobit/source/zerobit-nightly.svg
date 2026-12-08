@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- Nightly deep warm obsidian-plum full-bleed background -->
+    <linearGradient id="bg-base" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#2f2032"/>
+      <stop offset="48%" stop-color="#211626"/>
+      <stop offset="100%" stop-color="#130c17"/>
+    </linearGradient>
+
+    <!-- Warm amber / ember ambient glows -->
+    <radialGradient id="glow-amber" cx="0.5" cy="0.5" r="0.38">
+      <stop offset="0%" stop-color="#ffdc85" stop-opacity="0.30"/>
+      <stop offset="55%" stop-color="#f59e42" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#f59e42" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-gold" cx="0.28" cy="0.26" r="0.46">
+      <stop offset="0%" stop-color="#f7c67f" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#f7c67f" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-ember" cx="0.74" cy="0.74" r="0.46">
+      <stop offset="0%" stop-color="#f27a44" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#f27a44" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Glyph gradients -->
+    <linearGradient id="arc-ul" x1="0.12" y1="0.04" x2="0.88" y2="0.94">
+      <stop offset="0%" stop-color="#ffe4b0"/>
+      <stop offset="46%" stop-color="#f7c67f"/>
+      <stop offset="100%" stop-color="#e09638"/>
+    </linearGradient>
+    <linearGradient id="arc-lr" x1="0.88" y1="0.10" x2="0.16" y2="0.96">
+      <stop offset="0%" stop-color="#ffa06b"/>
+      <stop offset="46%" stop-color="#f27a44"/>
+      <stop offset="100%" stop-color="#df535c"/>
+    </linearGradient>
+    <linearGradient id="bit-core" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#fff8dc"/>
+      <stop offset="42%" stop-color="#ffdc85"/>
+      <stop offset="100%" stop-color="#f5a63b"/>
+    </linearGradient>
+
+    <!-- Depth & warm cursor bloom -->
+    <filter id="glyph-shadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#0b070e" flood-opacity="0.62"/>
+    </filter>
+    <filter id="bit-bloom" x="-55%" y="-35%" width="210%" height="170%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="24" result="blur"/>
+      <feColorMatrix in="blur" type="matrix" values="0 0 0 0 1.0  0 0 0 0 0.82  0 0 0 0 0.45  0 0 0 0.62 0" result="glow"/>
+      <feMerge>
+        <feMergeNode in="glow"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Full-bleed background -->
+  <rect width="1024" height="1024" fill="url(#bg-base)"/>
+  <rect width="1024" height="1024" fill="url(#glow-gold)"/>
+  <rect width="1024" height="1024" fill="url(#glow-ember)"/>
+  <rect width="1024" height="1024" fill="url(#glow-amber)"/>
+
+  <!-- Zerobit glyph (identical geometry) -->
+  <g filter="url(#glyph-shadow)">
+    <path d="M 708.79 168.19 A 224 224 0 0 0 600.00 140.00 L 424.00 140.00 A 224 224 0 0 0 200.00 364.00 L 200.00 660.00 A 224 224 0 0 0 258.63 811.09 L 328.76 710.93 A 108 108 0 0 1 316.00 660.00 L 316.00 364.00 A 108 108 0 0 1 424.00 256.00 L 600.00 256.00 A 108 108 0 0 1 641.50 264.29 Z" fill="url(#arc-ul)"/>
+    <path d="M 315.21 855.81 A 224 224 0 0 0 424.00 884.00 L 600.00 884.00 A 224 224 0 0 0 824.00 660.00 L 824.00 364.00 A 224 224 0 0 0 765.37 212.91 L 695.24 313.07 A 108 108 0 0 1 708.00 364.00 L 708.00 660.00 A 108 108 0 0 1 600.00 768.00 L 424.00 768.00 A 108 108 0 0 1 382.50 759.71 Z" fill="url(#arc-lr)"/>
+  </g>
+
+  <!-- Central lit bit / terminal block cursor -->
+  <g filter="url(#bit-bloom)">
+    <rect x="444" y="380" width="136" height="264" rx="20" fill="url(#bit-core)"/>
+  </g>
+</svg>

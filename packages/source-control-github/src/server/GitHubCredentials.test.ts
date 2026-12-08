@@ -1,6 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import { HttpClient } from "effect/http";
@@ -19,6 +20,8 @@ const TOKEN_VARIABLES = [
   "GITHUB_ENTERPRISE_TOKEN",
 ] as const;
 
+const ENTERPRISE_TOKEN_VARIABLES = ["GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"] as const;
+
 const hostSettings = (
   hosts: Record<string, { readonly account?: string; readonly enabled?: boolean }>,
 ) =>
@@ -35,11 +38,42 @@ function harness(
   const run: SourceControlHost.SourceControlHost["Service"]["process"]["run"] = (input) =>
     Effect.sync(() => {
       calls.push(input.args);
+      if (input.args[1] === "status") {
+        const login = (name: string) => ({
+          state: "success",
+          active: false,
+          host: "github.com",
+          login: name,
+        });
+        return {
+          exitCode: ChildProcessSpawner.ExitCode(0),
+          stdout: JSON.stringify({ hosts: { "github.com": [login("Personal"), login("work")] } }),
+          stderr: "",
+          stdoutTruncated: false,
+          stderrTruncated: false,
+        };
+      }
       const user = input.args[input.args.indexOf("--user") + 1];
       if (input.args.includes("--user") && user !== undefined && signedOut.includes(user)) {
         return {
           exitCode: ChildProcessSpawner.ExitCode(0),
           stdout: "",
+          stderr: "",
+          stdoutTruncated: false,
+          stderrTruncated: false,
+        };
+      }
+      // gh hands the enterprise variables to every host but github.com.
+      const fromEnterpriseEnv = input.args.includes("github.com")
+        ? undefined
+        : ENTERPRISE_TOKEN_VARIABLES.map(
+            (name) =>
+              (input.env !== undefined && name in input.env ? input.env : process.env)[name],
+          ).find(Boolean);
+      if (fromEnterpriseEnv !== undefined) {
+        return {
+          exitCode: ChildProcessSpawner.ExitCode(0),
+          stdout: `${fromEnterpriseEnv}\n`,
           stderr: "",
           stdoutTruncated: false,
           stderrTruncated: false,
@@ -63,6 +97,7 @@ function harness(
       }),
     ),
     Layer.provide(NodeCrypto.layer),
+    Layer.provide(FileSystem.layerNoop({})),
     Layer.provide(
       Layer.succeed(
         HttpClient.HttpClient,
@@ -132,6 +167,42 @@ describe("GitHubCredentials", () => {
     }).pipe(Effect.provide(layer));
   });
 
+  it.effect("routes each repository to the gh login its project, owner or name picks", () => {
+    const { layer } = harness({ "github.com": { account: "work" } });
+    return Effect.gen(function* () {
+      const credentials = yield* GitHubCredentials.GitHubCredentials;
+      const settings = yield* TestSourceControlHost.TestSourceControlHostSettings;
+      yield* settings.update({
+        sourceControlHosts: {
+          github: {
+            ownerAccounts: { "github.com": { "personal-org": "personal" } },
+            repositoryAccounts: { "github.com": { "acme/side-project": "Personal" } },
+            activeAccounts: { "github.com": "Personal" },
+          },
+        },
+      });
+      const route = (owner: string, name?: string) =>
+        credentials.resolveAccount("github.com", name === undefined ? { owner } : { owner, name });
+      // A login named like the owner matches whatever case the remote spells it in.
+      expect(yield* route("PERSONAL", "dotfiles")).toBe("Personal");
+      expect(yield* route("personal-org", "site")).toBe("Personal");
+      expect(yield* route("acme", "side-project")).toBe("Personal");
+      expect(yield* route("acme", "api")).toBe("work");
+      expect(yield* credentials.resolveAccount("github.com", null)).toBe("Personal");
+
+      const scoped = yield* credentials.get("github.com").pipe(
+        Effect.provideService(GitHubCredentials.GitHubAccountScope, {
+          host: "github.com",
+          account: "work",
+        }),
+      );
+      expect(Redacted.value(scoped.token)).toBe("token-for-work");
+      expect(Redacted.value((yield* credentials.get("github.com")).token)).toBe(
+        "token-for-Personal",
+      );
+    }).pipe(Effect.provide(layer));
+  });
+
   it.effect("uses a token saved in Settings before GH_TOKEN and gh", () => {
     vi.stubEnv("GH_TOKEN", "env-token");
     const { layer, calls } = harness({}, [], { "github.com": "saved-token" });
@@ -177,6 +248,22 @@ describe("GitHubCredentials", () => {
       );
     }).pipe(Effect.provide(layer));
   });
+
+  it.effect.each(ENTERPRISE_TOKEN_VARIABLES)(
+    "keeps %s away from a host other than GH_HOST",
+    (name) => {
+      vi.stubEnv("GH_HOST", "ghe.corp.example");
+      vi.stubEnv(name, "enterprise-secret");
+      const { layer } = harness();
+      return Effect.gen(function* () {
+        const credentials = yield* GitHubCredentials.GitHubCredentials;
+        const other = yield* credentials.get("git.other.example");
+        expect(Redacted.value(other.token)).toBe("active-token");
+        const own = yield* credentials.get("ghe.corp.example");
+        expect(Redacted.value(own.token)).toBe("enterprise-secret");
+      }).pipe(Effect.provide(layer));
+    },
+  );
 
   it.effect("never hands a token to a host that is not a plain hostname", () => {
     vi.stubEnv("GH_TOKEN", "env-token");

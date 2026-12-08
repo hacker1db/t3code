@@ -120,3 +120,17 @@ describe("DesktopHomeOwner.awaitHomeOwnershipRelease", () => {
     ),
   );
 });
+
+describe("DesktopHomeOwner.parsePairAppLink", () => {
+  it("reads the app link from the last line of `t3 pair --json`", () => {
+    const appLink = "t3code://pair?pairingUrl=http%3A%2F%2F127.0.0.1%3A3773%2Fpair%23token%3DABC";
+    assert.deepStrictEqual(
+      DesktopHomeOwner.parsePairAppLink(
+        `migrating\n${JSON.stringify({ pairingUrl: "http://127.0.0.1:3773/pair#token=ABC", appLink })}\n`,
+      ),
+      Option.some(appLink),
+    );
+    assert.isTrue(Option.isNone(DesktopHomeOwner.parsePairAppLink("")));
+    assert.isTrue(Option.isNone(DesktopHomeOwner.parsePairAppLink("Pairing URL: http://x/pair")));
+  });
+});

@@ -7,14 +7,32 @@ export function shouldShowOpenInPicker(input: {
   readonly activeThreadEnvironmentId: EnvironmentId;
   readonly primaryEnvironmentId: EnvironmentId | null;
   readonly hostEnvironmentId: string | null;
+  /** The thread's environment runs on this machine, so Open in launches local apps. */
+  readonly sameMachine?: boolean;
   readonly remoteOpenMode: RemoteOpenMode;
 }): boolean {
   if (!input.activeProjectName) return false;
   if (
     input.activeThreadEnvironmentId === input.primaryEnvironmentId ||
-    input.activeThreadEnvironmentId === input.hostEnvironmentId
+    input.activeThreadEnvironmentId === input.hostEnvironmentId ||
+    input.sameMachine === true
   ) {
     return true;
   }
   return input.remoteOpenMode !== "local-exec";
+}
+
+export type FileManagerAction = "open" | "reveal" | "unavailable";
+
+/**
+ * The file manager opens folders and shows files in their folder. A path whose read has not
+ * settled may be either, and a file needs the server's reveal support, so both wait.
+ */
+export function fileManagerActionForPath(input: {
+  readonly isFolder: boolean;
+  readonly isSettled: boolean;
+  readonly canReveal: boolean;
+}): FileManagerAction {
+  if (input.isFolder) return "open";
+  return input.isSettled && input.canReveal ? "reveal" : "unavailable";
 }

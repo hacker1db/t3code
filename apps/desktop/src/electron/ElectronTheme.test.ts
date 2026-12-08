@@ -1,3 +1,4 @@
+import { BRAND_DARK_ONLY } from "@t3tools/brand";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { vi } from "vite-plus/test";
@@ -30,12 +31,25 @@ function setup() {
 }
 
 describe("ElectronTheme", () => {
-  it.effect("resolves the system appearance from the desktop color scheme as it changes", () =>
+  it.effect("locks nativeTheme to dark in dark-only brand builds and ignores light/system", () =>
     Effect.gen(function* () {
       const { portal, watch } = setup();
       const theme = yield* ElectronTheme.makeWith(watch);
-      yield* theme.setSource("system");
 
+      if (BRAND_DARK_ONLY) {
+        assert.equal(nativeTheme.themeSource, "dark");
+        assert.isTrue(yield* theme.shouldUseDarkColors);
+
+        yield* theme.setSource("light");
+        assert.equal(nativeTheme.themeSource, "dark");
+
+        yield* theme.setSource("system");
+        portal.report("light");
+        assert.equal(nativeTheme.themeSource, "dark");
+        return;
+      }
+
+      yield* theme.setSource("system");
       portal.report("dark");
       assert.equal(nativeTheme.themeSource, "dark");
       portal.report("light");
@@ -53,7 +67,7 @@ describe("ElectronTheme", () => {
 
       yield* theme.setSource("light");
       portal.report("dark");
-      assert.equal(nativeTheme.themeSource, "light");
+      assert.equal(nativeTheme.themeSource, BRAND_DARK_ONLY ? "dark" : "light");
 
       yield* theme.setSource("system");
       assert.equal(nativeTheme.themeSource, "dark");
@@ -64,7 +78,7 @@ describe("ElectronTheme", () => {
     Effect.gen(function* () {
       const { portal, watch } = setup();
       yield* ElectronTheme.makeWith(watch).pipe(Effect.scoped);
-      assert.isTrue(portal.stopped);
+      assert.equal(portal.stopped, !BRAND_DARK_ONLY);
     }),
   );
 
@@ -75,7 +89,7 @@ describe("ElectronTheme", () => {
         throw new Error("no session bus");
       });
       yield* theme.setSource("system");
-      assert.equal(nativeTheme.themeSource, "system");
+      assert.equal(nativeTheme.themeSource, BRAND_DARK_ONLY ? "dark" : "system");
     }),
   );
 });

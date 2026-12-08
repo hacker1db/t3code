@@ -1,3 +1,5 @@
+import { DEVELOPMENT_IDENTITY, LINUX_DESKTOP_ENTRY_NAME } from "@t3tools/brand";
+import type { DesktopForkChannel } from "@t3tools/shared/forkIdentity";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -20,6 +22,7 @@ interface EarlyDesktopSettingsInput {
   readonly homeDirectory: string;
   readonly joinPath: JoinPath;
   readonly readFileString: (path: string) => string;
+  readonly forkChannel?: DesktopForkChannel | undefined;
 }
 
 type EarlyLinuxElectronOptionsInput = EarlyDesktopSettingsInput;
@@ -31,7 +34,7 @@ export interface EarlyLinuxElectronOptions {
 }
 
 export const resolveLinuxDesktopEntryName = (isDevelopment: boolean): string =>
-  isDevelopment ? "com.t3tools.T3Code.Development.desktop" : "com.t3tools.T3Code.desktop";
+  isDevelopment ? DEVELOPMENT_IDENTITY.linuxDesktopEntryName : LINUX_DESKTOP_ENTRY_NAME;
 
 const trimNonEmpty = (value: string | undefined): string | null => {
   const trimmed = value?.trim();
@@ -52,12 +55,17 @@ function resolveEarlyDesktopSettingsPath(input: {
   readonly env: NodeJS.ProcessEnv;
   readonly homeDirectory: string;
   readonly joinPath: JoinPath;
+  readonly forkChannel?: DesktopForkChannel | undefined;
 }): string {
   const t3Home = Option.fromUndefinedOr(input.env.T3CODE_HOME);
   const baseDir = resolveDesktopBaseDir({
     homeDirectory: input.homeDirectory,
     joinPath: input.joinPath,
     t3Home,
+    forkChannel: input.forkChannel,
+    // Only Linux reads these settings before Electron is ready.
+    platform: "linux",
+    env: input.env,
   });
   const stateDir = resolveDesktopStateDir({
     baseDir,

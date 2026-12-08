@@ -4,6 +4,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { BRAND_ASSET_DIRECTORY } from "@t3tools/brand";
 
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 
@@ -61,17 +62,15 @@ const resolveResourcePath = Effect.fn("desktop.assets.resolveResourcePath")(func
   return Option.none<string>();
 });
 
+// Zerobit Code's icons (assets/zerobit, see scripts/lib/brand-assets.ts) for unpackaged runs.
+const zerobitSourceTreeIconFileNames = {
+  ico: "windows.ico",
+  macPng: "macos-1024.png",
+  universalPng: "universal-1024.png",
+} as const;
 const sourceTreeIconFileNames = {
-  dev: {
-    ico: "blueprint-windows.ico",
-    macPng: "blueprint-macos-1024.png",
-    universalPng: "blueprint-universal-1024.png",
-  },
-  prod: {
-    ico: "t3-black-windows.ico",
-    macPng: "black-macos-1024.png",
-    universalPng: "black-universal-1024.png",
-  },
+  dev: zerobitSourceTreeIconFileNames,
+  prod: zerobitSourceTreeIconFileNames,
 } as const;
 
 function resolveSourceTreeIconPath(
@@ -87,7 +86,7 @@ function resolveSourceTreeIconPath(
       : environment.platform === "darwin"
         ? fileNames.macPng
         : fileNames.universalPng;
-  return environment.path.join(environment.rootDir, "assets", brand, fileName);
+  return environment.path.join(environment.rootDir, BRAND_ASSET_DIRECTORY, brand, fileName);
 }
 
 const resolveIconPath = Effect.fn("desktop.assets.resolveIconPath")(function* (

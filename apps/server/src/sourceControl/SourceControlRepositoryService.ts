@@ -1,3 +1,5 @@
+import { resolveCommandPath } from "@t3tools/shared/shell";
+import * as ProcessRunner from "../processRunner.ts";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -27,6 +29,8 @@ import * as ServerConfig from "../config.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import {
+  gitLfsDownloadProgressLine,
+  isGitFilterProgressLine,
   parseGitCloneProgressLine,
   type GitCloneProgressLine,
 } from "../project/gitCloneProgress.ts";
@@ -83,6 +87,8 @@ const CLONE_ENV = {
   // English progress without overriding LC_CTYPE, which a global post-checkout hook inherits.
   LANGUAGE: "C",
 } satisfies NodeJS.ProcessEnv;
+// Well inside the tracker's stall window, at about the pace git itself reports.
+const LFS_DOWNLOAD_POLL_INTERVAL = Duration.seconds(2);
 
 function mapRepositoryError(operation: string, provider: SourceControlProviderKind) {
   return Effect.mapError((cause: unknown) =>
@@ -197,6 +203,9 @@ function selectRemoteUrl(
 
 /** @public */
 export const make = Effect.gen(function* () {
+  const processRunner = yield* ProcessRunner.ProcessRunner.pipe(
+    Effect.provide(ProcessRunner.layer),
+  );
   const config = yield* ServerConfig.ServerConfig;
   const fileSystem = yield* FileSystem.FileSystem;
   const git = yield* GitVcsDriver.GitVcsDriver;
@@ -328,17 +337,113 @@ export const make = Effect.gen(function* () {
     } satisfies SourceControlPreparedClone;
   });
 
+  // Git and git-lfs print nothing while one object downloads, so a healthy transfer reads as a
+  // stall. Its partial files growing are the only sign of life a plain clone gives.
+  const watchLfsDownload = (
+    destinationPath: string,
+    onChange: (partialBytes: number) => Effect.Effect<void>,
+  ) => {
+    const incomplete = path.join(destinationPath, ".git", "lfs", "incomplete");
+    const partialBytes = fileSystem.readDirectory(incomplete).pipe(
+      Effect.flatMap(
+        Effect.forEach((name) =>
+          fileSystem
+            .stat(path.join(incomplete, name))
+            .pipe(Effect.map((info) => Number(info.size))),
+        ),
+      ),
+      Effect.map((sizes) => sizes.reduce((total, size) => total + size, 0)),
+      // No directory means no LFS download; a part that landed mid-read counts on the next poll.
+      Effect.orElseSucceed(() => 0),
+    );
+    return Effect.gen(function* () {
+      let previous = 0;
+      while (true) {
+        yield* Effect.sleep(LFS_DOWNLOAD_POLL_INTERVAL);
+        const current = yield* partialBytes;
+        if (current > 0 && current !== previous) yield* onChange(current);
+        previous = current;
+      }
+    });
+  };
+
   const runClone = Effect.fn("SourceControlRepositoryService.runClone")(function* (
     input: SourceControlCloneRepositoryInput,
     destinationPath: string,
     cloneUrl: string,
     options?: SourceControlCloneOptions,
   ) {
+    if ((yield* HostProcess.Environment).T3CODE_PERSONAL_REPO_TOOLS === "1") {
+      const name = cloneUrl
+        .replace(/\/$/, "")
+        .split("/")
+        .at(-1)!
+        .replace(/\.git$/, "");
+      const fail = (detail: string, cause?: unknown) =>
+        new SourceControlRepositoryError({
+          operation: "cloneRepository",
+          provider: input.provider ?? SourceControlProviderKind.make("unknown"),
+          detail,
+          cause,
+        });
+      // git-bare-clone takes the URL as its only argument and has no `--`, so an option-like or
+      // non-URL value must never reach it. A local repository is allowed by absolute path.
+      if (
+        cloneUrl.trim().startsWith("-") ||
+        (cloneUrlProtocol(cloneUrl) === null && !path.isAbsolute(cloneUrl))
+      )
+        return yield* fail(
+          "git-bare-clone needs an SSH or HTTPS repository URL, or an absolute local path.",
+        );
+      if (name !== path.basename(destinationPath))
+        return yield* fail(
+          `git-bare-clone creates a folder named ${name}; choose that destination folder.`,
+        );
+      if (
+        yield* fileSystem
+          .exists(destinationPath)
+          .pipe(Effect.mapError((cause) => fail("Cannot inspect clone destination.", cause)))
+      )
+        return yield* fail(
+          "git-bare-clone requires a destination that does not exist. Choose a new folder.",
+        );
+      const toolEnv: Record<string, string | undefined> = {
+        ...(yield* HostProcess.Environment),
+        ...CLONE_ENV,
+      };
+      const configuredCommand = toolEnv.T3CODE_GIT_BARE_CLONE ?? "git-bare-clone";
+      const onPath = yield* resolveCommandPath(configuredCommand, { env: toolEnv }).pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+      );
+      // git-bare-clone comes from PATH, or T3CODE_GIT_BARE_CLONE names it explicitly.
+      const command = onPath ?? configuredCommand;
+      const result = yield* processRunner
+        .run({
+          command,
+          args: [cloneUrl],
+          cwd: path.dirname(destinationPath),
+          timeout: Duration.millis(options?.timeoutMs ?? CLONE_TIMEOUT_MS),
+          maxOutputBytes: 256 * 1024,
+          outputMode: "truncate",
+          env: { ...(yield* HostProcess.Environment), ...CLONE_ENV },
+        })
+        .pipe(
+          Effect.mapError((cause) =>
+            fail("Could not run git-bare-clone. Install it on this environment's PATH.", cause),
+          ),
+        );
+      if (result.code !== 0)
+        return yield* fail(redactUrlCredentials(result.stderr || result.stdout));
+      return;
+    }
     const onProgress = options?.onProgress;
     // Git mixes progress and diagnostics on stderr; retain non-progress tail lines for failure details.
     const stderrTail: Array<string> = [];
+    let filterPercent: number | null = null;
     const onStderrLine = (line: string) => {
       const parsed = parseGitCloneProgressLine(line);
+      if (parsed && isGitFilterProgressLine(line)) filterPercent = parsed.percent;
       if (parsed) return onProgress ? onProgress(parsed) : Effect.void;
       return Effect.sync(() => {
         const trimmed = line.trim();
@@ -380,9 +485,18 @@ export const make = Effect.gen(function* () {
             }),
         ),
       );
-    if (timeoutMs === null) return yield* clone;
+    const watchedClone = onProgress
+      ? clone.pipe(
+          Effect.raceFirst(
+            watchLfsDownload(destinationPath, (partialBytes) =>
+              onProgress(gitLfsDownloadProgressLine(partialBytes, filterPercent)),
+            ),
+          ),
+        )
+      : clone;
+    if (timeoutMs === null) return yield* watchedClone;
     // Interrupting the clone closes the scope that owns git, which kills it.
-    return yield* clone.pipe(
+    return yield* watchedClone.pipe(
       Effect.timeoutOrElse({
         duration: timeoutMs,
         orElse: () =>
@@ -432,7 +546,17 @@ export const make = Effect.gen(function* () {
     // A ref list read while the clone ran saw an unborn HEAD and no refs.
     yield* git.invalidateRefs(prepared.destinationPath);
     return {
-      cwd: prepared.destinationPath,
+      cwd:
+        (yield* HostProcess.Environment).T3CODE_PERSONAL_REPO_TOOLS !== "1"
+          ? prepared.destinationPath
+          : path.join(
+              prepared.destinationPath,
+              (yield* git.execute({
+                operation: "SourceControlRepositoryService.defaultWorktree",
+                cwd: prepared.destinationPath,
+                args: ["symbolic-ref", "--short", "HEAD"],
+              })).stdout.trim(),
+            ),
       remoteUrl,
       repository: prepared.repository,
     };

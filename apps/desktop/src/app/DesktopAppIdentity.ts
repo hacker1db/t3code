@@ -7,6 +7,8 @@ import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 
+import { DEVELOPMENT_IDENTITY, UPSTREAM_ATTRIBUTION } from "@t3tools/brand";
+
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as DesktopAssets from "./DesktopAssets.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
@@ -92,13 +94,19 @@ export const make = Effect.gen(function* () {
   const configure = Effect.gen(function* () {
     const commitHash = yield* resolveAboutCommitHash;
     // Electron strips spaces but keeps parentheses in its User-Agent token, breaking Turnstile in preview sessions.
+    // Chromium names the macOS Keychain item behind safeStorage after this name, so each Zerobit
+    // channel gets its own item and never asks for stock T3 Code's.
     yield* electronApp.setName(
-      `${environment.branding.baseName} ${environment.branding.stageLabel}`,
+      environment.isDevelopment
+        ? DEVELOPMENT_IDENTITY.electronAppName
+        : environment.forkIdentity.electronAppName,
     );
     yield* electronApp.setAboutPanelOptions({
       applicationName: environment.displayName,
       applicationVersion: environment.appVersion,
       version: Option.getOrElse(commitHash, () => "unknown"),
+      // T3 Code's MIT license asks for its notice; this is the app's About surface.
+      credits: UPSTREAM_ATTRIBUTION,
     });
 
     if (environment.platform === "win32") {

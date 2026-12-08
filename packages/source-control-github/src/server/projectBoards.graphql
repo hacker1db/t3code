@@ -1,0 +1,177 @@
+# GitHub Projects (v2) reads. Every field below needs the `read:project` scope on a token, or
+# the Projects permission on a GitHub App installation.
+
+fragment ProjectBoardFieldRef on ProjectV2FieldConfiguration {
+  ... on ProjectV2SingleSelectField {
+    id
+  }
+}
+
+fragment ProjectBoardHeader on ProjectV2 {
+  id
+  title
+  url
+  shortDescription
+  closed
+  fields(first: 50) {
+    nodes {
+      ... on ProjectV2SingleSelectField {
+        id
+        name
+        options {
+          id
+          name
+          color
+          description
+        }
+      }
+    }
+  }
+  views(first: 30) {
+    nodes {
+      id
+      number
+      name
+      layout
+      filter
+      groupByFields(first: 5) {
+        nodes {
+          ...ProjectBoardFieldRef
+        }
+      }
+      verticalGroupByFields(first: 5) {
+        nodes {
+          ...ProjectBoardFieldRef
+        }
+      }
+    }
+  }
+}
+
+fragment ProjectBoardItems on ProjectV2 {
+  items(first: $rows, after: $cursor, query: $filter) {
+    totalCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+    nodes {
+      id
+      type
+      isArchived
+      updatedAt
+      fieldValues(first: 30) {
+        nodes {
+          ... on ProjectV2ItemFieldSingleSelectValue {
+            optionId
+            field {
+              ...ProjectBoardFieldRef
+            }
+          }
+        }
+      }
+      content {
+        ... on DraftIssue {
+          title
+          updatedAt
+          assignees(first: 10) {
+            nodes {
+              login
+              avatarUrl
+            }
+          }
+        }
+        ... on Issue {
+          number
+          title
+          url
+          state
+          stateReason
+          updatedAt
+          repository {
+            nameWithOwner
+          }
+          author {
+            login
+            avatarUrl
+          }
+          assignees(first: 10) {
+            nodes {
+              login
+              avatarUrl
+            }
+          }
+          labels(first: 20) {
+            nodes {
+              name
+              color
+            }
+          }
+          comments {
+            totalCount
+          }
+        }
+        ... on PullRequest {
+          number
+          title
+          url
+          pullRequestState: state
+          isDraft
+          updatedAt
+          repository {
+            nameWithOwner
+          }
+          author {
+            login
+            avatarUrl
+          }
+          assignees(first: 10) {
+            nodes {
+              login
+              avatarUrl
+            }
+          }
+          labels(first: 20) {
+            nodes {
+              name
+              color
+            }
+          }
+          comments {
+            totalCount
+          }
+        }
+      }
+    }
+  }
+}
+
+query UserProjectBoard(
+  $owner: String!
+  $number: Int!
+  $rows: Int!
+  $cursor: String
+  $filter: String!
+) {
+  user(login: $owner) {
+    projectV2(number: $number) {
+      ...ProjectBoardHeader
+      ...ProjectBoardItems
+    }
+  }
+}
+
+query OrganizationProjectBoard(
+  $owner: String!
+  $number: Int!
+  $rows: Int!
+  $cursor: String
+  $filter: String!
+) {
+  organization(login: $owner) {
+    projectV2(number: $number) {
+      ...ProjectBoardHeader
+      ...ProjectBoardItems
+    }
+  }
+}

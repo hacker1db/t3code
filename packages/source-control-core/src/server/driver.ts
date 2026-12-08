@@ -1,4 +1,8 @@
 import type {
+  ProjectBoard,
+  ProjectBoardError,
+  ProjectBoardItem,
+  ProjectBoardRef,
   SourceControlAppAccess,
   SourceControlProviderKind,
   SourceControlSignInError,
@@ -11,10 +15,13 @@ import type * as FileSystem from "effect/FileSystem";
 import type { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import * as Layer from "effect/Layer";
 import type * as Scope from "effect/Scope";
+import type * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 
 import type { SourceControlDefinition } from "../shared/definition.ts";
 
 import type { SourceControlProviderDiscoverySpec } from "./discovery.ts";
+import type { IssueTrackerApi } from "./IssueTracker.ts";
+import type { NativeStackApi } from "./NativeStacks.ts";
 import type { PullRequestProviderApi } from "./PullRequestProvider.ts";
 import type * as SourceControlHost from "./SourceControlHost.ts";
 import type * as SourceControlProvider from "./SourceControlProvider.ts";
@@ -48,11 +55,32 @@ export interface SourceControlSignIn {
   ) => Effect.Effect<SourceControlAppAccess["status"]>;
 }
 
+/** A board as the host hands it over, before the server says which project can open each item. */
+export interface HostProjectBoard extends Omit<ProjectBoard, "items"> {
+  readonly items: ReadonlyArray<Omit<ProjectBoardItem, "projectId">>;
+}
+
+/** Read-only access to a host's planning boards (GitHub Projects). */
+export interface ProjectBoardApi {
+  readonly read: (input: {
+    readonly ref: ProjectBoardRef;
+    /** The host's own item filter; empty for every item. */
+    readonly filter: string;
+    readonly cursor?: string | undefined;
+    /** At most this many items, read in as many pages as the host needs. */
+    readonly limit: number;
+  }) => Effect.Effect<HostProjectBoard, ProjectBoardError>;
+}
+
 export interface SourceControlDriverInstance {
   readonly sourceControl: SourceControlProvider.SourceControlProvider["Service"];
   readonly discovery: SourceControlProviderDiscoverySpec;
   /** Null for a host whose pull requests this build cannot read. */
   readonly pullRequests: PullRequestProviderApi | null;
+  /** Absent for a host whose issues this build cannot read. */
+  readonly issues?: IssueTrackerApi;
+  /** Absent for a host with no boards this build can read. */
+  readonly projectBoards?: ProjectBoardApi;
   /**
    * Fetches media the definition's `mediaUrl` claimed, with the credential the host serves it
    * to. Null when the fetch went nowhere a response could come from, such as a redirect loop.
@@ -69,6 +97,8 @@ export interface SourceControlDriverInstance {
   readonly isRepositoryStarred?: (host: string, repository: string) => Effect.Effect<boolean>;
   /** Stars `repository` as the server's account on `host`; false when the forge refused. */
   readonly starRepository?: (host: string, repository: string) => Effect.Effect<boolean>;
+  /** Absent for a host without native stacked pull requests. */
+  readonly nativeStacks?: NativeStackApi;
 }
 
 /** What the server gives every driver. A driver builds anything else it needs itself. */
@@ -77,7 +107,8 @@ export type SourceControlDriverServices =
   | SourceControlRateLimit.SourceControlRateLimit
   | HttpClient.HttpClient
   | FileSystem.FileSystem
-  | Digest.Digest;
+  | Digest.Digest
+  | FeatureFlags.FeatureFlags;
 
 export interface SourceControlDriver {
   readonly kind: SourceControlProviderKind;

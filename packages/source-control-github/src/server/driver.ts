@@ -10,6 +10,7 @@ import { HttpClient } from "effect/http";
 
 import { definition } from "../shared/definition.ts";
 
+import * as GitHubAccountScope from "./gitHubAccountScope.ts";
 import * as GitHubAppAccess from "./GitHubAppAccess.ts";
 import * as GitHubAppSignIn from "./GitHubAppSignIn.ts";
 import * as GitHubMediaFetch from "./gitHubMediaFetch.ts";
@@ -17,7 +18,10 @@ import * as GitHubPullRequestApi from "./GitHubPullRequestApi.ts";
 import * as GitHubPullRequestProvider from "./GitHubPullRequestProvider.ts";
 import * as GitHubRest from "./GitHubRest.ts";
 import * as GitHubHttpClient from "./GitHubHttpClient.ts";
+import * as GitHubIssueTracker from "./GitHubIssueTracker.ts";
+import * as GitHubProjectBoards from "./GitHubProjectBoards.ts";
 import * as GitHubSourceControlProvider from "./GitHubSourceControlProvider.ts";
+import * as GitHubStackCli from "./gitHubStackCli.ts";
 
 // `GitHubRest.layerWithDependencies` carries the quota reserve every GitHub reader shares, so it
 // must be built once; the driver is.
@@ -100,16 +104,45 @@ export const makeStarRepository = Effect.gen(function* () {
 const makeInstance = Effect.gen(function* () {
   const mediaHttpClient = yield* HttpClient.HttpClient;
   return yield* withOwnServices(
-    Effect.all({
-      sourceControl: GitHubSourceControlProvider.make,
-      discovery: GitHubSourceControlProvider.makeDiscovery,
-      pullRequests: GitHubPullRequestProvider.make,
-      fetchMedia: GitHubMediaFetch.make.pipe(
-        Effect.provideService(HttpClient.HttpClient, mediaHttpClient),
-      ),
-      signIn: makeSignIn,
-      isRepositoryStarred: makeIsRepositoryStarred,
-      starRepository: makeStarRepository,
+    Effect.gen(function* () {
+      const instance = yield* Effect.all({
+        sourceControl: GitHubSourceControlProvider.make,
+        discovery: GitHubSourceControlProvider.makeDiscovery,
+        pullRequests: GitHubPullRequestProvider.make,
+        issues: GitHubIssueTracker.make,
+        projectBoards: GitHubProjectBoards.make,
+        fetchMedia: GitHubMediaFetch.make.pipe(
+          Effect.provideService(HttpClient.HttpClient, mediaHttpClient),
+        ),
+        signIn: makeSignIn,
+        isRepositoryStarred: makeIsRepositoryStarred,
+        starRepository: makeStarRepository,
+        nativeStacks: GitHubStackCli.make,
+      });
+      // Every call that names a repository runs as the gh login that repository routes to.
+      const scoped = yield* GitHubAccountScope.makeScopeByRepository;
+      const { routes } = GitHubAccountScope;
+      return {
+        ...instance,
+        sourceControl: scoped(instance.sourceControl, routes.checkout),
+        pullRequests: scoped(instance.pullRequests, routes.target),
+        issues: scoped(instance.issues, routes.target),
+        projectBoards: scoped(instance.projectBoards, routes.board),
+        nativeStacks: scoped(instance.nativeStacks, routes.target),
+        ...scoped(
+          {
+            fetchMedia: instance.fetchMedia,
+          },
+          routes.media,
+        ),
+        ...scoped(
+          {
+            isRepositoryStarred: instance.isRepositoryStarred,
+            starRepository: instance.starRepository,
+          },
+          routes.arguments,
+        ),
+      };
     }),
     services,
   );

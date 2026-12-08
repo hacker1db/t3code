@@ -27,11 +27,13 @@ const IMAGE_SET_CONTENTS =
     2,
   ) + "\n";
 
-function withAssetFiles(config) {
+// `sourceSvgName` picks the artwork (Zerobit Code's fork builds pass ZerobitMark.svg); the widget
+// still loads it as the T3Mark asset.
+function withAssetFiles(config, sourceSvgName) {
   return withDangerousMod(config, [
     "ios",
     (cfg) => {
-      const source = path.join(cfg.modRequest.projectRoot, "assets", "widget", SVG_NAME);
+      const source = path.join(cfg.modRequest.projectRoot, "assets", "widget", sourceSvgName);
       const catalogDir = path.join(cfg.modRequest.platformProjectRoot, TARGET_NAME, CATALOG_NAME);
       const imageSetDir = path.join(catalogDir, IMAGE_SET);
       fs.mkdirSync(imageSetDir, { recursive: true });
@@ -50,6 +52,6 @@ function withAssetWiring(config) {
   });
 }
 
-module.exports = function withWidgetLogoAsset(config) {
-  return withAssetWiring(withAssetFiles(config));
+module.exports = function withWidgetLogoAsset(config, props) {
+  return withAssetWiring(withAssetFiles(config, props?.sourceSvgName ?? SVG_NAME));
 };

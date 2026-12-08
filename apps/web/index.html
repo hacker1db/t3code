@@ -1,19 +1,22 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#0b0b11" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <script>
       (() => {
+        const BRAND_DARK_ONLY = true;
+        const BRAND_DEFAULT_THEME = "dark-night";
         const LIGHT_BACKGROUND = "#ffffff";
         const DARK_BACKGROUND = "#000000";
+        const BRAND_DARK_BACKGROUND = "#0b0b11";
         const CUSTOM_THEMES_STORAGE_KEY = "t3code:themes:v1";
         const ENVIRONMENT_THEMES_STORAGE_KEY = "t3code:environment-themes:v1";
         const THEME_FOLLOW_SYSTEM_STORAGE_KEY = "t3code:theme-follow-system";
@@ -52,6 +55,14 @@
         // Keep this small boot-time copy in sync with the built-in palettes so
         // the selected theme is visible before the app has mounted.
         const BUILT_IN_THEME_PALETTES = {
+          "dark-night": {
+            dark: {
+              background: "oklch(0.152663 0.01278 284.786)",
+              foreground: "oklch(0.66212 0.031882 272.879)",
+              accent: "oklch(0.152663 0.01278 284.786)",
+              chrome: "oklch(0.152663 0.01278 284.786)",
+            },
+          },
           "t3-chat": {
             light: {
               background: "oklch(0.982446 0.010114 325.653)",
@@ -133,6 +144,7 @@
           "system",
           "light",
           "dark",
+          "dark-night",
           "t3-chat",
           "grove",
           "ocean",
@@ -220,7 +232,9 @@
 
         try {
           const storedTheme = window.localStorage.getItem("t3code:theme");
-          const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+          const prefersDark = BRAND_DARK_ONLY
+            ? true
+            : window.matchMedia("(prefers-color-scheme: dark)").matches;
           const LEGACY_THEME_IDS = {
             "t3-chat-dark": "t3-chat",
             "t3-grove": "grove",
@@ -228,9 +242,31 @@
             "t3-ember": "ember",
             "t3-iris": "iris",
           };
-          const isLegacyT3ChatDark = storedTheme === "t3-chat-dark";
-          const themeId =
+          const rawThemeId =
             storedTheme === null ? "" : (LEGACY_THEME_IDS[storedTheme] ?? storedTheme);
+          const rawBuiltInModes = BUILT_IN_THEME_MODES[rawThemeId] ?? null;
+          const rawCustomTheme = rawBuiltInModes ? null : findCustomTheme(rawThemeId);
+          const rawThemeModes =
+            rawBuiltInModes ??
+            (rawCustomTheme
+              ? ["light", "dark"].filter(
+                  (mode) => mode === rawCustomTheme.appearance || rawCustomTheme.variants?.[mode],
+                )
+              : null);
+          const isKnownStoredTheme =
+            storedTheme === "light" ||
+            storedTheme === "dark" ||
+            storedTheme === "system" ||
+            rawThemeModes !== null;
+          const fallbackTheme = BRAND_DEFAULT_THEME || (BRAND_DARK_ONLY ? "dark" : "system");
+          const theme =
+            isKnownStoredTheme && storedTheme
+              ? BRAND_DARK_ONLY && (storedTheme === "light" || storedTheme === "system")
+                ? "dark"
+                : storedTheme
+              : fallbackTheme;
+          const isLegacyT3ChatDark = theme === "t3-chat-dark";
+          const themeId = LEGACY_THEME_IDS[theme] ?? theme;
           const legacyMode = isLegacyT3ChatDark ? "dark" : null;
           const builtInModes = BUILT_IN_THEME_MODES[themeId] ?? null;
           const customTheme = builtInModes ? null : findCustomTheme(themeId);
@@ -241,14 +277,12 @@
                   (mode) => mode === customTheme.appearance || customTheme.variants?.[mode],
                 )
               : null);
-          const isKnownTheme =
-            storedTheme === "light" ||
-            storedTheme === "dark" ||
-            storedTheme === "system" ||
-            themeModes !== null;
-          const theme = isKnownTheme && storedTheme ? storedTheme : "system";
-          const isThemed = isKnownTheme && themeModes !== null;
-          const baseAppearance = customTheme ? customTheme.appearance : "light";
+          const isThemed = themeModes !== null;
+          const baseAppearance = customTheme
+            ? customTheme.appearance
+            : themeModes?.length === 1
+              ? themeModes[0]
+              : "light";
           const systemMode = prefersDark ? "dark" : "light";
           const storedAppearanceMode = window.localStorage.getItem(
             THEME_APPEARANCE_MODE_STORAGE_KEY,
@@ -256,15 +290,17 @@
           const storedFollowSystem = window.localStorage.getItem(THEME_FOLLOW_SYSTEM_STORAGE_KEY);
           const preferenceMode =
             theme === "light" || theme === "dark" ? theme : (legacyMode ?? baseAppearance);
-          const appearanceMode = isThemePreferenceMode(storedAppearanceMode)
-            ? storedAppearanceMode
-            : storedFollowSystem === "true"
-              ? "system"
-              : storedFollowSystem === "false"
-                ? preferenceMode
-                : theme === "system"
-                  ? "system"
-                  : preferenceMode;
+          const appearanceMode = BRAND_DARK_ONLY
+            ? "dark"
+            : isThemePreferenceMode(storedAppearanceMode)
+              ? storedAppearanceMode
+              : storedFollowSystem === "true"
+                ? "system"
+                : storedFollowSystem === "false"
+                  ? preferenceMode
+                  : theme === "system"
+                    ? "system"
+                    : preferenceMode;
           // A valid mix half for the wanted appearance takes over: it decides
           // light vs dark even when the base theme cannot render that mode.
           // Mirrors the runtime's halves-aware resolveThemeAppearance.
@@ -302,8 +338,9 @@
               : themeModes.includes(appearanceMode)
                 ? appearanceMode
                 : baseAppearance;
-          const isDark =
-            halfThemeId !== null
+          const isDark = BRAND_DARK_ONLY
+            ? true
+            : halfThemeId !== null
               ? wantedMode === "dark"
               : isThemed
                 ? themeMode === "dark"
@@ -354,7 +391,8 @@
           }
           // A resolved half is a selection even when the base theme is gone
           // (deleting the base leaves the mix pointing at a real theme).
-          const hasSelection = halfThemeId !== null || (isKnownTheme && storedTheme !== null);
+          const hasSelection =
+            halfThemeId !== null || (isKnownStoredTheme && storedTheme !== null) || isThemed;
           if (hasSelection) {
             document.documentElement.dataset.themeSelected = "true";
           } else {
@@ -380,13 +418,19 @@
           setThemeColor(chromeColor);
         } catch {
           let prefersDark = true;
-          try {
-            prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-          } catch {}
+          if (!BRAND_DARK_ONLY) {
+            try {
+              prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+            } catch {}
+          }
           delete document.documentElement.dataset.themeId;
           delete document.documentElement.dataset.themeSelected;
           document.documentElement.classList.toggle("dark", prefersDark);
-          const fallbackColor = prefersDark ? DARK_BACKGROUND : LIGHT_BACKGROUND;
+          const fallbackColor = BRAND_DARK_ONLY
+            ? BRAND_DARK_BACKGROUND
+            : prefersDark
+              ? DARK_BACKGROUND
+              : LIGHT_BACKGROUND;
           document.documentElement.style.backgroundColor = fallbackColor;
           setThemeColor(fallbackColor);
         }
@@ -402,14 +446,14 @@
       }
 
       body {
-        background: #ffffff;
-        color: #262626;
+        background: #0b0b11;
+        color: #f5f5f5;
         font-family:
           -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
       }
 
       html.dark body {
-        background: #000000;
+        background: #0b0b11;
         color: #f5f5f5;
       }
 
@@ -443,6 +487,15 @@
         width: 64px;
         height: 64px;
         object-fit: contain;
+      }
+
+      #boot-shell-progress {
+        position: absolute;
+        top: 100%;
+        width: min(360px, 80vw);
+        text-align: center;
+        font: 13px system-ui;
+        opacity: 0.7;
       }
 
       /* App CSS locks body and #root scrolling once main loads, so the error screen scrolls itself. */
@@ -681,16 +734,36 @@
       if (desktopDisplayName) document.title = desktopDisplayName;
     </script>
     <!-- vite.config.ts stamps the web build's channel into this title. -->
-    <title>T3 Code</title>
+    <title>Zerobit Code</title>
   </head>
   <body>
     <div id="root">
       <div id="boot-shell">
-        <div id="boot-shell-card" aria-label="T3 Code splash screen">
-          <img id="boot-shell-logo" src="/apple-touch-icon.png" alt="T3 Code" />
+        <div id="boot-shell-card" aria-label="Zerobit Code splash screen">
+          <img id="boot-shell-logo" src="/apple-touch-icon.png" alt="Zerobit Code" />
+          <p id="boot-shell-progress" role="status" aria-live="polite"></p>
         </div>
       </div>
     </div>
+    <script>
+      const migrationLabel = document.getElementById("boot-shell-progress");
+      const readMigrationProgress = window.desktopBridge?.getDatabaseMigrationProgress;
+      if (readMigrationProgress && migrationLabel) {
+        const updateMigrationProgress = async () => {
+          if (!migrationLabel.isConnected) return;
+          try {
+            const progress = await readMigrationProgress();
+            migrationLabel.textContent = progress
+              ? `Upgrading database (${progress.current} of ${progress.total})`
+              : "";
+          } catch {
+            migrationLabel.textContent = "";
+          }
+          if (migrationLabel.isConnected) setTimeout(updateMigrationProgress, 1000);
+        };
+        void updateMigrationProgress();
+      }
+    </script>
     <script type="module" src="/src/bootstrap.ts"></script>
   </body>
 </html>

@@ -14,6 +14,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as DesktopEarlyElectronStartup from "./DesktopEarlyElectronStartup.ts";
 import { trimmedString } from "./DesktopConfig.ts";
 import { resolveDesktopAppBranding } from "./DesktopEnvironment.ts";
+import { readDesktopForkChannel } from "./DesktopForkChannel.ts";
 import {
   renderUrlHandlerDesktopEntry,
   replacedVersionedAppImagePath,
@@ -45,6 +46,7 @@ export const resolveEarlyLinuxElectronOptionsFromProcess = (
     homeDirectory,
     joinPath: NodePath.posix.join,
     readFileString: (path) => NodeFS.readFileSync(path, "utf8"),
+    forkChannel: readDesktopForkChannel(Electron.app.getAppPath()),
   });
 
 export class DesktopPreReadyElectronOptions extends Context.Service<
@@ -83,6 +85,7 @@ export const make = Effect.gen(function* () {
         joinPath: NodePath.posix.join,
         commandLine: Electron.app.commandLine,
         readFileString: (path) => NodeFS.readFileSync(path, "utf8"),
+        forkChannel: readDesktopForkChannel(Electron.app.getAppPath()),
         writeFileString: (path, value) => {
           NodeFS.mkdirSync(NodePath.posix.dirname(path), { recursive: true });
           NodeFS.writeFileSync(path, value, "utf8");
@@ -145,6 +148,7 @@ export const make = Effect.gen(function* () {
             displayName: resolveDesktopAppBranding({
               isDevelopment: linux.isDevelopment,
               appVersion: Electron.app.getVersion(),
+              forkChannel: readDesktopForkChannel(Electron.app.getAppPath()),
             }).displayName,
             execTarget:
               Option.getOrUndefined(

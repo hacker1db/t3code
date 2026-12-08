@@ -1,5 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Connection, type DuplexTransport } from "@muse-code/sdk";
+import { PRODUCT_NAME, UPSTREAM_PRODUCT_NAME } from "@t3tools/brand";
 import {
   ProviderDriverKind,
   ProviderInstanceId,
@@ -461,13 +462,71 @@ export const materializeMuseReplayWorkspace = Effect.fn("materializeMuseReplayWo
   },
 );
 
+const RUNTIME_INFO_BLOCK = /<runtime_info>[\s\S]*?<\/runtime_info>/;
+
+function rebrandMuseOutboundEntry(entry: ProviderReplayEntryType): ProviderReplayEntryType {
+  if (entry.type !== "expect_outbound" || !isRecord(entry.frame)) return entry;
+  const frame = entry.frame;
+  if (
+    frame.method === "initialize" &&
+    isRecord(frame.params) &&
+    isRecord(frame.params.clientInfo)
+  ) {
+    const clientInfo = frame.params.clientInfo;
+    if (clientInfo.title === UPSTREAM_PRODUCT_NAME) {
+      return {
+        ...entry,
+        frame: {
+          ...frame,
+          params: {
+            ...frame.params,
+            clientInfo: { ...clientInfo, title: PRODUCT_NAME },
+          },
+        },
+      };
+    }
+  }
+  if (
+    frame.method === "turn/start" &&
+    isRecord(frame.params) &&
+    Array.isArray(frame.params.input)
+  ) {
+    let changed = false;
+    const input = frame.params.input.map((part) => {
+      if (isRecord(part) && part.type === "text" && typeof part.text === "string") {
+        const next = part.text.replace(RUNTIME_INFO_BLOCK, (block) =>
+          block.replaceAll(UPSTREAM_PRODUCT_NAME, PRODUCT_NAME),
+        );
+        if (next !== part.text) {
+          changed = true;
+          return { ...part, text: next };
+        }
+      }
+      return part;
+    });
+    if (changed) {
+      return {
+        ...entry,
+        frame: {
+          ...frame,
+          params: { ...frame.params, input },
+        },
+      };
+    }
+  }
+  return entry;
+}
+
 export const MuseOrchestratorReplayHarness: OrchestratorV2ProviderReplayHarness<
   MuseReplayTranscript,
   MuseReplayTranscriptDecodeError
 > = {
   driver: ProviderDriverKind.make(MUSE_PROVIDER_KIND),
   decodeTranscript: (transcript: ProviderReplayTranscript) =>
-    decodeMuseReplayTranscript(transcript).pipe(
+    decodeMuseReplayTranscript({
+      ...transcript,
+      entries: transcript.entries.map(rebrandMuseOutboundEntry),
+    }).pipe(
       Effect.mapError(
         (cause) => new MuseReplayTranscriptDecodeError({ scenario: transcript.scenario, cause }),
       ),

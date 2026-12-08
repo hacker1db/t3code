@@ -13,19 +13,28 @@ const repoRoot = NodePath.resolve(desktopDir, "..", "..");
 const devBundleIdSuffix = NodePath.basename(repoRoot)
   .toLowerCase()
   .replaceAll(/[^a-z0-9]+/g, "");
-const APP_DISPLAY_NAME = isDevelopment ? "T3 Code (Dev)" : "T3 Code (Beta)";
+// Zerobit Code's identities (packages/brand), so a dev launcher never claims stock T3 Code's.
+const APP_DISPLAY_NAME = isDevelopment ? "Zerobit Code (Dev)" : "Zerobit Code";
 const APP_BUNDLE_ID = isDevelopment
-  ? `com.t3tools.t3code.dev.${devBundleIdSuffix || "local"}`
-  : "com.t3tools.t3code";
-const APP_PROTOCOL_SCHEMES = isDevelopment ? ["t3code-dev"] : ["t3code"];
-const LAUNCHER_VERSION = 20;
+  ? `dev.hacker1db.zerobitcode.dev.${devBundleIdSuffix || "local"}`
+  : "dev.hacker1db.zerobitcode";
+const APP_PROTOCOL_SCHEMES = isDevelopment ? ["zerobit-dev"] : ["zerobit"];
+const LAUNCHER_VERSION = 21;
+// Zerobit Code's macOS icons (assets/zerobit, see scripts/lib/brand-assets.ts).
 const developmentMacIconPngPath = NodePath.join(
   repoRoot,
   "assets",
+  "zerobit",
   "dev",
-  "blueprint-macos-1024.png",
+  "macos-1024.png",
 );
-const productionMacIconPngPath = NodePath.join(repoRoot, "assets", "prod", "black-macos-1024.png");
+const productionMacIconPngPath = NodePath.join(
+  repoRoot,
+  "assets",
+  "zerobit",
+  "prod",
+  "macos-1024.png",
+);
 // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher script has no Effect runtime.
 const hostPlatform = NodeOS.platform();
 
@@ -267,9 +276,8 @@ function resolveMacBundleInfoPlistStrings(executableName) {
     CFBundleIdentifier: APP_BUNDLE_ID,
     CFBundleExecutable: executableName,
     CFBundleIconFile: "icon.icns",
-    NSScreenCaptureUsageDescription:
-      "T3 Code captures the active window when you use the snapshot shortcut.",
-    NSDocumentsFolderUsageDescription: "T3 Code reads project files you open in the desktop app.",
+    NSScreenCaptureUsageDescription: `${APP_DISPLAY_NAME} captures the active window when you use the snapshot shortcut.`,
+    NSDocumentsFolderUsageDescription: `${APP_DISPLAY_NAME} reads project files you open in the desktop app.`,
   };
 }
 

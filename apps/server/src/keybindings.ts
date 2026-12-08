@@ -18,6 +18,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as Predicate from "effect/Predicate";
@@ -31,7 +32,9 @@ import * as Context from "effect/Context";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Semaphore from "effect/Semaphore";
+import { resolveKeybindingsWithLua } from "@t3tools/fork-config";
 import * as ServerConfig from "./config.ts";
+import * as LuaConfig from "./luaConfig.ts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { fromJsonStringPretty, fromLenientJson } from "@t3tools/shared/schemaJson";
 import {
@@ -80,9 +83,16 @@ export const ResolvedKeybindingFromConfig = KeybindingRule.pipe(
   ),
 );
 
+/** A rule as keybindings.json spells it, possibly for a command this build no longer has. */
+interface RetiredKeybinding {
+  readonly key: string;
+  readonly command: string;
+  readonly when?: string | undefined;
+}
+
 // Settings sends replace/remove targets in its own normalized spelling, which can differ from a
 // hand-edited file ("cmd+k" vs "meta+k", "a&&b" vs "a && b"), so compare parsed forms.
-function keybindingRuleIdentity(rule: KeybindingRule): string {
+function keybindingRuleIdentity(rule: RetiredKeybinding): string {
   const shortcut = parseKeybindingShortcut(rule.key);
   const key = (shortcut && encodeShortcut(shortcut)) ?? rule.key;
   if (rule.when === undefined) return JSON.stringify([rule.command, key, null]);
@@ -113,6 +123,152 @@ const LATE_DEFAULT_KEYBINDINGS: ReadonlyArray<{
     },
   },
 ];
+
+const RETIRED_NAV_WHEN = "!terminalFocus && !previewFocus && (!editableFocus || composerFocus)";
+const RETIRED_PROJECT_NAV_WHEN = "!terminalFocus && !previewFocus";
+
+const RETIRED_VIM_NORMAL_WHEN = "vimNormal";
+
+/** The defaults vim mode shipped, all retired with it; see `fork.remove-vim-mode.v1`. */
+const RETIRED_VIM_MODE_KEYBINDINGS: ReadonlyArray<RetiredKeybinding> = [
+  ...(
+    [
+      ["j", "thread.scrollDown"],
+      ["k", "thread.scrollUp"],
+      ["d", "thread.scrollHalfPageDown"],
+      ["u", "thread.scrollHalfPageUp"],
+      ["shift+g", "thread.scrollToBottom"],
+      ["l", "thread.openSubagent"],
+      ["h", "thread.openParent"],
+      ["shift+j", "thread.nextInProject"],
+      ["shift+k", "thread.previousInProject"],
+      ["shift+l", "project.next"],
+      ["shift+h", "project.previous"],
+      ["/", "chat.find"],
+      ["shift+;", "commandPalette.toggle"],
+      [";", "vim.leader"],
+      ["i", "composer.focus"],
+      ["a", "composer.focus"],
+      ["enter", "composer.focus"],
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`${n}`, `thread.jump.${n}`] as const),
+    ] as const
+  ).map(([key, command]) => ({ key, command, when: RETIRED_VIM_NORMAL_WHEN })),
+  {
+    key: "ctrl+d",
+    command: "thread.scrollHalfPageDown",
+    when: `isMac && ${RETIRED_VIM_NORMAL_WHEN}`,
+  },
+  {
+    key: "ctrl+u",
+    command: "thread.scrollHalfPageUp",
+    when: `isMac && ${RETIRED_VIM_NORMAL_WHEN}`,
+  },
+  ...(
+    [
+      ["h", "pane.focusLeft"],
+      ["j", "pane.focusDown"],
+      ["k", "pane.focusUp"],
+      ["l", "pane.focusRight"],
+    ] as const
+  ).flatMap(([letter, command]) => [
+    { key: `ctrl+${letter}`, command, when: `isMac && ${RETIRED_VIM_NORMAL_WHEN}` },
+    { key: `alt+${letter}`, command, when: `!isMac && ${RETIRED_VIM_NORMAL_WHEN}` },
+  ]),
+];
+
+/** Commands whose pre-vim chords come back as defaults once vim mode's keys are gone. */
+const RESTORED_NAVIGATION_COMMANDS: ReadonlySet<string> = new Set([
+  "thread.openSubagent",
+  "thread.openParent",
+  "thread.nextInProject",
+  "thread.previousInProject",
+  "project.next",
+  "project.previous",
+]);
+
+/**
+ * One-time fork migrations: startup backfill skips defaults for already-bound commands, so new
+ * keys for those commands need these. Each removes entries still matching a retired default,
+ * even for a command this build dropped, and adds new defaults whose shortcut is still free.
+ */
+const FORK_KEYBINDING_MIGRATIONS: ReadonlyArray<{
+  readonly id: string;
+  readonly retire: ReadonlyArray<RetiredKeybinding>;
+  readonly add: ReadonlyArray<KeybindingRule>;
+}> = [
+  {
+    id: "fork.vim-mode-and-ctrl-tab.v1",
+    retire: [
+      ...(
+        [
+          ["k", "thread.scrollUp"],
+          ["j", "thread.scrollDown"],
+          ["u", "thread.scrollHalfPageUp"],
+          ["d", "thread.scrollHalfPageDown"],
+          ["l", "thread.openSubagent"],
+          ["h", "thread.openParent"],
+        ] as const
+      ).flatMap(([letter, command]) => [
+        { key: `ctrl+${letter}`, command, when: `isMac && ${RETIRED_NAV_WHEN}` },
+        { key: `alt+${letter}`, command, when: `!isMac && ${RETIRED_NAV_WHEN}` },
+      ]),
+      ...(
+        [
+          ["j", "thread.nextInProject"],
+          ["k", "thread.previousInProject"],
+          ["l", "project.next"],
+          ["h", "project.previous"],
+        ] as const
+      ).flatMap(([letter, command]) => [
+        { key: `ctrl+shift+${letter}`, command, when: `isMac && ${RETIRED_PROJECT_NAV_WHEN}` },
+        { key: `alt+shift+${letter}`, command, when: `!isMac && ${RETIRED_PROJECT_NAV_WHEN}` },
+      ]),
+    ],
+    // Its vim keys are retired below, so only ctrl+tab is left to add.
+    add: DEFAULT_KEYBINDINGS.filter(
+      (rule) => rule.key === "ctrl+tab" || rule.key === "ctrl+shift+tab",
+    ),
+  },
+  {
+    id: "fork.remove-vim-mode.v1",
+    retire: RETIRED_VIM_MODE_KEYBINDINGS,
+    add: DEFAULT_KEYBINDINGS.filter(
+      (rule) =>
+        (rule.when?.includes("timelineKeys") ?? false) ||
+        RESTORED_NAVIGATION_COMMANDS.has(rule.command),
+    ),
+  },
+];
+
+function isRetiredKeybindingEntry(
+  entry: unknown,
+  retired: ReadonlyArray<RetiredKeybinding>,
+): boolean {
+  if (!Predicate.isObject(entry)) return false;
+  const { key, command, when } = entry;
+  if (typeof key !== "string" || typeof command !== "string") return false;
+  if (when !== undefined && typeof when !== "string") return false;
+  const identity = keybindingRuleIdentity({ key, command, when });
+  return retired.some((rule) => keybindingRuleIdentity(rule) === identity);
+}
+
+function applyForkKeybindingAdditions(
+  config: ReadonlyArray<KeybindingRule>,
+  pendingIds: ReadonlySet<string>,
+  maxCount: number,
+): ReadonlyArray<KeybindingRule> {
+  const next = [...config];
+  for (const migration of FORK_KEYBINDING_MIGRATIONS) {
+    if (!pendingIds.has(migration.id)) continue;
+    // Never push the user's own rules past the limit; drop additions instead.
+    const additions = migration.add
+      .filter((rule) => !next.some((entry) => hasSameShortcutContext(entry, rule)))
+      .slice(0, Math.max(0, maxCount - next.length));
+    // Defaults go first so the user's own rules still win overlapping conditions.
+    next.unshift(...additions);
+  }
+  return next;
+}
 
 function keybindingShortcutContext(rule: KeybindingRule): string | null {
   const parsed = parseKeybindingShortcut(rule.key);
@@ -174,6 +330,7 @@ const decodeKeybindingRuleExit = Schema.decodeUnknownExit(KeybindingRule);
 const decodeResolvedKeybindingFromConfigExit = Schema.decodeExit(ResolvedKeybindingFromConfig);
 const decodeRawKeybindingsEntriesExit = Schema.decodeUnknownExit(RawKeybindingsEntries);
 const encodeRawKeybindingsEntriesPrettyJson = Schema.encodeEffect(RawKeybindingsEntriesPrettyJson);
+const isSameResolvedKeybindingRule = Schema.toEquivalence(ResolvedKeybindingRule);
 
 export interface KeybindingsConfigState {
   readonly keybindings: ResolvedKeybindingsConfig;
@@ -252,6 +409,7 @@ export class Keybindings extends Context.Service<
 
 const make = Effect.gen(function* () {
   const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+  const luaConfig = yield* Effect.serviceOption(LuaConfig.LuaConfig);
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const upsertSemaphore = yield* Semaphore.make(1);
@@ -428,11 +586,20 @@ const make = Effect.gen(function* () {
     );
   };
 
+  // init.lua's `keybindings` layers over keybindings.json; without it this is the plain merge.
   const loadConfigStateFromDisk = loadRuntimeCustomKeybindingsConfig().pipe(
-    Effect.map(({ keybindings, issues }) => ({
-      keybindings: mergeWithDefaultKeybindings(compileResolvedKeybindingsConfig(keybindings)),
-      issues,
-    })),
+    Effect.map(({ keybindings, issues }) => {
+      const luaSection = Option.isSome(luaConfig)
+        ? luaConfig.value.currentUnsafe().snapshot?.decoded.keybindings
+        : undefined;
+      return {
+        keybindings:
+          luaSection === undefined
+            ? mergeWithDefaultKeybindings(compileResolvedKeybindingsConfig(keybindings))
+            : resolveKeybindingsWithLua(keybindings, luaSection),
+        issues,
+      };
+    }),
   );
 
   const resolvedConfigCache = yield* Cache.makeWith<
@@ -474,17 +641,40 @@ const make = Effect.gen(function* () {
       const pendingLateDefaults = LATE_DEFAULT_KEYBINDINGS.filter(
         (late) => !appliedMigrationIds.has(late.id),
       );
+      const pendingForkMigrationIds = new Set(
+        FORK_KEYBINDING_MIGRATIONS.map((migration) => migration.id).filter(
+          (id) => !appliedMigrationIds.has(id),
+        ),
+      );
       const configExists = yield* readConfigExists;
       if (!configExists) {
         yield* writeConfigAtomically(DEFAULT_KEYBINDINGS);
-        if (pendingLateDefaults.length > 0) {
+        if (pendingLateDefaults.length > 0 || pendingForkMigrationIds.size > 0) {
           yield* recordAppliedMigrations([
             ...appliedMigrationIds,
             ...LATE_DEFAULT_KEYBINDINGS.map((late) => late.id),
+            ...pendingForkMigrationIds,
           ]);
         }
         yield* Cache.invalidate(resolvedConfigCache, resolvedConfigCacheKey);
         return;
+      }
+
+      // Retire first, on the raw file: a retired default may name a command this build dropped,
+      // which would otherwise count as an invalid entry and hold back every migration.
+      const retired = FORK_KEYBINDING_MIGRATIONS.filter((migration) =>
+        pendingForkMigrationIds.has(migration.id),
+      ).flatMap((migration) => migration.retire);
+      if (retired.length > 0) {
+        const entries = yield* loadWritableCustomKeybindingsConfig().pipe(
+          Effect.orElseSucceed(() => null),
+        );
+        if (entries !== null) {
+          const kept = entries.filter((entry) => !isRetiredKeybindingEntry(entry.value, retired));
+          if (kept.length < entries.length) {
+            yield* writeConfigAtomically(kept.map((entry) => entry.value));
+          }
+        }
       }
 
       const runtimeConfig = yield* loadRuntimeCustomKeybindingsConfig();
@@ -529,7 +719,11 @@ const make = Effect.gen(function* () {
       for (const { alongside, rule } of pendingLateDefaults) {
         if (
           customConfig.some((entry) => isSameKeybindingRule(entry, alongside)) &&
-          !customConfig.some((entry) => hasSameShortcutContext(entry, rule))
+          !customConfig.some(
+            (entry) =>
+              hasSameShortcutContext(entry, rule) ||
+              isSameKeybindingRule(entry, { ...rule, when: "false" }),
+          )
         ) {
           missingDefaults.push(rule);
         }
@@ -569,16 +763,23 @@ const make = Effect.gen(function* () {
           commands: skippedDefaults.map((rule) => rule.command),
         });
       }
-      if (defaultsToAppend.length > 0) {
-        yield* writeConfigAtomically([...defaultsToAppend, ...customConfig]);
+      const backfilled = [...defaultsToAppend, ...customConfig];
+      const migrated = applyForkKeybindingAdditions(
+        backfilled,
+        pendingForkMigrationIds,
+        MAX_KEYBINDINGS_COUNT,
+      );
+      if (defaultsToAppend.length > 0 || pendingForkMigrationIds.size > 0) {
+        yield* writeConfigAtomically(migrated);
       }
       const settledLateDefaults = pendingLateDefaults.filter(
         (late) => !skippedDefaults.includes(late.rule),
       );
-      if (settledLateDefaults.length > 0) {
+      if (settledLateDefaults.length > 0 || pendingForkMigrationIds.size > 0) {
         yield* recordAppliedMigrations([
           ...appliedMigrationIds,
           ...settledLateDefaults.map((late) => late.id),
+          ...pendingForkMigrationIds,
         ]);
       }
       yield* Cache.invalidate(resolvedConfigCache, resolvedConfigCacheKey);
@@ -620,6 +821,13 @@ const make = Effect.gen(function* () {
       Effect.forkIn(watcherScope),
       Effect.asVoid,
     );
+    if (Option.isSome(luaConfig)) {
+      yield* Stream.runForEach(luaConfig.value.changes, () => revalidateAndEmitSafely).pipe(
+        Effect.ignoreCause({ log: true }),
+        Effect.forkIn(watcherScope),
+        Effect.asVoid,
+      );
+    }
   });
 
   const start = Effect.gen(function* () {
@@ -665,29 +873,63 @@ const make = Effect.gen(function* () {
           const customConfig = yield* loadWritableCustomKeybindingsConfig();
           const rule = keybindingRuleFromInput(input);
           const replaceTarget = replaceTargetFromUpsertInput(input);
-          const nextConfig = [
-            ...customConfig.filter(({ rule: entry }) => {
-              if (!entry) return true;
-              if (replaceTarget) {
-                return (
-                  !isSameKeybindingRule(entry, replaceTarget) && !isSameKeybindingRule(entry, rule)
-                );
+          // A saved rule overrides every inherited default for its command.
+          let siblingDefaults: ReadonlyArray<KeybindingRule> = [];
+          if (
+            (!replaceTarget ||
+              (replaceTarget.command === rule.command &&
+                DEFAULT_KEYBINDINGS.some((entry) => isSameKeybindingRule(entry, replaceTarget)))) &&
+            !customConfig.some(({ rule: entry }) => entry?.command === rule.command) &&
+            decodeResolvedKeybindingFromConfigExit(rule)._tag === "Success"
+          ) {
+            const customRules = customConfig.flatMap(({ rule: entry }) => (entry ? [entry] : []));
+            const visibleBindings = mergeWithDefaultKeybindings(
+              compileResolvedKeybindingsConfig(customRules),
+            ).filter((entry) => entry.command === rule.command);
+            siblingDefaults = DEFAULT_KEYBINDINGS.filter((entry) => {
+              if (
+                entry.command !== rule.command ||
+                (replaceTarget && isSameKeybindingRule(entry, replaceTarget)) ||
+                isSameKeybindingRule(entry, rule)
+              ) {
+                return false;
               }
-              return !isSameKeybindingRule(entry, rule);
-            }),
-            { value: rule, rule },
+              const resolved = compileResolvedKeybindingRule(entry);
+              return (
+                resolved &&
+                visibleBindings.some((binding) => isSameResolvedKeybindingRule(binding, resolved))
+              );
+            });
+          }
+          const retainedConfig = customConfig.filter(({ rule: entry }) => {
+            if (!entry) return true;
+            return (
+              (!replaceTarget || !isSameKeybindingRule(entry, replaceTarget)) &&
+              !isSameKeybindingRule(entry, rule)
+            );
+          });
+          const availableSlots = MAX_KEYBINDINGS_COUNT - 1;
+          if (
+            siblingDefaults.length > 0 &&
+            retainedConfig.length + siblingDefaults.length > availableSlots
+          ) {
+            return yield* new KeybindingsConfigError({
+              configPath: keybindingsConfigPath,
+              detail: "Not enough room to save this shortcut and its inherited shortcuts.",
+            });
+          }
+          const nextConfig = [
+            ...siblingDefaults,
+            ...retainedConfig.slice(-availableSlots).map(({ value }) => value),
+            rule,
           ];
-          const cappedConfig =
-            nextConfig.length > MAX_KEYBINDINGS_COUNT
-              ? nextConfig.slice(-MAX_KEYBINDINGS_COUNT)
-              : nextConfig;
-          if (nextConfig.length > MAX_KEYBINDINGS_COUNT) {
+          if (retainedConfig.length > availableSlots) {
             yield* Effect.logWarning("truncating keybindings config to max entries", {
               path: keybindingsConfigPath,
               maxEntries: MAX_KEYBINDINGS_COUNT,
             });
           }
-          yield* writeConfigAtomically(cappedConfig.map(({ value }) => value));
+          yield* writeConfigAtomically(nextConfig);
           return yield* reloadAndEmit;
         }),
       ),

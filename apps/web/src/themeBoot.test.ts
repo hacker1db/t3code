@@ -1,8 +1,14 @@
+import {
+  BRAND_DARK_ONLY,
+  DEFAULT_BRAND_THEME,
+  DEFAULT_DARK_WINDOW_BACKGROUND,
+} from "@t3tools/brand";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import indexHtml from "../index.html?raw";
 import {
   CUSTOM_THEMES_STORAGE_KEY,
+  DARK_NIGHT_THEME,
   ENVIRONMENT_THEMES_STORAGE_KEY,
   getDefaultThemeColors,
   getThemeColorsForMode,
@@ -309,11 +315,40 @@ describe("index.html boot script", () => {
     expect(boot.backgroundColor).toBe(published.colors.chrome);
   });
 
+  it("boots fresh installs into the brand default dark-night theme even on a light OS", () => {
+    const boot = runBootScript({ storage: {}, prefersDark: false });
+    expect(boot.isDark).toBe(true);
+    expect(boot.themeId).toBe(DEFAULT_BRAND_THEME);
+    expect(boot.themeSelected).toBe("true");
+    expect(boot.bootVariables["--boot-background"]).toBe(DARK_NIGHT_THEME.colors.canvas);
+    expect(boot.bootVariables["--boot-foreground"]).toBe(DARK_NIGHT_THEME.colors.text);
+    expect(boot.bootVariables["--boot-accent"]).toBe(DARK_NIGHT_THEME.colors.accent);
+    expect(boot.backgroundColor).toBe(DARK_NIGHT_THEME.colors.chrome);
+    expect(boot.metaContent).toBe(DARK_NIGHT_THEME.colors.chrome);
+  });
+
+  it("treats stored light and system preferences as dark on a light OS", () => {
+    for (const stored of ["light", "system"] as const) {
+      const boot = runBootScript({
+        storage: {
+          [THEME_STORAGE_KEY]: stored,
+          [THEME_APPEARANCE_MODE_STORAGE_KEY]: stored,
+        },
+        prefersDark: false,
+      });
+      expect(boot.isDark).toBe(true);
+      expect(boot.themeId).toBeUndefined();
+      expect(boot.backgroundColor).toBe("#000000");
+    }
+  });
+
   it("keeps every built-in boot splash in sync with the real palettes", () => {
+    const expectedMode = (mode: "light" | "dark") => (BRAND_DARK_ONLY ? "dark" : mode);
     for (const theme of [T3_CHAT_THEME, GROVE_THEME, OCEAN_THEME, EMBER_THEME, IRIS_THEME]) {
       expect(theme.appearance).toBe("light");
       for (const mode of ["light", "dark"] as const) {
-        const colors = getThemeColorsForMode(theme, mode);
+        const effectiveMode = expectedMode(mode);
+        const colors = getThemeColorsForMode(theme, effectiveMode);
         expect(colors).not.toBeNull();
         const boot = runBootScript({
           storage: {
@@ -323,7 +358,7 @@ describe("index.html boot script", () => {
           prefersDark: mode === "dark",
         });
         expect(boot.themeId).toBe(theme.id);
-        expect(boot.isDark).toBe(mode === "dark");
+        expect(boot.isDark).toBe(effectiveMode === "dark");
         expect(boot.bootVariables["--boot-background"]).toBe(colors!.canvas);
         expect(boot.bootVariables["--boot-foreground"]).toBe(colors!.text);
         expect(boot.bootVariables["--boot-accent"]).toBe(colors!.accent);
@@ -348,10 +383,12 @@ describe("index.html boot script", () => {
     );
 
     const light = runBootScript({ storage, prefersDark: false });
-    expect(light.isDark).toBe(false);
-    expect(light.themeId).toBe("t3-chat");
+    expect(light.isDark).toBe(BRAND_DARK_ONLY);
+    expect(light.themeId).toBe(BRAND_DARK_ONLY ? GROVE_THEME.id : "t3-chat");
     expect(light.bootVariables["--boot-background"]).toBe(
-      getThemeColorsForMode(T3_CHAT_THEME, "light")!.canvas,
+      BRAND_DARK_ONLY
+        ? getThemeColorsForMode(GROVE_THEME, "dark")!.canvas
+        : getThemeColorsForMode(T3_CHAT_THEME, "light")!.canvas,
     );
   });
 
@@ -397,10 +434,11 @@ describe("index.html boot script", () => {
     expect(boot.metaContent).toBe(DEFAULT_DARK_CHROME);
   });
 
-  it("follows the OS appearance when storage is unavailable", () => {
+  it("stays dark when storage is unavailable in dark-only builds", () => {
     const light = runBootScript({ storageThrows: true, prefersDark: false });
-    expect(light.isDark).toBe(false);
+    expect(light.isDark).toBe(BRAND_DARK_ONLY);
     expect(light.themeId).toBeUndefined();
+    if (BRAND_DARK_ONLY) expect(light.backgroundColor).toBe(DEFAULT_DARK_WINDOW_BACKGROUND);
 
     const dark = runBootScript({ storageThrows: true, prefersDark: true });
     expect(dark.isDark).toBe(true);

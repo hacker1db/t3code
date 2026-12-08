@@ -1,4 +1,16 @@
-import { ClientSettingsSchema, type ClientSettings } from "@t3tools/contracts";
+import {
+  ClientSettingsSchema,
+  DEFAULT_CLIENT_SETTINGS,
+  type ClientSettings,
+} from "@t3tools/contracts";
+import {
+  currentHostInfo,
+  LuaConfigController,
+  luaClientSettingsSection,
+  luaConfigExists,
+  resolveConfigLocation,
+} from "@t3tools/fork-config";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import { resolveSymlinkTarget } from "@t3tools/shared/symlink";
 import * as Context from "effect/Context";
@@ -26,6 +38,25 @@ const decodeClientSettingsJson = Effect.fnUntraced(function* (raw: string) {
   );
 });
 const encodeClientSettingsJson = Schema.encodeEffect(ClientSettingsJson);
+const encodeClientSettingsUnknownSync = Schema.encodeUnknownSync(ClientSettingsSchema);
+const decodeClientSettingsExit = Schema.decodeUnknownExit(ClientSettingsSchema);
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** init.lua's `client` section (with overrides.lua) over client-settings.json. */
+function withLuaClientSettings(
+  stored: Option.Option<ClientSettings>,
+  luaConfig: LuaConfigController | undefined,
+): Option.Option<ClientSettings> {
+  const luaClient = luaClientSettingsSection(luaConfig?.current.effective);
+  if (!isPlainObject(luaClient)) return stored;
+  const base = encodeClientSettingsUnknownSync(
+    Option.getOrElse(stored, () => DEFAULT_CLIENT_SETTINGS),
+  ) as Record<string, unknown>;
+  const decoded = decodeClientSettingsExit({ ...base, ...luaClient });
+  return decoded._tag === "Success" ? Option.some(decoded.value) : stored;
+}
 
 export class DesktopClientSettingsReadError extends Schema.TaggedError<DesktopClientSettingsReadError>()(
   "DesktopClientSettingsReadError",
@@ -191,14 +222,57 @@ export const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const random = yield* SecureRandom.SecureRandom;
+  const env = yield* HostProcess.Environment;
+  const arch = yield* HostProcess.Architecture;
+  const location = resolveConfigLocation({
+    env,
+    homeDirectory: environment.homeDirectory,
+    platform: environment.platform,
+  });
+  const userdataDir = path.dirname(environment.clientSettingsPath);
+  // Without init.lua nothing below runs and client settings are exactly the JSON file.
+  const luaConfig =
+    env.VITEST === undefined && luaConfigExists(location)
+      ? new LuaConfigController({
+          location,
+          userdataDir,
+          env,
+          host: currentHostInfo({
+            platform: environment.platform,
+            arch,
+            configDir: location.configDir,
+            dataDir: path.dirname(userdataDir),
+            homeDirectory: environment.homeDirectory,
+          }),
+        })
+      : undefined;
+  const reloadLua =
+    luaConfig === undefined ? Effect.void : Effect.promise(() => luaConfig.reload());
+
+  // Keys init.lua sets are saved to overrides.lua, so init.lua stays the source of truth.
+  const writeLuaClientKeys = (settings: ClientSettings) =>
+    Effect.promise(async () => {
+      const luaClient = luaClientSettingsSection(luaConfig?.current.effective);
+      const snapshot = luaConfig?.current.snapshot;
+      if (luaConfig === undefined || snapshot === undefined || !isPlainObject(luaClient)) return;
+      const encoded = encodeClientSettingsUnknownSync(settings) as Record<string, unknown>;
+      const writes = Object.keys(luaClient)
+        .filter((key) => JSON.stringify(encoded[key]) !== JSON.stringify(luaClient[key]))
+        .map((key) => ({ path: `client.${key}`, value: encoded[key] }));
+      if (writes.length > 0) await luaConfig.writeOverrides(writes);
+    });
 
   return DesktopClientSettings.of({
-    get: readClientSettings(fileSystem, environment.clientSettingsPath).pipe(
+    get: reloadLua.pipe(
+      Effect.andThen(readClientSettings(fileSystem, environment.clientSettingsPath)),
+      Effect.map((stored) => withLuaClientSettings(stored, luaConfig)),
       Effect.withSpan("desktop.clientSettings.get"),
     ),
     set: Effect.fn("desktop.clientSettings.set")(function (settings) {
-      return random.uuidV4().pipe(
-        Effect.map((uuid) => uuid.replace(/-/g, "")),
+      return writeLuaClientKeys(settings).pipe(
+        Effect.ignoreCause({ log: true }),
+        Effect.andThen(random.uuidV4()),
+        Effect.map((uuid: string) => uuid.replace(/-/g, "")),
         Effect.flatMap((suffix) =>
           writeClientSettings({
             fileSystem,
